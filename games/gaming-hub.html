@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>עולם של גיימינג | NEON CYBER HUB</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Rubik & Heebo for sharp Hebrew Gaming Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&family=Rubik:ital,wght@0,400;0,600;0,800;1,700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp gaming icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-purple: #bc13fe;
+            --neon-pink: #ff007f;
+            --neon-green: #0aff68;
+            --dark-bg: #070812;
+            --panel-bg: rgba(16, 19, 38, 0.85);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Rubik', 'Heebo', sans-serif;
+            background-color: var(--dark-bg);
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(188, 19, 254, 0.14) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(0, 243, 255, 0.14) 0%, transparent 40%);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0c1a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, var(--neon-cyan), var(--neon-purple));
+            border-radius: 4px;
+        }
+
+        /* Neon Glow Utilities */
+        .neon-border-cyan {
+            border: 1px solid rgba(0, 243, 255, 0.45);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2), inset 0 0 10px rgba(0, 243, 255, 0.08);
+        }
+        .neon-border-purple {
+            border: 1px solid rgba(188, 19, 254, 0.45);
+            box-shadow: 0 0 15px rgba(188, 19, 254, 0.2), inset 0 0 10px rgba(188, 19, 254, 0.08);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.8), 0 0 18px rgba(0, 243, 255, 0.4);
+        }
+        .neon-text-purple {
+            text-shadow: 0 0 8px rgba(188, 19, 254, 0.8), 0 0 18px rgba(188, 19, 254, 0.4);
+        }
+        .neon-text-gold {
+            text-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+        }
+
+        /* Cyber Buttons */
+        .cyber-btn {
+            position: relative;
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.15), rgba(188, 19, 254, 0.2));
+            border: 1px solid var(--neon-cyan);
+            color: #fff;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            overflow: hidden;
+        }
+        .cyber-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.35), rgba(188, 19, 254, 0.4));
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+            transform: translateY(-2px);
+        }
+        .cyber-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .cyber-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            border-color: #4b5563;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(90deg, rgba(0, 243, 255, 0.22), rgba(188, 19, 254, 0.22));
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.35);
+            color: #fff;
+        }
+
+        /* Canvas Styling */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+            touch-action: none;
+        }
+
+        /* Pulse & Floating Animations */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+
+        @keyframes toastSlideIn {
+            0% { transform: translateY(-30px) scale(0.9); opacity: 0; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .toast-enter {
+            animation: toastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Floating Toast Container (Replaces alert) -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+    <!-- TOP NAVIGATION BAR / PLAYER HUD -->
+    <header class="sticky top-0 z-40 backdrop-blur-md bg-[#090b19]/90 border-b border-cyan-500/30 px-3 py-2.5 md:px-6 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            
+            <!-- Brand Logo & Player Profile -->
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-cyan-500 to-purple-600 p-0.5 shadow-[0_0_15px_rgba(0,243,255,0.45)] flex-shrink-0">
+                    <div id="hud-avatar-preview" class="w-full h-full bg-[#0b0e20] rounded-[10px] flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-gamepad text-cyan-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base md:text-lg font-black tracking-wide bg-gradient-to-l from-cyan-400 via-white to-purple-400 bg-clip-text text-transparent">
+                            עולם של גיימינג
+                        </h1>
+                        <span id="hud-level-badge" class="px-2 py-0.5 text-xs font-extrabold rounded-md bg-purple-600/30 border border-purple-400/60 text-purple-200">
+                            רמה 1
+                        </span>
+                    </div>
+                    <!-- XP Bar -->
+                    <div class="flex items-center gap-2 mt-1">
+                        <div class="w-28 sm:w-36 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="hud-xp-bar" class="h-full bg-gradient-to-l from-cyan-400 to-purple-500 transition-all duration-300" style="width: 20%;"></div>
+                        </div>
+                        <span id="hud-xp-text" class="text-[11px] text-slate-300 font-semibold">20 / 100 XP</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="order-3 md:order-2 w-full md:w-auto flex items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto py-1">
+                <button onclick="switchTab('lobby')" id="tab-lobby" class="nav-tab active flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-300 text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i class="fa-solid fa-vr-cardboard text-cyan-400"></i>
+                    <span>לובי / עולם פתוח</span>
+                </button>
+                <button onclick="switchTab('games')" id="tab-games" class="nav-tab flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-300 text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i class="fa-solid fa-rocket text-pink-400"></i>
+                    <span>משחקים</span>
+                </button>
+                <button onclick="switchTab('shop')" id="tab-shop" class="nav-tab flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-300 text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i class="fa-solid fa-store text-purple-400"></i>
+                    <span>חנות ציוד</span>
+                </button>
+                <button onclick="switchTab('achievements')" id="tab-achievements" class="nav-tab flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-300 text-xs sm:text-sm font-bold transition whitespace-nowrap">
+                    <i class="fa-solid fa-trophy text-yellow-400"></i>
+                    <span>הישגים</span>
+                </button>
+            </nav>
+
+            <!-- Coins & Audio Toggle -->
+            <div class="order-2 md:order-3 flex items-center gap-2.5">
+                <div class="flex items-center gap-2 bg-slate-900/90 border border-yellow-500/40 px-3 py-1.5 rounded-xl shadow-[0_0_12px_rgba(234,179,8,0.18)]">
+                    <i class="fa-solid fa-coins text-yellow-400 animate-pulse"></i>
+                    <span id="hud-coins" class="font-extrabold text-sm sm:text-base text-yellow-300 neon-text-gold">250</span>
+                    <span class="text-[11px] text-yellow-500/90 font-bold hidden sm:inline">קרדיטים</span>
+                </div>
+                <button id="mute-btn" onclick="toggleAudio()" title="השתק / הפעל שמע" class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 flex items-center justify-center text-cyan-300 transition">
+                    <i id="mute-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: לובי / עולם פתוח (2D INTERACTIVE CYBER HUB)         -->
+        <!-- ========================================================= -->
+        <section id="view-lobby" class="flex-1 flex flex-col gap-3">
+            <!-- Top Hint Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-[#10142b]/90 neon-border-cyan rounded-2xl px-4 py-2.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                    <p class="text-xs sm:text-sm text-cyan-100 font-medium">
+                        <strong class="text-cyan-400">ברוכים הבאים לכיכר הסייבר!</strong> נווטו עם <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-xs">WASD</kbd> / חצים או הקישו על המפה כדי לגשת למכונות הארקייד ולפורטלים.
+                    </p>
+                </div>
+                <div id="lobby-proximity-action" class="hidden">
+                    <button id="lobby-enter-btn" class="cyber-btn px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 animate-bounce">
+                        <i class="fa-solid fa-bolt text-yellow-300"></i>
+                        <span id="lobby-enter-text">היכנס לעמדה</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive 2D World Canvas Wrapper -->
+            <div class="relative flex-1 min-h-[430px] sm:min-h-[520px] rounded-2xl neon-border-purple bg-[#060814] overflow-hidden shadow-2xl">
+                <canvas id="hub-canvas"></canvas>
+
+                <!-- Floating Mini Legend -->
+                <div class="absolute bottom-3 right-3 bg-slate-950/80 backdrop-blur-md border border-slate-800 rounded-xl p-2.5 text-[11px] sm:text-xs text-slate-300 pointer-events-none hidden sm:flex flex-col gap-1">
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> <span>מכונת מגן חלל (Neon Blaster)</span></div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-pink-500"></span> <span>מכונת רפלקס סייבר (Aim Matrix)</span></div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> <span>פורטל לחנות הציוד</span></div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span> <span>עמדת בונוס יומי</span></div>
+                </div>
+
+                <!-- On-Screen Touch D-Pad for Mobile Convenience -->
+                <div class="absolute bottom-3 left-3 sm:hidden grid grid-cols-3 gap-1.5 w-32 h-32 opacity-85">
+                    <div></div>
+                    <button onpointerdown="setVirtualKey('ArrowUp', true)" onpointerup="setVirtualKey('ArrowUp', false)" onpointerleave="setVirtualKey('ArrowUp', false)" class="bg-slate-900/90 border border-cyan-500/50 rounded-xl flex items-center justify-center active:bg-cyan-500/40"><i class="fa-solid fa-chevron-up text-cyan-300"></i></button>
+                    <div></div>
+                    <button onpointerdown="setVirtualKey('ArrowLeft', true)" onpointerup="setVirtualKey('ArrowLeft', false)" onpointerleave="setVirtualKey('ArrowLeft', false)" class="bg-slate-900/90 border border-cyan-500/50 rounded-xl flex items-center justify-center active:bg-cyan-500/40"><i class="fa-solid fa-chevron-left text-cyan-300"></i></button>
+                    <button onclick="triggerNearbyStation()" class="bg-purple-600/80 border border-purple-300 rounded-xl flex items-center justify-center text-xs font-bold">הפעל</button>
+                    <button onpointerdown="setVirtualKey('ArrowRight', true)" onpointerup="setVirtualKey('ArrowRight', false)" onpointerleave="setVirtualKey('ArrowRight', false)" class="bg-slate-900/90 border border-cyan-500/50 rounded-xl flex items-center justify-center active:bg-cyan-500/40"><i class="fa-solid fa-chevron-right text-cyan-300"></i></button>
+                    <div></div>
+                    <button onpointerdown="setVirtualKey('ArrowDown', true)" onpointerup="setVirtualKey('ArrowDown', false)" onpointerleave="setVirtualKey('ArrowDown', false)" class="bg-slate-900/90 border border-cyan-500/50 rounded-xl flex items-center justify-center active:bg-cyan-500/40"><i class="fa-solid fa-chevron-down text-cyan-300"></i></button>
+                    <div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: משחקים (PLAYABLE ARCADE MINI-GAMES)                -->
+        <!-- ========================================================= -->
+        <section id="view-games" class="hidden flex-1 flex flex-col gap-4">
+            <!-- Game Selector Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <button onclick="selectArcadeGame('shooter')" id="select-game-shooter" class="text-right p-4 rounded-2xl bg-[#10142b] neon-border-cyan flex items-center justify-between transition hover:scale-[1.01]">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-2xl text-cyan-300">
+                            <i class="fa-solid fa-jet-fighter-up"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-black text-base sm:text-lg text-white">מגן החלל: ניאון (Neon Blaster)</h3>
+                            <p class="text-xs text-slate-300">השמידו גלי רחפנים עוינים, אספו שדרוגים וצברו קרדיטים ו-XP!</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 text-xs font-bold">שחק עכשיו</span>
+                </button>
+
+                <button onclick="selectArcadeGame('reflex')" id="select-game-reflex" class="text-right p-4 rounded-2xl bg-[#10142b] border border-slate-700/80 hover:border-pink-500/60 flex items-center justify-between transition hover:scale-[1.01]">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-pink-500/20 border border-pink-400 flex items-center justify-center text-2xl text-pink-300">
+                            <i class="fa-solid fa-crosshairs"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-black text-base sm:text-lg text-white">מטריצת רפלקס (Cyber Aim)</h3>
+                            <p class="text-xs text-slate-300">פוצצו מטרות אנרגיה תוך 30 שניות לבניית רצף קומבו מטורף!</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-lg bg-pink-500/20 text-pink-300 text-xs font-bold">שחק עכשיו</span>
+                </button>
+            </div>
+
+            <!-- Active Arcade Machine Arena -->
+            <div class="flex-1 flex flex-col bg-[#080a17] neon-border-purple rounded-2xl p-3 sm:p-4 shadow-2xl">
+                <!-- Game Header HUD -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <h2 id="arcade-title" class="text-lg sm:text-xl font-black text-cyan-300 neon-text-cyan">מגן החלל: ניאון</h2>
+                        <span id="arcade-high-score" class="text-xs bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg text-slate-300">שיא אישי: 0</span>
+                    </div>
+                    <div class="flex items-center gap-4 text-sm font-extrabold">
+                        <div class="text-cyan-300">ניקוד: <span id="arcade-score">0</span></div>
+                        <div id="arcade-extra-stat" class="text-pink-400">חיים: ❤️❤️❤️</div>
+                    </div>
+                </div>
+
+                <!-- Canvas Area -->
+                <div class="relative flex-1 min-h-[380px] sm:min-h-[450px] rounded-xl overflow-hidden bg-[#04060e] border border-slate-800">
+                    <canvas id="arcade-canvas"></canvas>
+
+                    <!-- Start / Game Over Overlay -->
+                    <div id="arcade-overlay" class="absolute inset-0 bg-[#060814]/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+                        <div id="arcade-overlay-icon" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center text-3xl mb-4 shadow-[0_0_25px_rgba(0,243,255,0.5)] animate-float">
+                            <i class="fa-solid fa-play text-white"></i>
+                        </div>
+                        <h3 id="arcade-overlay-title" class="text-2xl sm:text-3xl font-black text-white mb-2">מוכנים להמראה?</h3>
+                        <p id="arcade-overlay-desc" class="text-sm text-slate-300 max-w-md mb-6 leading-relaxed">
+                            הזיזו את החללית בעזרת העכבר, מגע או מקשי החצים. הירי מתבצע אוטומטית! כל אויב שתשמידו מזכה בנקודות וקרדיטים.
+                        </p>
+                        <button onclick="startCurrentArcadeGame()" class="cyber-btn px-8 py-3 rounded-2xl text-base sm:text-lg font-black tracking-wide flex items-center gap-2.5">
+                            <i class="fa-solid fa-bolt text-yellow-300"></i>
+                            <span>התחל משחק</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: חנות ציוד (CYBER GEAR & SKINS SHOP)                -->
+        <!-- ========================================================= -->
+        <section id="view-shop" class="hidden flex-1 flex flex-col gap-4">
+            <div class="bg-[#10142b]/90 neon-border-purple rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5">
+                        <i class="fa-solid fa-microchip text-purple-400"></i>
+                        <span>חנות הציוד והשדרוגים</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">השתמשו בקרדיטים שצברתם במשחקים כדי לפתוח סקינים לאווטאר, שובלי ניאון ושדרוגי נשק.</p>
+                </div>
+                <div class="bg-slate-950/80 border border-yellow-500/40 px-4 py-2 rounded-xl flex items-center gap-2">
+                    <span class="text-xs text-slate-400">יתרה זמינה:</span>
+                    <i class="fa-solid fa-coins text-yellow-400"></i>
+                    <span id="shop-coins-display" class="font-black text-lg text-yellow-300">250</span>
+                </div>
+            </div>
+
+            <!-- Shop Categories Grid -->
+            <div id="shop-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: הישגים ודירוג (ACHIEVEMENTS & LEADERBOARD)          -->
+        <!-- ========================================================= -->
+        <section id="view-achievements" class="hidden flex-1 flex flex-col gap-5">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                
+                <!-- Achievements List (2 cols on large) -->
+                <div class="lg:col-span-2 flex flex-col gap-3">
+                    <div class="bg-[#10142b]/90 neon-border-cyan rounded-2xl p-4 flex items-center justify-between">
+                        <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                            <i class="fa-solid fa-medal text-cyan-400"></i>
+                            <span>הישגי השחקן</span>
+                        </h2>
+                        <span id="achievements-counter" class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                            0 / 6 הושלמו
+                        </span>
+                    </div>
+                    <div id="achievements-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Cyber Leaderboard -->
+                <div class="flex flex-col gap-3">
+                    <div class="bg-[#10142b]/90 neon-border-purple rounded-2xl p-4">
+                        <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                            <i class="fa-solid fa-crown text-yellow-400"></i>
+                            <span>טבלת האלופים</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">השחקנים המובילים ברשת הסייבר</p>
+                    </div>
+                    <div id="leaderboard-list" class="bg-[#0c0f22]/90 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. WEB AUDIO API SOUND SYNTHESIZER (Zero external assets required)
+         * ============================================================================
+         */
+        class CyberAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type = 'sine', duration = 0.12, vol = 0.12, slideTo = null) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideTo) {
+                        osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    // Ignore autoplay block before user interaction
+                }
+            }
+
+            laser() { this.playTone(720, 'sawtooth', 0.09, 0.07, 180); }
+            explosion() { this.playTone(140, 'square', 0.22, 0.14, 35); }
+            coin() {
+                this.playTone(987.77, 'sine', 0.08, 0.12);
+                setTimeout(() => this.playTone(1318.51, 'sine', 0.16, 0.12), 70);
+            }
+            levelUp() {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, i) => setTimeout(() => this.playTone(n, 'triangle', 0.18, 0.15), i * 90));
+            }
+            click() { this.playTone(480, 'sine', 0.05, 0.08); }
+            hit() { this.playTone(210, 'sawtooth', 0.18, 0.15, 70); }
+        }
+
+        const sfx = new CyberAudio();
+
+        function toggleAudio() {
+            sfx.muted = !sfx.muted;
+            const icon = document.getElementById('mute-icon');
+            icon.className = sfx.muted ? 'fa-solid fa-volume-xmark text-red-400' : 'fa-solid fa-volume-high';
+            if (!sfx.muted) sfx.click();
+        }
+
+        /**
+         * ============================================================================
+         * 2. GLOBAL PLAYER STATE, SHOP CATALOG & ACHIEVEMENTS
+         * ============================================================================
+         */
+        const DEFAULT_STATE = {
+            coins: 250,
+            xp: 20,
+            level: 1,
+            equippedSkin: 'cyan_runner',
+            equippedTrail: 'trail_cyan',
+            weaponLevel: 1,
+            ownedItems: ['cyan_runner', 'trail_cyan'],
+            stats: {
+                shooterHighScore: 0,
+                reflexHighScore: 0,
+                enemiesDestroyed: 0,
+                gamesPlayed: 0,
+                dailyClaimed: false
+            },
+            unlockedAchievements: []
+        };
+
+        let playerState = JSON.parse(localStorage.getItem('cyber_gaming_world_v1')) || JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+        function saveState() {
+            localStorage.setItem('cyber_gaming_world_v1', JSON.stringify(playerState));
+            updateHUD();
+        }
+
+        const SHOP_ITEMS = [
+            {
+                id: 'cyan_runner',
+                category: 'skin',
+                name: 'אווטאר ניאון כחול',
+                desc: 'חליפת הסייבר הקלאסית עם ליבת אנרגיה תכולה.',
+                price: 0,
+                color: '#00f3ff',
+                icon: 'fa-user-astronaut'
+            },
+            {
+                id: 'purple_phantom',
+                category: 'skin',
+                name: 'פאנטום סגול',
+                desc: 'עיצוב מתקדם לחובבי הסייבר האפל והמסתורי.',
+                price: 150,
+                color: '#bc13fe',
+                icon: 'fa-ghost'
+            },
+            {
+                id: 'gold_cyber',
+                category: 'skin',
+                name: 'אלוף הזהב',
+                desc: 'שריון ניאון מוזהב המוקרן למרחקים בכיכר הלובי.',
+                price: 400,
+                color: '#facc15',
+                icon: 'fa-crown'
+            },
+            {
+                id: 'trail_cyan',
+                category: 'trail',
+                name: 'שובל פלזמה',
+                desc: 'חלקיקי אנרגיה כחולים הנשארים מאחוריך בתנועה.',
+                price: 0,
+                color: '#00f3ff',
+                icon: 'fa-wind'
+            },
+            {
+                id: 'trail_rainbow',
+                category: 'trail',
+                name: 'שובל ספקטרום RGB',
+                desc: 'שובל גיימינג צבעוני המתחלף בזמן אמת!',
+                price: 250,
+                color: '#ff007f',
+                icon: 'fa-wand-magic-sparkles'
+            },
+            {
+                id: 'weapon_upgrade',
+                category: 'upgrade',
+                name: 'שדרוג תותח לייזר',
+                desc: 'מגביר את קצב האש ומוסיף ירי כפול במשחק מגן החלל!',
+                price: 300,
+                color: '#0aff68',
+                icon: 'fa-jet-fighter-up'
+            }
+        ];
+
+        const ACHIEVEMENTS = [
+            { id: 'first_step', title: 'צעד ראשון ברשת', desc: 'היכנסו לעולם של גיימינג והתחילו לחקור.', icon: 'fa-door-open', check: () => true },
+            { id: 'first_game', title: 'גיימר מתחיל', desc: 'שחקו לפחות משחק ארקייד אחד.', icon: 'fa-gamepad', check: (s) => s.stats.gamesPlayed >= 1 },
+            { id: 'hunter_25', title: 'צייד רחפנים', desc: 'השמידו 25 אויבים במגן החלל.', icon: 'fa-crosshairs', check: (s) => s.stats.enemiesDestroyed >= 25 },
+            { id: 'rich_500', title: 'אספן קרדיטים', desc: 'צברו 500 קרדיטים בארנק.', icon: 'fa-coins', check: (s) => s.coins >= 500 },
+            { id: 'shopaholic', title: 'סטייל של אלופים', desc: 'רכשו פריט ראשון מחנות הציוד.', icon: 'fa-bag-shopping', check: (s) => s.ownedItems.length >= 3 },
+            { id: 'level_3', title: 'מאסטר סייבר', desc: 'הגיעו לרמה 3 בפרופיל השחקן.', icon: 'fa-bolt', check: (s) => s.level >= 3 }
+        ];
+
+        function showToast(title, subtitle = '', type = 'cyan') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const borderClass = type === 'gold' ? 'border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.4)]' :
+                                type === 'pink' ? 'border-pink-500 shadow-[0_0_20px_rgba(255,0,127,0.4)]' :
+                                'border-cyan-400 shadow-[0_0_20px_rgba(0,243,255,0.4)]';
+            const iconClass = type === 'gold' ? 'fa-coins text-yellow-400' :
+                              type === 'pink' ? 'fa-trophy text-pink-400' :
+                              'fa-circle-info text-cyan-400';
+
+            toast.className = `toast-enter bg-[#0d1126]/95 backdrop-blur-md border ${borderClass} rounded-2xl px-4 py-3 flex items-center gap-3 pointer-events-auto`;
+            toast.innerHTML = `
+                <i class="fa-solid ${iconClass} text-xl"></i>
+                <div class="text-right">
+                    <div class="font-extrabold text-sm text-white">${title}</div>
+                    ${subtitle ? `<div class="text-xs text-slate-300">${subtitle}</div>` : ''}
+                </div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-15px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function addRewards(coins, xpAmount) {
+            playerState.coins += coins;
+            playerState.xp += xpAmount;
+
+            let xpNeeded = playerState.level * 100;
+            while (playerState.xp >= xpNeeded) {
+                playerState.xp -= xpNeeded;
+                playerState.level++;
+                xpNeeded = playerState.level * 100;
+                sfx.levelUp();
+                showToast(`עלית לרמה ${playerState.level}! 🎉`, 'קיבלת בונוס +50 קרדיטים!', 'gold');
+                playerState.coins += 50;
+            }
+            checkAchievements();
+            saveState();
+        }
+
+        function checkAchievements() {
+            let newlyUnlocked = false;
+            ACHIEVEMENTS.forEach(ach => {
+                if (!playerState.unlockedAchievements.includes(ach.id) && ach.check(playerState)) {
+                    playerState.unlockedAchievements.push(ach.id);
+                    newlyUnlocked = true;
+                    showToast(`הישג נפתח: ${ach.title}! 🏆`, ach.desc, 'pink');
+                }
+            });
+            if (newlyUnlocked) {
+                renderAchievements();
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-coins').textContent = playerState.coins;
+            const shopCoins = document.getElementById('shop-coins-display');
+            if (shopCoins) shopCoins.textContent = playerState.coins;
+
+            const xpNeeded = playerState.level * 100;
+            const pct = Math.min(100, Math.round((playerState.xp / xpNeeded) * 100));
+            document.getElementById('hud-level-badge').textContent = `רמה ${playerState.level}`;
+            document.getElementById('hud-xp-bar').style.width = `${pct}%`;
+            document.getElementById('hud-xp-text').textContent = `${playerState.xp} / ${xpNeeded} XP`;
+
+            // Update Avatar Icon in HUD
+            const skin = SHOP_ITEMS.find(i => i.id === playerState.equippedSkin) || SHOP_ITEMS[0];
+            const hudAvatar = document.getElementById('hud-avatar-preview');
+            hudAvatar.innerHTML = `<i class="fa-solid ${skin.icon}" style="color: ${skin.color}"></i>`;
+        }
+
+        /**
+         * ============================================================================
+         * 3. TAB NAVIGATION LOGIC
+         * ============================================================================
+         */
+        let activeTab = 'lobby';
+
+        function switchTab(tabName) {
+            sfx.click();
+            activeTab = tabName;
+
+            ['lobby', 'games', 'shop', 'achievements'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    view.classList.remove('hidden');
+                    btn.classList.add('active');
+                } else {
+                    view.classList.add('hidden');
+                    btn.classList.remove('active');
+                }
+            });
+
+            if (tabName === 'lobby') {
+                resizeHubCanvas();
+            } else if (tabName === 'games') {
+                resizeArcadeCanvas();
+            } else if (tabName === 'shop') {
+                renderShop();
+            } else if (tabName === 'achievements') {
+                renderAchievements();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. 2D OPEN WORLD CYBER LOBBY (HTML5 CANVAS)
+         * ============================================================================
+         */
+        const hubCanvas = document.getElementById('hub-canvas');
+        const hubCtx = hubCanvas.getContext('2d');
+
+        const hubWorld = {
+            width: 1100,
+            height: 720,
+            player: {
+                x: 550,
+                y: 380,
+                vx: 0,
+                vy: 0,
+                speed: 4.3,
+                radius: 18,
+                targetX: null,
+                targetY: null
+            },
+            keys: {},
+            particles: [],
+            stations: [
+                {
+                    id: 'station_shooter',
+                    x: 270,
+                    y: 230,
+                    radius: 52,
+                    color: '#00f3ff',
+                    title: 'מגן החלל: ניאון',
+                    subtitle: 'מכונת ארקייד #1',
+                    actionText: 'שחק במגן החלל',
+                    onEnter: () => { switchTab('games'); selectArcadeGame('shooter'); }
+                },
+                {
+                    id: 'station_reflex',
+                    x: 830,
+                    y: 230,
+                    radius: 52,
+                    color: '#ff007f',
+                    title: 'מטריצת רפלקס',
+                    subtitle: 'מכונת ארקייד #2',
+                    actionText: 'שחק במטריצת רפלקס',
+                    onEnter: () => { switchTab('games'); selectArcadeGame('reflex'); }
+                },
+                {
+                    id: 'station_shop',
+                    x: 270,
+                    y: 530,
+                    radius: 52,
+                    color: '#bc13fe',
+                    title: 'פורטל חנות הציוד',
+                    subtitle: 'סקינים ושדרוגים',
+                    actionText: 'היכנס לחנות',
+                    onEnter: () => { switchTab('shop'); }
+                },
+                {
+                    id: 'station_bonus',
+                    x: 830,
+                    y: 530,
+                    radius: 52,
+                    color: '#facc15',
+                    title: 'עמדת בונוס יומי',
+                    subtitle: '+100 קרדיטים מתנה!',
+                    actionText: 'אסוף בונוס',
+                    onEnter: () => {
+                        if (!playerState.stats.dailyClaimed) {
+                            playerState.stats.dailyClaimed = true;
+                            sfx.coin();
+                            addRewards(100, 40);
+                            showToast('אספת בונוס יומי! 🎁', '+100 קרדיטים ו-40 XP נוספו לחשבונך.', 'gold');
+                        } else {
+                            showToast('כבר אספת את הבונוס היום!', 'חזור מחר או שחק בארקייד להרוויח עוד.', 'cyan');
+                        }
+                    }
+                }
+            ],
+            nearbyStation: null
+        };
+
+        function resizeHubCanvas() {
+            const rect = hubCanvas.parentElement.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                hubCanvas.width = rect.width;
+                hubCanvas.height = rect.height;
+            }
+        }
+
+        // Keyboard Listeners for 2D Lobby
+        window.addEventListener('keydown', (e) => {
+            hubWorld.keys[e.key] = true;
+            if (e.key === 'Enter' || e.key === ' ') {
+                if (activeTab === 'lobby' && hubWorld.nearbyStation) {
+                    e.preventDefault();
+                    hubWorld.nearbyStation.onEnter();
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            hubWorld.keys[e.key] = false;
+        });
+
+        function setVirtualKey(key, pressed) {
+            hubWorld.keys[key] = pressed;
+            if (pressed) hubWorld.player.targetX = null;
+        }
+
+        function triggerNearbyStation() {
+            if (hubWorld.nearbyStation) {
+                hubWorld.nearbyStation.onEnter();
+            }
+        }
+
+        // Click / Tap to move in 2D Lobby
+        hubCanvas.addEventListener('pointerdown', (e) => {
+            sfx.init();
+            const rect = hubCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            // Convert screen click to world coordinates (camera centered on player)
+            const camX = hubWorld.player.x - hubCanvas.width / 2;
+            const camY = hubWorld.player.y - hubCanvas.height / 2;
+            const worldX = Math.max(40, Math.min(hubWorld.width - 40, clickX + camX));
+            const worldY = Math.max(40, Math.min(hubWorld.height - 40, clickY + camY));
+
+            hubWorld.player.targetX = worldX;
+            hubWorld.player.targetY = worldY;
+
+            // Spawn click ripple particle
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 * i) / 8;
+                hubWorld.particles.push({
+                    x: worldX,
+                    y: worldY,
+                    vx: Math.cos(angle) * 2,
+                    vy: Math.sin(angle) * 2,
+                    life: 25,
+                    color: '#00f3ff',
+                    size: 3
+                });
+            }
+        });
+
+        document.getElementById('lobby-enter-btn').addEventListener('click', () => {
+            if (hubWorld.nearbyStation) hubWorld.nearbyStation.onEnter();
+        });
+
+        function updateHubWorld() {
+            if (activeTab !== 'lobby') return;
+
+            const p = hubWorld.player;
+            let dx = 0;
+            let dy = 0;
+
+            if (hubWorld.keys['ArrowUp'] || hubWorld.keys['w'] || hubWorld.keys['W'] || hubWorld.keys['\'']) dy -= 1;
+            if (hubWorld.keys['ArrowDown'] || hubWorld.keys['s'] || hubWorld.keys['S'] || hubWorld.keys['ד']) dy += 1;
+            if (hubWorld.keys['ArrowLeft'] || hubWorld.keys['a'] || hubWorld.keys['A'] || hubWorld.keys['ש']) dx -= 1;
+            if (hubWorld.keys['ArrowRight'] || hubWorld.keys['d'] || hubWorld.keys['D'] || hubWorld.keys['ג']) dx += 1;
+
+            if (dx !== 0 || dy !== 0) {
+                p.targetX = null;
+                const len = Math.hypot(dx, dy);
+                p.x += (dx / len) * p.speed;
+                p.y += (dy / len) * p.speed;
+            } else if (p.targetX !== null && p.targetY !== null) {
+                const dist = Math.hypot(p.targetX - p.x, p.targetY - p.y);
+                if (dist > 5) {
+                    p.x += ((p.targetX - p.x) / dist) * p.speed;
+                    p.y += ((p.targetY - p.y) / dist) * p.speed;
+                } else {
+                    p.targetX = null;
+                }
+            }
+
+            // Clamp inside Cyber Plaza boundaries
+            p.x = Math.max(35, Math.min(hubWorld.width - 35, p.x));
+            p.y = Math.max(35, Math.min(hubWorld.height - 35, p.y));
+
+            // Spawn Trail Particles when moving
+            const isMoving = dx !== 0 || dy !== 0 || p.targetX !== null;
+            if (isMoving && Math.random() < 0.65) {
+                const trailColor = playerState.equippedTrail === 'trail_rainbow'
+                    ? `hsl(${(Date.now() / 5) % 360}, 100%, 60%)`
+                    : '#00f3ff';
+                hubWorld.particles.push({
+                    x: p.x + (Math.random() - 0.5) * 10,
+                    y: p.y + (Math.random() - 0.5) * 10,
+                    vx: (Math.random() - 0.5) * 0.6,
+                    vy: (Math.random() - 0.5) * 0.6,
+                    life: 24,
+                    color: trailColor,
+                    size: Math.random() * 4 + 2
+                });
+            }
+
+            // Update particles
+            for (let i = hubWorld.particles.length - 1; i >= 0; i--) {
+                const pt = hubWorld.particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life--;
+                if (pt.life <= 0) hubWorld.particles.splice(i, 1);
+            }
+
+            // Check Proximity to Arcade Cabinets & Portals
+            let found = null;
+            for (const st of hubWorld.stations) {
+                const d = Math.hypot(p.x - st.x, p.y - st.y);
+                if (d < st.radius + 32) {
+                    found = st;
+                    break;
+                }
+            }
+            hubWorld.nearbyStation = found;
+            const actionBar = document.getElementById('lobby-proximity-action');
+            if (found) {
+                actionBar.classList.remove('hidden');
+                document.getElementById('lobby-enter-text').textContent = found.actionText;
+            } else {
+                actionBar.classList.add('hidden');
+            }
+        }
+
+        function drawHubWorld() {
+            if (activeTab !== 'lobby') return;
+            const w = hubCanvas.width;
+            const h = hubCanvas.height;
+            hubCtx.clearRect(0, 0, w, h);
+
+            // Smooth camera offset centered on player
+            const camX = Math.round(hubWorld.player.x - w / 2);
+            const camY = Math.round(hubWorld.player.y - h / 2);
+
+            hubCtx.save();
+            hubCtx.translate(-camX, -camY);
+
+            // 1. Cyber Floor Grid
+            const gridSize = 55;
+            hubCtx.strokeStyle = 'rgba(0, 243, 255, 0.09)';
+            hubCtx.lineWidth = 1;
+            for (let x = 0; x <= hubWorld.width; x += gridSize) {
+                hubCtx.beginPath();
+                hubCtx.moveTo(x, 0);
+                hubCtx.lineTo(x, hubWorld.height);
+                hubCtx.stroke();
+            }
+            for (let y = 0; y <= hubWorld.height; y += gridSize) {
+                hubCtx.beginPath();
+                hubCtx.moveTo(0, y);
+                hubCtx.lineTo(hubWorld.width, y);
+                hubCtx.stroke();
+            }
+
+            // Outer Neon Arena Wall
+            hubCtx.strokeStyle = '#bc13fe';
+            hubCtx.lineWidth = 4;
+            hubCtx.shadowColor = '#bc13fe';
+            hubCtx.shadowBlur = 18;
+            hubCtx.strokeRect(10, 10, hubWorld.width - 20, hubWorld.height - 20);
+            hubCtx.shadowBlur = 0;
+
+            // Center Plaza Emblem
+            hubCtx.beginPath();
+            hubCtx.arc(hubWorld.width / 2, hubWorld.height / 2, 95, 0, Math.PI * 2);
+            hubCtx.strokeStyle = 'rgba(0, 243, 255, 0.22)';
+            hubCtx.lineWidth = 2;
+            hubCtx.stroke();
+
+            hubCtx.fillStyle = 'rgba(0, 243, 255, 0.28)';
+            hubCtx.font = '900 18px Rubik, sans-serif';
+            hubCtx.textAlign = 'center';
+            hubCtx.fillText('NEON CYBER PLAZA', hubWorld.width / 2, hubWorld.height / 2 + 6);
+
+            // 2. Draw Interactive Stations / Portals
+            const pulse = Math.sin(Date.now() / 260) * 5;
+            hubWorld.stations.forEach(st => {
+                const isNear = hubWorld.nearbyStation && hubWorld.nearbyStation.id === st.id;
+
+                // Glowing Portal Ring
+                hubCtx.save();
+                hubCtx.beginPath();
+                hubCtx.arc(st.x, st.y, st.radius + (isNear ? pulse + 6 : pulse * 0.5), 0, Math.PI * 2);
+                hubCtx.fillStyle = st.color + '18';
+                hubCtx.fill();
+                hubCtx.lineWidth = isNear ? 4 : 2;
+                hubCtx.strokeStyle = st.color;
+                hubCtx.shadowColor = st.color;
+                hubCtx.shadowBlur = isNear ? 25 : 12;
+                hubCtx.stroke();
+                hubCtx.restore();
+
+                // Inner Core
+                hubCtx.beginPath();
+                hubCtx.arc(st.x, st.y, 24, 0, Math.PI * 2);
+                hubCtx.fillStyle = '#0a0e24';
+                hubCtx.fill();
+                hubCtx.lineWidth = 2;
+                hubCtx.strokeStyle = st.color;
+                hubCtx.stroke();
+
+                // Station Labels
+                hubCtx.fillStyle = '#ffffff';
+                hubCtx.font = '800 14px Rubik, sans-serif';
+                hubCtx.textAlign = 'center';
+                hubCtx.fillText(st.title, st.x, st.y - st.radius - 16);
+
+                hubCtx.fillStyle = st.color;
+                hubCtx.font = '600 11px Rubik, sans-serif';
+                hubCtx.fillText(st.subtitle, st.x, st.y + st.radius + 20);
+            });
+
+            // 3. Draw Target Waypoint if Tap-to-move is active
+            if (hubWorld.player.targetX !== null) {
+                hubCtx.beginPath();
+                hubCtx.arc(hubWorld.player.targetX, hubWorld.player.targetY, 8 + pulse * 0.5, 0, Math.PI * 2);
+                hubCtx.strokeStyle = 'rgba(0, 243, 255, 0.7)';
+                hubCtx.lineWidth = 2;
+                hubCtx.stroke();
+            }
+
+            // 4. Draw Trail & Click Particles
+            hubWorld.particles.forEach(pt => {
+                hubCtx.globalAlpha = pt.life / 25;
+                hubCtx.fillStyle = pt.color;
+                hubCtx.beginPath();
+                hubCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                hubCtx.fill();
+            });
+            hubCtx.globalAlpha = 1;
+
+            // 5. Draw Player Avatar
+            const p = hubWorld.player;
+            const skin = SHOP_ITEMS.find(i => i.id === playerState.equippedSkin) || SHOP_ITEMS[0];
+
+            hubCtx.save();
+            hubCtx.shadowColor = skin.color;
+            hubCtx.shadowBlur = 20;
+            hubCtx.beginPath();
+            hubCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            hubCtx.fillStyle = '#090d22';
+            hubCtx.fill();
+            hubCtx.lineWidth = 3.5;
+            hubCtx.strokeStyle = skin.color;
+            hubCtx.stroke();
+
+            // Inner Visor Glow
+            hubCtx.beginPath();
+            hubCtx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+            hubCtx.fillStyle = skin.color;
+            hubCtx.fill();
+            hubCtx.restore();
+
+            // Player Name Tag
+            hubCtx.fillStyle = '#e2e8f0';
+            hubCtx.font = '700 12px Rubik, sans-serif';
+            hubCtx.textAlign = 'center';
+            hubCtx.fillText(`שחקן (רמה ${playerState.level})`, p.x, p.y - 26);
+
+            hubCtx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * 5. PLAYABLE ARCADE GAMES (1: NEON BLASTER SHOOTER, 2: CYBER AIM REFLEX)
+         * ============================================================================
+         */
+        const arcadeCanvas = document.getElementById('arcade-canvas');
+        const arcadeCtx = arcadeCanvas.getContext('2d');
+
+        let currentArcadeMode = 'shooter'; // 'shooter' | 'reflex'
+        let arcadeRunning = false;
+        let arcadeScore = 0;
+        let arcadeFrame = 0;
+
+        // Shooter State
+        const shooter = {
+            shipX: 250,
+            shipY: 360,
+            lives: 3,
+            bullets: [],
+            enemies: [],
+            particles: [],
+            stars: []
+        };
+
+        // Reflex Aim State
+        const reflex = {
+            timeLeft: 30,
+            combo: 0,
+            targets: [],
+            particles: [],
+            lastSecondTick: 0
+        };
+
+        function resizeArcadeCanvas() {
+            const rect = arcadeCanvas.parentElement.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                arcadeCanvas.width = rect.width;
+                arcadeCanvas.height = rect.height;
+                shooter.shipY = arcadeCanvas.height - 55;
+            }
+        }
+
+        function selectArcadeGame(mode) {
+            sfx.click();
+            currentArcadeMode = mode;
+            arcadeRunning = false;
+
+            const btnShooter = document.getElementById('select-game-shooter');
+            const btnReflex = document.getElementById('select-game-reflex');
+            const overlay = document.getElementById('arcade-overlay');
+            overlay.classList.remove('hidden');
+
+            if (mode === 'shooter') {
+                btnShooter.className = 'text-right p-4 rounded-2xl bg-[#10142b] neon-border-cyan flex items-center justify-between transition hover:scale-[1.01]';
+                btnReflex.className = 'text-right p-4 rounded-2xl bg-[#10142b] border border-slate-700/80 hover:border-pink-500/60 flex items-center justify-between transition hover:scale-[1.01]';
+                document.getElementById('arcade-title').textContent = 'מגן החלל: ניאון';
+                document.getElementById('arcade-high-score').textContent = `שיא אישי: ${playerState.stats.shooterHighScore}`;
+                document.getElementById('arcade-extra-stat').textContent = 'חיים: ❤️❤️❤️';
+                document.getElementById('arcade-overlay-title').textContent = 'מגן החלל: ניאון';
+                document.getElementById('arcade-overlay-desc').textContent = 'הזיזו את החללית בעזרת העכבר, מגע או מקשי החצים. הירי אוטומטי! השמידו רחפנים וצברו קרדיטים.';
+            } else {
+                btnReflex.className = 'text-right p-4 rounded-2xl bg-[#10142b] neon-border-purple flex items-center justify-between transition hover:scale-[1.01]';
+                btnShooter.className = 'text-right p-4 rounded-2xl bg-[#10142b] border border-slate-700/80 hover:border-cyan-500/60 flex items-center justify-between transition hover:scale-[1.01]';
+                document.getElementById('arcade-title').textContent = 'מטריצת רפלקס';
+                document.getElementById('arcade-high-score').textContent = `שיא אישי: ${playerState.stats.reflexHighScore}`;
+                document.getElementById('arcade-extra-stat').textContent = 'זמן: 30 שנ׳';
+                document.getElementById('arcade-overlay-title').textContent = 'מטריצת רפלקס';
+                document.getElementById('arcade-overlay-desc').textContent = 'הקישו או לחצו במהירות על מטרות האנרגיה הזוהרות לפני שייעלמו! כל פגיעה ברצף מכפילה את הניקוד.';
+            }
+        }
+
+        function startCurrentArcadeGame() {
+            sfx.init();
+            sfx.click();
+            resizeArcadeCanvas();
+            document.getElementById('arcade-overlay').classList.add('hidden');
+            arcadeScore = 0;
+            arcadeFrame = 0;
+            arcadeRunning = true;
+            document.getElementById('arcade-score').textContent = '0';
+
+            playerState.stats.gamesPlayed++;
+            saveState();
+
+            if (currentArcadeMode === 'shooter') {
+                shooter.shipX = arcadeCanvas.width / 2;
+                shooter.shipY = arcadeCanvas.height - 55;
+                shooter.lives = 3;
+                shooter.bullets = [];
+                shooter.enemies = [];
+                shooter.particles = [];
+                shooter.stars = Array.from({ length: 45 }, () => ({
+                    x: Math.random() * arcadeCanvas.width,
+                    y: Math.random() * arcadeCanvas.height,
+                    speed: Math.random() * 2 + 0.8,
+                    size: Math.random() * 2 + 1
+                }));
+                document.getElementById('arcade-extra-stat').textContent = 'חיים: ❤️❤️❤️';
+            } else {
+                reflex.timeLeft = 30;
+                reflex.combo = 0;
+                reflex.targets = [];
+                reflex.particles = [];
+                reflex.lastSecondTick = Date.now();
+                spawnReflexTarget();
+                spawnReflexTarget();
+                document.getElementById('arcade-extra-stat').textContent = 'זמן: 30 שנ׳';
+            }
+        }
+
+        // Pointer control for Arcade Canvas (Both Shooter movement and Reflex clicking)
+        arcadeCanvas.addEventListener('pointermove', (e) => {
+            if (!arcadeRunning || currentArcadeMode !== 'shooter') return;
+            const rect = arcadeCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            shooter.shipX = Math.max(24, Math.min(arcadeCanvas.width - 24, x));
+        });
+
+        arcadeCanvas.addEventListener('pointerdown', (e) => {
+            if (!arcadeRunning) return;
+            const rect = arcadeCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            if (currentArcadeMode === 'shooter') {
+                shooter.shipX = Math.max(24, Math.min(arcadeCanvas.width - 24, clickX));
+            } else if (currentArcadeMode === 'reflex') {
+                let hitAny = false;
+                for (let i = reflex.targets.length - 1; i >= 0; i--) {
+                    const t = reflex.targets[i];
+                    if (Math.hypot(clickX - t.x, clickY - t.y) <= t.radius + 8) {
+                        hitAny = true;
+                        reflex.combo++;
+                        const pts = 10 + Math.min(40, reflex.combo * 2);
+                        arcadeScore += pts;
+                        document.getElementById('arcade-score').textContent = arcadeScore;
+                        sfx.laser();
+                        spawnArcadeExplosion(reflex.particles, t.x, t.y, t.color, 14);
+                        reflex.targets.splice(i, 1);
+                        spawnReflexTarget();
+                        break;
+                    }
+                }
+                if (!hitAny) {
+                    reflex.combo = 0;
+                    sfx.hit();
+                }
+            }
+        });
+
+        function spawnReflexTarget() {
+            const margin = 45;
+            const colors = ['#00f3ff', '#ff007f', '#bc13fe', '#0aff68'];
+            reflex.targets.push({
+                x: margin + Math.random() * Math.max(60, arcadeCanvas.width - margin * 2),
+                y: margin + Math.random() * Math.max(60, arcadeCanvas.height - margin * 2),
+                radius: 26,
+                maxLife: 110,
+                life: 110,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+
+        function spawnArcadeExplosion(list, x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1.2;
+                list.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 25 + Math.random() * 10,
+                    color,
+                    size: Math.random() * 3.5 + 1.5
+                });
+            }
+        }
+
+        function finishArcadeGame() {
+            arcadeRunning = false;
+            const earnedCoins = Math.max(10, Math.floor(arcadeScore / 12));
+            const earnedXP = Math.max(15, Math.floor(arcadeScore / 8));
+
+            if (currentArcadeMode === 'shooter' && arcadeScore > playerState.stats.shooterHighScore) {
+                playerState.stats.shooterHighScore = arcadeScore;
+                document.getElementById('arcade-high-score').textContent = `שיא אישי: ${arcadeScore}`;
+            }
+            if (currentArcadeMode === 'reflex' && arcadeScore > playerState.stats.reflexHighScore) {
+                playerState.stats.reflexHighScore = arcadeScore;
+                document.getElementById('arcade-high-score').textContent = `שיא אישי: ${arcadeScore}`;
+            }
+
+            sfx.coin();
+            addRewards(earnedCoins, earnedXP);
+
+            const overlay = document.getElementById('arcade-overlay');
+            overlay.classList.remove('hidden');
+            document.getElementById('arcade-overlay-title').textContent = `המשחק הסתיים! ניקוד: ${arcadeScore}`;
+            document.getElementById('arcade-overlay-desc').textContent = `כל הכבוד! הרווחת +${earnedCoins} קרדיטים ו-+${earnedXP} XP לפרופיל שלך.`;
+        }
+
+        function updateAndDrawArcade() {
+            if (activeTab !== 'games' || !arcadeRunning) return;
+
+            const w = arcadeCanvas.width;
+            const h = arcadeCanvas.height;
+            arcadeCtx.clearRect(0, 0, w, h);
+            arcadeFrame++;
+
+            if (currentArcadeMode === 'shooter') {
+                // Keyboard steering support
+                if (hubWorld.keys['ArrowLeft'] || hubWorld.keys['a'] || hubWorld.keys['A']) shooter.shipX -= 6.5;
+                if (hubWorld.keys['ArrowRight'] || hubWorld.keys['d'] || hubWorld.keys['D']) shooter.shipX += 6.5;
+                shooter.shipX = Math.max(24, Math.min(w - 24, shooter.shipX));
+
+                // Starfield
+                shooter.stars.forEach(st => {
+                    st.y += st.speed;
+                    if (st.y > h) { st.y = 0; st.x = Math.random() * w; }
+                    arcadeCtx.fillStyle = 'rgba(255,255,255,0.45)';
+                    arcadeCtx.fillRect(st.x, st.y, st.size, st.size);
+                });
+
+                // Auto Fire Lasers (Upgraded if weaponLevel > 1)
+                const fireRate = playerState.weaponLevel > 1 ? 11 : 15;
+                if (arcadeFrame % fireRate === 0) {
+                    sfx.laser();
+                    if (playerState.weaponLevel > 1) {
+                        shooter.bullets.push({ x: shooter.shipX - 10, y: shooter.shipY - 18, vy: -9, color: '#0aff68' });
+                        shooter.bullets.push({ x: shooter.shipX + 10, y: shooter.shipY - 18, vy: -9, color: '#0aff68' });
+                    } else {
+                        shooter.bullets.push({ x: shooter.shipX, y: shooter.shipY - 20, vy: -8.5, color: '#00f3ff' });
+                    }
+                }
+
+                // Spawn Enemy Drones
+                const spawnRate = Math.max(24, 52 - Math.floor(arcadeScore / 80));
+                if (arcadeFrame % spawnRate === 0) {
+                    const isFast = Math.random() > 0.72;
+                    shooter.enemies.push({
+                        x: 28 + Math.random() * (w - 56),
+                        y: -25,
+                        vy: isFast ? 4.3 : 2.6 + Math.min(2.5, arcadeScore / 400),
+                        radius: isFast ? 15 : 21,
+                        hp: isFast ? 1 : 2,
+                        color: isFast ? '#ff007f' : '#bc13fe'
+                    });
+                }
+
+                // Update & Draw Bullets
+                for (let i = shooter.bullets.length - 1; i >= 0; i--) {
+                    const b = shooter.bullets[i];
+                    b.y += b.vy;
+                    arcadeCtx.fillStyle = b.color;
+                    arcadeCtx.shadowColor = b.color;
+                    arcadeCtx.shadowBlur = 10;
+                    arcadeCtx.fillRect(b.x - 2.5, b.y - 10, 5, 16);
+                    arcadeCtx.shadowBlur = 0;
+                    if (b.y < -20) shooter.bullets.splice(i, 1);
+                }
+
+                // Update & Draw Enemies
+                for (let i = shooter.enemies.length - 1; i >= 0; i--) {
+                    const en = shooter.enemies[i];
+                    en.y += en.vy;
+
+                    // Draw Hexagon Drone
+                    arcadeCtx.save();
+                    arcadeCtx.translate(en.x, en.y);
+                    arcadeCtx.rotate(arcadeFrame * 0.03);
+                    arcadeCtx.beginPath();
+                    for (let s = 0; s < 6; s++) {
+                        const a = (Math.PI * 2 * s) / 6;
+                        const px = Math.cos(a) * en.radius;
+                        const py = Math.sin(a) * en.radius;
+                        s === 0 ? arcadeCtx.moveTo(px, py) : arcadeCtx.lineTo(px, py);
+                    }
+                    arcadeCtx.closePath();
+                    arcadeCtx.fillStyle = '#0d1026';
+                    arcadeCtx.fill();
+                    arcadeCtx.lineWidth = 3;
+                    arcadeCtx.strokeStyle = en.color;
+                    arcadeCtx.shadowColor = en.color;
+                    arcadeCtx.shadowBlur = 12;
+                    arcadeCtx.stroke();
+                    arcadeCtx.restore();
+
+                    // Bullet Collision
+                    let destroyed = false;
+                    for (let j = shooter.bullets.length - 1; j >= 0; j--) {
+                        const b = shooter.bullets[j];
+                        if (Math.hypot(b.x - en.x, b.y - en.y) < en.radius + 6) {
+                            shooter.bullets.splice(j, 1);
+                            en.hp--;
+                            if (en.hp <= 0) {
+                                destroyed = true;
+                                arcadeScore += 20;
+                                playerState.stats.enemiesDestroyed++;
+                                document.getElementById('arcade-score').textContent = arcadeScore;
+                                sfx.explosion();
+                                spawnArcadeExplosion(shooter.particles, en.x, en.y, en.color, 14);
+                            }
+                            break;
+                        }
+                    }
+
+                    if (destroyed) {
+                        shooter.enemies.splice(i, 1);
+                        continue;
+                    }
+
+                    // Bottom / Ship Collision
+                    if (en.y > h + 20 || Math.hypot(en.x - shooter.shipX, en.y - shooter.shipY) < en.radius + 16) {
+                        shooter.enemies.splice(i, 1);
+                        shooter.lives--;
+                        sfx.hit();
+                        spawnArcadeExplosion(shooter.particles, shooter.shipX, shooter.shipY, '#ff007f', 16);
+                        document.getElementById('arcade-extra-stat').textContent = 'חיים: ' + '❤️'.repeat(Math.max(0, shooter.lives));
+                        if (shooter.lives <= 0) {
+                            finishArcadeGame();
+                            return;
+                        }
+                    }
+                }
+
+                // Draw Player Cyber Ship
+                const skin = SHOP_ITEMS.find(i => i.id === playerState.equippedSkin) || SHOP_ITEMS[0];
+                arcadeCtx.save();
+                arcadeCtx.translate(shooter.shipX, shooter.shipY);
+                arcadeCtx.beginPath();
+                arcadeCtx.moveTo(0, -22);
+                arcadeCtx.lineTo(18, 16);
+                arcadeCtx.lineTo(0, 9);
+                arcadeCtx.lineTo(-18, 16);
+                arcadeCtx.closePath();
+                arcadeCtx.fillStyle = '#090d22';
+                arcadeCtx.fill();
+                arcadeCtx.lineWidth = 3;
+                arcadeCtx.strokeStyle = skin.color;
+                arcadeCtx.shadowColor = skin.color;
+                arcadeCtx.shadowBlur = 16;
+                arcadeCtx.stroke();
+                arcadeCtx.restore();
+
+                // Particles
+                updateArcadeParticles(shooter.particles);
+
+            } else if (currentArcadeMode === 'reflex') {
+                // Timer Countdown
+                if (Date.now() - reflex.lastSecondTick >= 1000) {
+                    reflex.lastSecondTick = Date.now();
+                    reflex.timeLeft--;
+                    document.getElementById('arcade-extra-stat').textContent = `זמן: ${reflex.timeLeft} שנ׳ | קומבו x${reflex.combo}`;
+                    if (reflex.timeLeft <= 0) {
+                        finishArcadeGame();
+                        return;
+                    }
+                }
+
+                // Background Grid
+                arcadeCtx.strokeStyle = 'rgba(188, 19, 254, 0.1)';
+                arcadeCtx.lineWidth = 1;
+                for (let x = 0; x < w; x += 50) {
+                    arcadeCtx.beginPath(); arcadeCtx.moveTo(x, 0); arcadeCtx.lineTo(x, h); arcadeCtx.stroke();
+                }
+                for (let y = 0; y < h; y += 50) {
+                    arcadeCtx.beginPath(); arcadeCtx.moveTo(0, y); arcadeCtx.lineTo(w, y); arcadeCtx.stroke();
+                }
+
+                // Update & Draw Targets
+                for (let i = reflex.targets.length - 1; i >= 0; i--) {
+                    const t = reflex.targets[i];
+                    t.life--;
+                    if (t.life <= 0) {
+                        reflex.targets.splice(i, 1);
+                        reflex.combo = 0;
+                        spawnReflexTarget();
+                        continue;
+                    }
+
+                    const scale = Math.sin((t.life / t.maxLife) * Math.PI);
+                    const r = Math.max(10, t.radius * (0.4 + 0.6 * scale));
+
+                    arcadeCtx.save();
+                    arcadeCtx.beginPath();
+                    arcadeCtx.arc(t.x, t.y, r, 0, Math.PI * 2);
+                    arcadeCtx.fillStyle = t.color + '33';
+                    arcadeCtx.fill();
+                    arcadeCtx.lineWidth = 3.5;
+                    arcadeCtx.strokeStyle = t.color;
+                    arcadeCtx.shadowColor = t.color;
+                    arcadeCtx.shadowBlur = 18;
+                    arcadeCtx.stroke();
+
+                    arcadeCtx.beginPath();
+                    arcadeCtx.arc(t.x, t.y, r * 0.35, 0, Math.PI * 2);
+                    arcadeCtx.fillStyle = '#ffffff';
+                    arcadeCtx.fill();
+                    arcadeCtx.restore();
+                }
+
+                updateArcadeParticles(reflex.particles);
+            }
+        }
+
+        function updateArcadeParticles(list) {
+            for (let i = list.length - 1; i >= 0; i--) {
+                const pt = list[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life--;
+                arcadeCtx.globalAlpha = Math.max(0, pt.life / 30);
+                arcadeCtx.fillStyle = pt.color;
+                arcadeCtx.beginPath();
+                arcadeCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                arcadeCtx.fill();
+                if (pt.life <= 0) list.splice(i, 1);
+            }
+            arcadeCtx.globalAlpha = 1;
+        }
+
+        /**
+         * ============================================================================
+         * 6. SHOP & ACHIEVEMENTS RENDERERS
+         * ============================================================================
+         */
+        function renderShop() {
+            const grid = document.getElementById('shop-grid');
+            grid.innerHTML = '';
+
+            SHOP_ITEMS.forEach(item => {
+                const owned = playerState.ownedItems.includes(item.id);
+                const equipped = playerState.equippedSkin === item.id ||
+                                 playerState.equippedTrail === item.id ||
+                                 (item.id === 'weapon_upgrade' && playerState.weaponLevel > 1);
+
+                const card = document.createElement('div');
+                card.className = `bg-[#0e1229]/95 rounded-2xl p-5 border ${equipped ? 'border-cyan-400 shadow-[0_0_18px_rgba(0,243,255,0.25)]' : 'border-slate-800'} flex flex-col justify-between gap-4 transition hover:border-purple-500/60`;
+
+                let btnHTML = '';
+                if (equipped) {
+                    btnHTML = `<button disabled class="w-full py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-extrabold text-sm">מצויד כעת ✓</button>`;
+                } else if (owned) {
+                    btnHTML = `<button onclick="equipItem('${item.id}')" class="cyber-btn w-full py-2.5 rounded-xl font-extrabold text-sm">הצטייד בפריט</button>`;
+                } else {
+                    const canAfford = playerState.coins >= item.price;
+                    btnHTML = `<button onclick="buyItem('${item.id}')" ${canAfford ? '' : 'disabled'} class="cyber-btn w-full py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2">
+                        <span>רכוש ב-${item.price}</span>
+                        <i class="fa-solid fa-coins text-yellow-400"></i>
+                    </button>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-2xl" style="color: ${item.color}; box-shadow: 0 0 15px ${item.color}33">
+                                <i class="fa-solid ${item.icon}"></i>
+                            </div>
+                            <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-slate-300 border border-slate-800">
+                                ${item.category === 'skin' ? 'סקין אווטאר' : item.category === 'trail' ? 'שובל ניאון' : 'שדרוג נשק'}
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-black text-white">${item.name}</h3>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">${item.desc}</p>
+                    </div>
+                    <div>${btnHTML}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function buyItem(itemId) {
+            const item = SHOP_ITEMS.find(i => i.id === itemId);
+            if (!item || playerState.coins < item.price) return;
+
+            playerState.coins -= item.price;
+            playerState.ownedItems.push(item.id);
+            sfx.coin();
+            equipItem(itemId, false);
+            showToast(`תתחדשו! רכשתם את ${item.name}`, 'הפריט צויד אוטומטית בחשבונך.', 'gold');
+            checkAchievements();
+            saveState();
+            renderShop();
+        }
+
+        function equipItem(itemId, playSound = true) {
+            const item = SHOP_ITEMS.find(i => i.id === itemId);
+            if (!item) return;
+            if (playSound) sfx.click();
+
+            if (item.category === 'skin') playerState.equippedSkin = item.id;
+            if (item.category === 'trail') playerState.equippedTrail = item.id;
+            if (item.id === 'weapon_upgrade') playerState.weaponLevel = 2;
+
+            saveState();
+            renderShop();
+        }
+
+        function renderAchievements() {
+            const grid = document.getElementById('achievements-grid');
+            grid.innerHTML = '';
+
+            let unlockedCount = 0;
+            ACHIEVEMENTS.forEach(ach => {
+                const isUnlocked = playerState.unlockedAchievements.includes(ach.id);
+                if (isUnlocked) unlockedCount++;
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${isUnlocked ? 'bg-[#111633] border-cyan-400/60 shadow-[0_0_15px_rgba(0,243,255,0.15)]' : 'bg-[#0b0e20]/70 border-slate-800 opacity-60'} flex items-center gap-3.5`;
+                card.innerHTML = `
+                    <div class="w-12 h-12 rounded-xl ${isUnlocked ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400' : 'bg-slate-900 text-slate-500 border border-slate-800'} flex items-center justify-center text-xl flex-shrink-0">
+                        <i class="fa-solid ${ach.icon}"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-extrabold text-sm text-white">${ach.title}</h4>
+                            ${isUnlocked ? '<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">הושלם</span>' : ''}
+                        </div>
+                        <p class="text-xs text-slate-300 mt-0.5">${ach.desc}</p>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.getElementById('achievements-counter').textContent = `${unlockedCount} / ${ACHIEVEMENTS.length} הושלמו`;
+
+            // Render Leaderboard (Dynamic with Player's live rank)
+            const totalPlayerScore = (playerState.stats.shooterHighScore + playerState.stats.reflexHighScore) + (playerState.level * 150);
+            const leaders = [
+                { name: 'CyberKing_IL', score: 2450, level: 9, isMe: false },
+                { name: 'NovaBlade99', score: 1820, level: 7, isMe: false },
+                { name: 'PixelNinja', score: 1150, level: 5, isMe: false },
+                { name: 'את/ה (הפרופיל שלך)', score: totalPlayerScore, level: playerState.level, isMe: true },
+                { name: 'ShadowByte', score: 420, level: 2, isMe: false }
+            ].sort((a, b) => b.score - a.score);
+
+            const lbList = document.getElementById('leaderboard-list');
+            lbList.innerHTML = '';
+            leaders.forEach((entry, idx) => {
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${entry.isMe ? 'bg-purple-600/25 border-purple-400' : 'bg-slate-900/70 border-slate-800'}`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-lg ${idx === 0 ? 'bg-yellow-500/30 text-yellow-300' : 'bg-slate-800 text-slate-300'} text-xs font-black flex items-center justify-center">
+                            #${idx + 1}
+                        </span>
+                        <div>
+                            <div class="text-xs sm:text-sm font-extrabold ${entry.isMe ? 'text-cyan-300' : 'text-white'}">${entry.name}</div>
+                            <div class="text-[10px] text-slate-400">רמה ${entry.level}</div>
+                        </div>
+                    </div>
+                    <div class="font-black text-sm text-purple-300">${entry.score.toLocaleString()} נק׳</div>
+                `;
+                lbList.appendChild(row);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 7. MAIN ANIMATION LOOP & INITIALIZATION
+         * ============================================================================
+         */
+        function mainLoop() {
+            updateHubWorld();
+            drawHubWorld();
+            updateAndDrawArcade();
+            requestAnimationFrame(mainLoop);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeHubCanvas();
+            resizeArcadeCanvas();
+        });
+
+        window.__start = () => {
+            updateHUD();
+            checkAchievements();
+            resizeHubCanvas();
+            resizeArcadeCanvas();
+            mainLoop();
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

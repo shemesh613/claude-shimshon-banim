@@ -132,6 +132,16 @@ window.SITE = {
   "links": [],
   "worlds": [
     {
+      "title": "סימפוניית הערפילית הקוסמית",
+      "cover": "lessons/img/ex3d-cosmic.jpg",
+      "href": "worlds/cosmic.html"
+    },
+    {
+      "title": "עולם החנוכה הקסום",
+      "cover": "lessons/img/ex3d-hanukkah-world.jpg",
+      "href": "worlds/hanukkah-world.html"
+    },
+    {
       "title": "הכותל המערבי ורחבת עזרת ישראל",
       "cover": "lessons/img/ex3d-kotel.jpg",
       "href": "worlds/kotel.html"
@@ -277,6 +287,11 @@ window.SITE = {
       "title": "מכבי תל אביב 3D: פנדלים",
       "cover": "lessons/img/game-maccabi.jpg",
       "href": "games/maccabi.html"
+    },
+    {
+      "title": "עולם של גיימינג (Neon Cyber Hub)",
+      "cover": "lessons/img/game-gaming-hub.jpg",
+      "href": "games/gaming-hub.html"
     }
   ]
 };

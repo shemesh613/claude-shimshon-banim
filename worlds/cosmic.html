@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>סימפוניית הערפילית הקוסמית - Cosmic Symphony 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --glass-bg: rgba(10, 12, 26, 0.55);
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --glass-highlight: rgba(255, 255, 255, 0.25);
+            --accent-glow: #38bdf8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #03040b;
+            font-family: 'Rubik', sans-serif;
+            color: #f8fafc;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* שכבת ממשק מינימליסטית צפה */
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+        }
+
+        /* כותרת עליונה עדינה */
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .title-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 14px 22px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+            pointer-events: auto;
+            transition: border-color 0.3s ease;
+        }
+
+        .title-card h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            background: linear-gradient(120deg, #ffffff 20%, #7dd3fc 60%, #e879f9 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+        }
+
+        .title-card p {
+            font-size: 0.82rem;
+            color: #94a3b8;
+            font-weight: 300;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .glass-btn {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            color: #f1f5f9;
+            padding: 10px 16px;
+            border-radius: 16px;
+            font-family: 'Rubik', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+        }
+
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: var(--glass-highlight);
+            transform: translateY(-2px);
+        }
+
+        .glass-btn:active {
+            transform: scale(0.95);
+        }
+
+        .glass-btn.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: #38bdf8;
+            color: #ffffff;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+        }
+
+        .supernova-btn {
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(168, 85, 247, 0.28));
+            border-color: rgba(244, 63, 94, 0.5);
+        }
+
+        .supernova-btn:hover {
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.45), rgba(168, 85, 247, 0.45));
+            border-color: #fb7185;
+            box-shadow: 0 0 25px rgba(244, 63, 94, 0.45);
+        }
+
+        /* סרגל שליטה תחתון צף */
+        .control-dock-wrapper {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .control-dock {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 26px;
+            padding: 14px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            pointer-events: auto;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            max-width: 100%;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .group-label {
+            font-size: 0.78rem;
+            color: #94a3b8;
+            margin-left: 4px;
+            font-weight: 500;
+        }
+
+        .divider {
+            width: 1px;
+            height: 28px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* כפתורי בחירת צבע (Palettes) */
+        .palette-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 13px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #e2e8f0;
+            font-family: 'Rubik', sans-serif;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .palette-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .palette-btn.active {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: #ffffff;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+        }
+
+        .swatch-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        /* התאמה למסכים קטנים ומובייל */
+        @media (max-width: 820px) {
+            .ui-layer {
+                padding: 14px;
+            }
+            .divider {
+                display: none;
+            }
+            .control-dock {
+                padding: 12px;
+                gap: 10px;
+                border-radius: 22px;
+            }
+            .title-card h1 {
+                font-size: 1.1rem;
+            }
+            .title-card p {
+                display: none;
+            }
+            .glass-btn, .palette-btn {
+                padding: 7px 11px;
+                font-size: 0.78rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div class="ui-layer">
+        <!-- חלק עליון: כותרת ופעולות מהירות -->
+        <div class="header-bar">
+            <div class="title-card">
+                <h1>סימפוניית הערפילית הקוסמית</h1>
+                <p>הזיזו את הסמן או לחצו כדי לפסל בחלקיקים ולהפיק הרמוניות חלל</p>
+            </div>
+
+            <div class="top-actions">
+                <button class="glass-btn supernova-btn" id="btn-supernova" title="פיצוץ קוסמי והתגבשות מחדש">
+                    <span>💥</span>
+                    <span>סופרנובה</span>
+                </button>
+                <button class="glass-btn" id="btn-audio" title="הפעל / השתק מוזיקה גנרטיבית">
+                    <span id="audio-icon">🔇</span>
+                    <span id="audio-text">הפעל סאונד</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- חלק תחתון: סרגל שליטה צף -->
+        <div class="control-dock-wrapper">
+            <div class="control-dock">
+                <!-- בחירת צורות תלת-ממדיות -->
+                <div class="control-group" id="shape-controls">
+                    <span class="group-label">צורה:</span>
+                    <button class="glass-btn active" data-shape="galaxy">🌌 גלקסיה</button>
+                    <button class="glass-btn" data-shape="dna">🧬 סליל DNA</button>
+                    <button class="glass-btn" data-shape="torus">🌀 קשר קוסמי</button>
+                    <button class="glass-btn" data-shape="lotus">🪷 פרח לוטוס</button>
+                </div>
+
+                <div class="divider"></div>
+
+                <!-- בחירת פלטות צבעים -->
+                <div class="control-group" id="palette-controls">
+                    <span class="group-label">צבעים:</span>
+                    <button class="palette-btn active" data-palette="nebula">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #00f3ff, #e879f9);"></span>
+                        <span>ערפילית ניאון</span>
+                    </button>
+                    <button class="palette-btn" data-palette="ocean">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #00ffaa, #0284c7);"></span>
+                        <span>אוקיינוס זוהר</span>
+                    </button>
+                    <button class="palette-btn" data-palette="solar">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #fde047, #f43f5e);"></span>
+                        <span>זהב שמשי</span>
+                    </button>
+                    <button class="palette-btn" data-palette="aurora">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #4ade80, #a855f7);"></span>
+                        <span>אורורה</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * מנוע סאונד הרמוני גנרטיבי (Web Audio API)
+         * מפיק רחשי אמביינט חלליים ופעמונים קריסטליים בסולם פנטטוני קסום
+         * ============================================================================
+         */
+        class CosmicSynthEngine {
+            constructor() {
+                this.ctx = null;
+                this.isEnabled = false;
+                this.masterGain = null;
+                this.delayNode = null;
+                this.feedbackGain = null;
+                this.droneOsc1 = null;
+                this.droneOsc2 = null;
+                this.droneFilter = null;
+                this.lastChimeTime = 0;
+
+                // סולם פנטטוני מז'ורי רחב (C, D, E, G, A) על פני 3 אוקטבות להרמוניה תמידית
+                this.scaleFrequencies = [
+                    261.63, 293.66, 329.63, 392.00, 440.00,
+                    523.25, 587.33, 659.25, 783.99, 880.00,
+                    1046.50, 1174.66, 1318.51
+                ];
+            }
+
+            toggle() {
+                if (!this.ctx) {
+                    this.init();
+                }
+                this.isEnabled = !this.isEnabled;
+
+                if (this.ctx.state === 'suspended' && this.isEnabled) {
+                    this.ctx.resume();
+                }
+
+                if (this.masterGain) {
+                    const now = this.ctx.currentTime;
+                    this.masterGain.gain.setTargetAtTime(this.isEnabled ? 0.45 : 0.0001, now, 0.25);
+                }
+
+                return this.isEnabled;
+            }
+
+            init() {
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.0001;
+                    this.masterGain.connect(this.ctx.destination);
+
+                    // אפקט הד (Stereo/Ambient Delay) ליצירת תחושת מרחב אינסופי
+                    this.delayNode = this.ctx.createDelay(2.0);
+                    this.delayNode.delayTime.value = 0.42;
+
+                    this.feedbackGain = this.ctx.createGain();
+                    this.feedbackGain.gain.value = 0.48;
+
+                    const delayFilter = this.ctx.createBiquadFilter();
+                    delayFilter.type = 'lowpass';
+                    delayFilter.frequency.value = 1800;
+
+                    this.delayNode.connect(delayFilter);
+                    delayFilter.connect(this.feedbackGain);
+                    this.feedbackGain.connect(this.delayNode);
+                    delayFilter.connect(this.masterGain);
+
+                    // שכבת רקע רכה ועמוקה (Ambient Space Pad)
+                    this.droneOsc1 = this.ctx.createOscillator();
+                    this.droneOsc2 = this.ctx.createOscillator();
+                    this.droneFilter = this.ctx.createBiquadFilter();
+                    const droneGain = this.ctx.createGain();
+
+                    this.droneOsc1.type = 'sine';
+                    this.droneOsc2.type = 'triangle';
+                    this.droneOsc1.frequency.value = 65.41; // C2
+                    this.droneOsc2.frequency.value = 98.00; // G2 (קווינטה מושלמת)
+
+                    this.droneFilter.type = 'lowpass';
+                    this.droneFilter.frequency.value = 240;
+
+                    droneGain.gain.value = 0.16;
+
+                    this.droneOsc1.connect(this.droneFilter);
+                    this.droneOsc2.connect(this.droneFilter);
+                    this.droneFilter.connect(droneGain);
+                    droneGain.connect(this.masterGain);
+
+                    this.droneOsc1.start();
+                    this.droneOsc2.start();
+                } catch (err) {
+                    console.warn('Web Audio API אינו נתמך:', err);
+                }
+            }
+
+            // ניגון צליל פעמון/נבל קוסמי בהתאם למיקום ומהירות הסמן
+            triggerChime(normalizedY = 0.5, velocity = 0.5, isBurst = false) {
+                if (!this.isEnabled || !this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const minInterval = isBurst ? 0.04 : 0.11;
+                if (now - this.lastChimeTime < minInterval) return;
+                this.lastChimeTime = now;
+
+                // בחירת תו מהסולם לפי גובה הסמן במסך
+                const clampedY = Math.max(0, Math.min(0.999, normalizedY));
+                const noteIndex = Math.floor(clampedY * this.scaleFrequencies.length);
+                const freq = this.scaleFrequencies[noteIndex];
+
+                const osc = this.ctx.createOscillator();
+                const harmonicOsc = this.ctx.createOscillator();
+                const noteGain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+
+                // הרמוניה עילית עדינה
+                harmonicOsc.type = 'sine';
+                harmonicOsc.frequency.setValueAtTime(freq * 2, now);
+
+                const harmonicGain = this.ctx.createGain();
+                harmonicGain.gain.value = 0.18;
+
+                const peakVolume = Math.min(0.22, 0.05 + velocity * 0.18);
+                const duration = isBurst ? 2.4 : 1.6;
+
+                noteGain.gain.setValueAtTime(0.0001, now);
+                noteGain.gain.linearRampToValueAtTime(peakVolume, now + 0.03);
+                noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc.connect(noteGain);
+                harmonicOsc.connect(harmonicGain);
+                harmonicGain.connect(noteGain);
+
+                noteGain.connect(this.masterGain);
+                noteGain.connect(this.delayNode);
+
+                osc.start(now);
+                harmonicOsc.start(now);
+                osc.stop(now + duration + 0.05);
+                harmonicOsc.stop(now + duration + 0.05);
+            }
+
+            // אקורד עשיר בעת פיצוץ סופרנובה או החלפת צורה
+            triggerChord() {
+                if (!this.isEnabled || !this.ctx) return;
+                const chordIndices = [0, 2, 4, 6, 8];
+                chordIndices.forEach((idx, i) => {
+                    setTimeout(() => {
+                        this.triggerChime(idx / this.scaleFrequencies.length, 0.85, true);
+                    }, i * 65);
+                });
+            }
+
+            updateFilter(activityLevel) {
+                if (!this.isEnabled || !this.ctx || !this.droneFilter) return;
+                const targetFreq = 200 + Math.min(activityLevel * 600, 900);
+                this.droneFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.2);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * מחולל טקסטורת זוהר רכה לחלקיקים (ללא תלות בתמונות חיצוניות)
+         * ============================================================================
+         */
+        function createBioluminescentTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+            grad.addColorStop(0.18, 'rgba(255, 255, 255, 0.85)');
+            grad.addColorStop(0.45, 'rgba(200, 240, 255, 0.32)');
+            grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 128, 128);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        /**
+         * ============================================================================
+         * סימולציית החלקיקים והגיאומטריה התלת-ממדית (Three.js)
+         * ============================================================================
+         */
+        class CosmicParticleSymphony {
+            constructor() {
+                this.container = document.getElementById('canvas-container');
+                this.synth = new CosmicSynthEngine();
+
+                // כמות חלקיקים מותאמת ל-60fps חלקים בכל מכשיר
+                this.isMobile = window.innerWidth < 768;
+                this.particleCount = this.isMobile ? 9000 : 16000;
+
+                // מצב צורה ופלטת צבעים
+                this.currentShape = 'galaxy';
+                this.currentPaletteKey = 'nebula';
+
+                this.palettes = {
+                    nebula: [
+                        new THREE.Color('#00f3ff'), // ציאן ניאון
+                        new THREE.Color('#a855f7'), // סגול קוסמי
+                        new THREE.Color('#ec4899'), // מג'נטה
+                        new THREE.Color('#38bdf8')  // תכלת זוהר
+                    ],
+                    ocean: [
+                        new THREE.Color('#00ffaa'), // טורקיז ביו-לומינסנטי
+                        new THREE.Color('#0284c7'), // כחול עמוק
+                        new THREE.Color('#22d3ee'), // אקווה
+                        new THREE.Color('#818cf8')  // אינדיגו רך
+                    ],
+                    solar: [
+                        new THREE.Color('#fef08a'), // זהב בהיר
+                        new THREE.Color('#f59e0b'), // ענבר
+                        new THREE.Color('#f43f5e'), // אלמוג לוהט
+                        new THREE.Color('#fb923c')  // כתום שמשי
+                    ],
+                    aurora: [
+                        new THREE.Color('#4ade80'), // ירוק זוהר
+                        new THREE.Color('#2dd4bf'), // טורקיז צפוני
+                        new THREE.Color('#c084fc'), // לילך
+                        new THREE.Color('#38bdf8')  // כחול קרח
+                    ]
+                };
+
+                // משתני מצלמה וסיבוב אינטראקטיבי
+                this.camSpherical = {
+                    radius: this.isMobile ? 42 : 34,
+                    theta: 0.3,
+                    phi: Math.PI / 2.3
+                };
+                this.targetCamSpherical = { ...this.camSpherical };
+                this.isDragging = false;
+                this.prevPointer = { x: 0, y: 0 };
+                this.autoOrbitSpeed = 0.14;
+
+                // משתני אינטראקציה תלת-ממדית עם הסמן
+                this.pointerNDC = new THREE.Vector2(999, 999);
+                this.pointerWorld = new THREE.Vector3(0, 0, 0);
+                this.prevPointerWorld = new THREE.Vector3(0, 0, 0);
+                this.pointerActive = false;
+                this.pointerPressed = false;
+                this.raycaster = new THREE.Raycaster();
+                this.interactionPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+                this.initScene();
+                this.initParticles();
+                this.initBackgroundStars();
+                this.bindEvents();
+
+                this.clock = new THREE.Clock();
+                this.animate = this.animate.bind(this);
+            }
+
+            initScene() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color('#03040b');
+                this.scene.fog = new THREE.FogExp2('#03040b', 0.012);
+
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                this.camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 400);
+                this.updateCameraPosition(1.0);
+
+                this.renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    powerPreference: 'high-performance'
+                });
+                this.renderer.setSize(width, height);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.container.appendChild(this.renderer.domElement);
+            }
+
+            initParticles() {
+                this.geometry = new THREE.BufferGeometry();
+
+                // מערכי פיזיקה לכל חלקיק
+                this.positions = new Float32Array(this.particleCount * 3);
+                this.velocities = new Float32Array(this.particleCount * 3);
+                this.targetPositions = new Float32Array(this.particleCount * 3);
+                this.colors = new Float32Array(this.particleCount * 3);
+                this.targetColors = new Float32Array(this.particleCount * 3);
+                this.phases = new Float32Array(this.particleCount);
+
+                // חישוב צורת היעד הראשונית (גלקסיה)
+                this.computeShapeTargets(this.currentShape);
+                this.computePaletteTargets(this.currentPaletteKey);
+
+                for (let i = 0; i < this.particleCount; i++) {
+                    const i3 = i * 3;
+                    // התחלה מתוך התפוצצות רכה למרכז הצורה
+                    this.positions[i3] = this.targetPositions[i3] * (0.2 + Math.random() * 1.5);
+                    this.positions[i3 + 1] = this.targetPositions[i3 + 1] * (0.2 + Math.random() * 1.5);
+                    this.positions[i3 + 2] = this.targetPositions[i3 + 2] * (0.2 + Math.random() * 1.5);
+
+                    this.colors[i3] = this.targetColors[i3];
+                    this.colors[i3 + 1] = this.targetColors[i3 + 1];
+                    this.colors[i3 + 2] = this.targetColors[i3 + 2];
+
+                    this.phases[i] = Math.random() * Math.PI * 2;
+                }
+
+                this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+                this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
+
+                const spriteTex = createBioluminescentTexture();
+                this.material = new THREE.PointsMaterial({
+                    size: this.isMobile ? 0.42 : 0.36,
+                    map: spriteTex,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.92,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending,
+                    sizeAttenuation: true
+                });
+
+                this.particleSystem = new THREE.Points(this.geometry, this.material);
+                this.scene.add(this.particleSystem);
+
+                // ליבת זוהר מרכזית עדינה
+                const coreSpriteMat = new THREE.SpriteMaterial({
+                    map: spriteTex,
+                    color: '#38bdf8',
+                    transparent: true,
+                    opacity: 0.25,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                this.coreGlow = new THREE.Sprite(coreSpriteMat);
+                this.coreGlow.scale.set(16, 16, 1);
+                this.scene.add(this.coreGlow);
+            }
+
+            initBackgroundStars() {
+                const starCount = 1500;
+                const starGeo = new THREE.BufferGeometry();
+                const starPos = new Float32Array(starCount * 3);
+
+                for (let i = 0; i < starCount; i++) {
+                    const r = 65 + Math.random() * 140;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+
+                    starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                    starPos[i * 3 + 1] = r * Math.cos(phi);
+                    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+                }
+
+                starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+                const starMat = new THREE.PointsMaterial({
+                    size: 0.45,
+                    color: '#cbd5e1',
+                    transparent: true,
+                    opacity: 0.55,
+                    map: createBioluminescentTexture(),
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+
+                this.starField = new THREE.Points(starGeo, starMat);
+                this.scene.add(this.starField);
+            }
+
+            /**
+             * חישוב הקואורדינטות התלת-ממדיות עבור כל אחת מהצורות הקוסמיות
+             */
+            computeShapeTargets(shapeName) {
+                const count = this.particleCount;
+
+                for (let i = 0; i < count; i++) {
+                    const i3 = i * 3;
+                    const t = i / count;
+                    let x = 0, y = 0, z = 0;
+
+                    if (shapeName === 'galaxy') {
+                        // גלקסיה ספירלית בעלת 4 זרועות ועומק תלת-ממדי
+                        const arms = 4;
+                        const armIndex = i % arms;
+                        const radius = Math.pow(Math.random(), 0.72) * 16.5;
+                        const spinAngle = radius * 0.42;
+                        const branchAngle = (armIndex / arms) * Math.PI * 2;
+                        const randomSpread = (Math.random() - 0.5) * (0.45 + radius * 0.14);
+
+                        const angle = branchAngle + spinAngle + randomSpread;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius;
+
+                        // תפיחה מרכזית (Galactic Bulge)
+                        const bulge = Math.exp(-radius * 0.25) * 4.2;
+                        y = (Math.random() - 0.5) * (0.6 + bulge) + Math.sin(radius * 0.5) * 0.4;
+
+                    } else if (shapeName === 'dna') {
+                        // סליל DNA כפול עם שלבי חיבור (Base Pairs)
+                        const height = 24;
+                        const yPos = (t - 0.5) * height;
+                        const twists = 3.2;
+                        const angle = t * Math.PI * 2 * twists;
+                        const helixRadius = 5.4;
+
+                        if (i % 6 === 0) {
+                            // שלבי החיבור הפנימיים בין שני הסלילים
+                            const bridgeT = (Math.random() * 2 - 1);
+                            x = Math.cos(angle) * helixRadius * bridgeT;
+                            z = Math.sin(angle) * helixRadius * bridgeT;
+                            y = yPos + (Math.random() - 0.5) * 0.25;
+                        } else {
+                            // שני גדילי הסליל המרכזיים
+                            const strand = (i % 2 === 0) ? 0 : Math.PI;
+                            const scatter = 0.65;
+                            x = Math.cos(angle + strand) * helixRadius + (Math.random() - 0.5) * scatter;
+                            z = Math.sin(angle + strand) * helixRadius + (Math.random() - 0.5) * scatter;
+                            y = yPos + (Math.random() - 0.5) * scatter;
+                        }
+
+                    } else if (shapeName === 'torus') {
+                        // קשר קוסמי (Torus Knot p=3, q=4) מרהיב
+                        const p = 3, q = 4;
+                        const u = t * Math.PI * 2 * 3;
+                        const r = 7.5 + 3.2 * Math.cos(q * u);
+                        const tubeScatter = (Math.random() - 0.5) * 1.9;
+                        const tubeAngle = Math.random() * Math.PI * 2;
+
+                        const cx = r * Math.cos(p * u);
+                        const cy = 3.6 * Math.sin(q * u);
+                        const cz = r * Math.sin(p * u);
+
+                        x = cx + Math.cos(tubeAngle) * tubeScatter;
+                        y = cy + Math.sin(tubeAngle) * tubeScatter;
+                        z = cz + Math.sin(tubeAngle * 1.5) * tubeScatter;
+
+                    } else if (shapeName === 'lotus') {
+                        // פרח לוטוס קוסמי פורח עם שכבות עלי כותרת
+                        const petals = 8;
+                        const layer = i % 3; // 3 שכבות של עלי כותרת
+                        const u = Math.random() * Math.PI * 2;
+                        const v = Math.random();
+
+                        const petalShape = Math.abs(Math.sin((petals / 2) * u + layer * 0.4));
+                        const r = (2.5 + layer * 3.5) + v * (6.5 + petalShape * 5.5);
+
+                        x = Math.cos(u) * r;
+                        z = Math.sin(u) * r;
+                        // קימור עלי הכותרת כלפי מעלה והחוצה
+                        y = Math.sin(v * Math.PI) * (3.8 - layer * 0.8) - (1.8 - layer * 1.1) + (Math.random() - 0.5) * 0.4;
+                    }
+
+                    this.targetPositions[i3] = x;
+                    this.targetPositions[i3 + 1] = y;
+                    this.targetPositions[i3 + 2] = z;
+                }
+            }
+
+            computePaletteTargets(paletteKey) {
+                const palette = this.palettes[paletteKey];
+                const coreColor = palette[0];
+                if (this.coreGlow) {
+                    this.coreGlow.material.color.copy(coreColor);
+                }
+
+                for (let i = 0; i < this.particleCount; i++) {
+                    const i3 = i * 3;
+                    const tx = this.targetPositions[i3];
+                    const ty = this.targetPositions[i3 + 1];
+                    const tz = this.targetPositions[i3 + 2];
+                    const dist = Math.sqrt(tx * tx + ty * ty + tz * tz);
+
+                    // מיזוג צבעים חלק לפי מרחק מהמרכז וזווית
+                    const colorRatio = Math.min(1, dist / 16);
+                    const c1 = palette[i % palette.length];
+                    const c2 = palette[(i + 1) % palette.length];
+                    const mixed = c1.clone().lerp(c2, colorRatio);
+
+                    // הבהרה קלה של הליבה הפנימית
+                    if (dist < 4.5) {
+                        mixed.lerp(new THREE.Color('#ffffff'), (1 - dist / 4.5) * 0.45);
+                    }
+
+                    this.targetColors[i3] = mixed.r;
+                    this.targetColors[i3 + 1] = mixed.g;
+                    this.targetColors[i3 + 2] = mixed.b;
+                }
+            }
+
+            setShape(shapeName) {
+                if (this.currentShape === shapeName) return;
+                this.currentShape = shapeName;
+                this.computeShapeTargets(shapeName);
+                this.computePaletteTargets(this.currentPaletteKey);
+                this.synth.triggerChord();
+            }
+
+            setPalette(paletteKey) {
+                if (this.currentPaletteKey === paletteKey) return;
+                this.currentPaletteKey = paletteKey;
+                this.computePaletteTargets(paletteKey);
+                this.synth.triggerChime(0.7, 0.7, false);
+            }
+
+            /**
+             * פיצוץ סופרנובה - מעיף את כל החלקיקים החוצה בעוצמה ואז מאפשר להם להתגבש מחדש
+             */
+            triggerSupernova() {
+                this.synth.triggerChord();
+                for (let i = 0; i < this.particleCount; i++) {
+                    const i3 = i * 3;
+                    const x = this.positions[i3];
+                    const y = this.positions[i3 + 1];
+                    const z = this.positions[i3 + 2];
+
+                    const len = Math.sqrt(x * x + y * y + z * z) || 1;
+                    const impulse = 18 + Math.random() * 28;
+
+                    // דחף רדיאלי + מערבולת
+                    this.velocities[i3] += (x / len) * impulse + (Math.random() - 0.5) * 10;
+                    this.velocities[i3 + 1] += (y / len) * impulse + (Math.random() - 0.5) * 10;
+                    this.velocities[i3 + 2] += (z / len) * impulse + (Math.random() - 0.5) * 10;
+                }
+            }
+
+            updateCameraPosition(lerpFactor = 0.08) {
+                this.camSpherical.radius = THREE.MathUtils.lerp(this.camSpherical.radius, this.targetCamSpherical.radius, lerpFactor);
+                this.camSpherical.theta = THREE.MathUtils.lerp(this.camSpherical.theta, this.targetCamSpherical.theta, lerpFactor);
+                this.camSpherical.phi = THREE.MathUtils.lerp(this.camSpherical.phi, this.targetCamSpherical.phi, lerpFactor);
+
+                const { radius, theta, phi } = this.camSpherical;
+                this.camera.position.x = radius * Math.sin(phi) * Math.sin(theta);
+                this.camera.position.y = radius * Math.cos(phi);
+                this.camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
+                this.camera.lookAt(0, 0, 0);
+
+                // עדכון מישור האינטראקציה של העכבר כך שתמיד יפנה אל המצלמה
+                this.interactionPlane.setFromNormalAndCoplanarPoint(
+                    this.camera.getWorldDirection(new THREE.Vector3()).negate(),
+                    new THREE.Vector3(0, 0, 0)
+                );
+            }
+
+            updatePhysics(dt, elapsedTime) {
+                // סיבוב אוטומטי עדין של המצלמה כאשר המשתמש לא גורר
+                if (!this.isDragging) {
+                    this.targetCamSpherical.theta += this.autoOrbitSpeed * dt;
+                }
+                this.updateCameraPosition(0.08);
+
+                // חישוב מיקום הסמן במרחב התלת-ממדי
+                let cursorSpeed = 0;
+                if (this.pointerActive) {
+                    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+                    const intersectPoint = new THREE.Vector3();
+                    if (this.raycaster.ray.intersectPlane(this.interactionPlane, intersectPoint)) {
+                        cursorSpeed = intersectPoint.distanceTo(this.prevPointerWorld) / Math.max(dt, 0.001);
+                        this.prevPointerWorld.copy(this.pointerWorld);
+                        this.pointerWorld.copy(intersectPoint);
+
+                        // הפקת צלילים הרמוניים כאשר מזיזים את הסמן בתוך החלקיקים
+                        if (cursorSpeed > 4.5 || this.pointerPressed) {
+                            const normY = (this.pointerNDC.y + 1) * 0.5;
+                            const normVel = Math.min(1, cursorSpeed / 65);
+                            this.synth.triggerChime(normY, normVel, this.pointerPressed);
+                        }
+                    }
+                }
+                this.synth.updateFilter(Math.min(1, cursorSpeed / 50));
+
+                // פרמטרים פיזיקליים
+                const springStiffness = 3.2; // כוח המשיכה לצורת היעד
+                const damping = Math.pow(0.045, dt); // חיכוך חלק
+                const interactionRadius = this.pointerPressed ? 11.5 : 8.5;
+                const interactionRadiusSq = interactionRadius * interactionRadius;
+                const forceStrength = this.pointerPressed ? -58.0 : 36.0; // לחיצה דוחה בעוצמה, ריחוף מושך ומערבל
+
+                const px = this.pointerWorld.x;
+                const py = this.pointerWorld.y;
+                const pz = this.pointerWorld.z;
+
+                const posAttr = this.geometry.attributes.position;
+                const colAttr = this.geometry.attributes.color;
+
+                for (let i = 0; i < this.particleCount; i++) {
+                    const i3 = i * 3;
+                    const phase = this.phases[i];
+
+                    let x = this.positions[i3];
+                    let y = this.positions[i3 + 1];
+                    let z = this.positions[i3 + 2];
+
+                    let vx = this.velocities[i3];
+                    let vy = this.velocities[i3 + 1];
+                    let vz = this.velocities[i3 + 2];
+
+                    // נשימה אורגנית עדינה של צורת היעד
+                    const breath = 1.0 + Math.sin(elapsedTime * 1.4 + phase) * 0.035;
+                    const tx = this.targetPositions[i3] * breath;
+                    const ty = this.targetPositions[i3 + 1] * breath + Math.sin(elapsedTime * 1.8 + phase) * 0.18;
+                    const tz = this.targetPositions[i3 + 2] * breath;
+
+                    // כוח קפיץ המחזיר את החלקיק אל הצורה
+                    vx += (tx - x) * springStiffness * dt;
+                    vy += (ty - y) * springStiffness * dt;
+                    vz += (tz - z) * springStiffness * dt;
+
+                    // אינטראקציה עם הסמן (משיכה / דחייה + מערבולת תלת-ממדית)
+                    if (this.pointerActive) {
+                        const dx = px - x;
+                        const dy = py - y;
+                        const dz = pz - z;
+                        const distSq = dx * dx + dy * dy + dz * dz;
+
+                        if (distSq < interactionRadiusSq && distSq > 0.001) {
+                            const dist = Math.sqrt(distSq);
+                            const falloff = 1.0 - (dist / interactionRadius);
+                            const invDist = 1.0 / dist;
+
+                            const nx = dx * invDist;
+                            const ny = dy * invDist;
+                            const nz = dz * invDist;
+
+                            // כוח רדיאלי (משיכה או הדף)
+                            const radialForce = forceStrength * falloff * falloff * dt;
+                            vx += nx * radialForce;
+                            vy += ny * radialForce;
+                            vz += nz * radialForce;
+
+                            // כוח מערבולת משיקי (Swirl) ליצירת תנועת זורם מרהיבה
+                            const swirlForce = 28.0 * falloff * dt;
+                            vx += -nz * swirlForce;
+                            vz += nx * swirlForce;
+                        }
+                    }
+
+                    // החלת חיכוך ועדכון מיקום
+                    vx *= damping;
+                    vy *= damping;
+                    vz *= damping;
+
+                    x += vx * dt;
+                    y += vy * dt;
+                    z += vz * dt;
+
+                    this.positions[i3] = x;
+                    this.positions[i3 + 1] = y;
+                    this.positions[i3 + 2] = z;
+
+                    this.velocities[i3] = vx;
+                    this.velocities[i3 + 1] = vy;
+                    this.velocities[i3 + 2] = vz;
+
+                    // מעבר צבעים חלק + הארה דינמית של חלקיקים שנעים מהר
+                    const speedSq = vx * vx + vy * vy + vz * vz;
+                    const energyGlow = Math.min(0.65, speedSq * 0.0035);
+
+                    const tr = Math.min(1, this.targetColors[i3] + energyGlow);
+                    const tg = Math.min(1, this.targetColors[i3 + 1] + energyGlow);
+                    const tb = Math.min(1, this.targetColors[i3 + 2] + energyGlow);
+
+                    this.colors[i3] += (tr - this.colors[i3]) * 0.08;
+                    this.colors[i3 + 1] += (tg - this.colors[i3 + 1]) * 0.08;
+                    this.colors[i3 + 2] += (tb - this.colors[i3 + 2]) * 0.08;
+                }
+
+                posAttr.needsUpdate = true;
+                colAttr.needsUpdate = true;
+
+                // סיבוב איטי של שדה הכוכבים ברקע
+                if (this.starField) {
+                    this.starField.rotation.y += dt * 0.015;
+                }
+            }
+
+            animate() {
+                requestAnimationFrame(this.animate);
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsedTime = this.clock.getElapsedTime();
+
+                this.updatePhysics(dt, elapsedTime);
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            bindEvents() {
+                // התאמת גודל חלון
+                window.addEventListener('resize', () => {
+                    const w = window.innerWidth;
+                    const h = window.innerHeight;
+                    this.camera.aspect = w / h;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(w, h);
+                });
+
+                // תנועת עכבר / מגע לאינטראקציה עם החלקיקים וסיבוב מצלמה
+                const updatePointerNDC = (clientX, clientY) => {
+                    this.pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+                    this.pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+                    this.pointerActive = true;
+                };
+
+                this.container.addEventListener('pointerdown', (e) => {
+                    this.isDragging = true;
+                    this.pointerPressed = true;
+                    this.prevPointer = { x: e.clientX, y: e.clientY };
+                    updatePointerNDC(e.clientX, e.clientY);
+                });
+
+                window.addEventListener('pointermove', (e) => {
+                    updatePointerNDC(e.clientX, e.clientY);
+
+                    if (this.isDragging) {
+                        const deltaX = e.clientX - this.prevPointer.x;
+                        const deltaY = e.clientY - this.prevPointer.y;
+                        this.prevPointer = { x: e.clientX, y: e.clientY };
+
+                        this.targetCamSpherical.theta -= deltaX * 0.0065;
+                        this.targetCamSpherical.phi = THREE.MathUtils.clamp(
+                            this.targetCamSpherical.phi - deltaY * 0.0065,
+                            0.25,
+                            Math.PI - 0.25
+                        );
+                    }
+                });
+
+                window.addEventListener('pointerup', () => {
+                    this.isDragging = false;
+                    this.pointerPressed = false;
+                });
+
+                this.container.addEventListener('pointerleave', () => {
+                    this.pointerActive = false;
+                    this.pointerPressed = false;
+                });
+
+                // זום באמצעות גלגלת העכבר
+                this.container.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    this.targetCamSpherical.radius = THREE.MathUtils.clamp(
+                        this.targetCamSpherical.radius + e.deltaY * 0.025,
+                        14,
+                        75
+                    );
+                }, { passive: false });
+
+                // כפתורי בחירת צורה
+                const shapeButtons = document.querySelectorAll('#shape-controls button');
+                shapeButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        shapeButtons.forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.setShape(btn.dataset.shape);
+                    });
+                });
+
+                // כפתורי בחירת פלטת צבעים
+                const paletteButtons = document.querySelectorAll('#palette-controls button');
+                paletteButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        paletteButtons.forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.setPalette(btn.dataset.palette);
+                    });
+                });
+
+                // כפתור סופרנובה
+                document.getElementById('btn-supernova').addEventListener('click', () => {
+                    this.triggerSupernova();
+                });
+
+                // כפתור הפעלת/השתקת סאונד
+                const audioBtn = document.getElementById('btn-audio');
+                const audioIcon = document.getElementById('audio-icon');
+                const audioText = document.getElementById('audio-text');
+
+                audioBtn.addEventListener('click', () => {
+                    const isPlaying = this.synth.toggle();
+                    audioBtn.classList.toggle('active', isPlaying);
+                    audioIcon.textContent = isPlaying ? '🔊' : '🔇';
+                    audioText.textContent = isPlaying ? 'סאונד פעיל' : 'הפעל סאונד';
+                    if (isPlaying) {
+                        this.synth.triggerChord();
+                    }
+                });
+            }
+        }
+
+        // הפעלת החוויה לאחר טעינת העמוד
+        window.__start = function () {
+            const symphony = new CosmicParticleSymphony();
+            symphony.animate();
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>
