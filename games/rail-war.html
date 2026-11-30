@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מלחמת המסילה — הישאר על הפסים</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Heebo', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+
+    #game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 20%, #172554 0%, #090d16 70%);
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .game-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), 0 10px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .game-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .game-btn:active,
+    .game-btn.active-touch {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 24px 6px rgba(239, 68, 68, 0.25); }
+    }
+
+    .danger-pulse {
+      animation: pulseGlow 0.7s infinite;
+    }
+
+    .hud-number {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- קנבס המשחק המרכזי -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- סרגל HUD עליון -->
+    <header id="hud-top" class="pointer-events-none absolute top-0 inset-x-0 z-20 p-2.5 sm:p-4 flex flex-wrap items-start justify-between gap-2">
+      <!-- ניקוד, מרחק ורמה -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-4 sm:gap-6 pointer-events-auto">
+        <div>
+          <div class="text-[11px] sm:text-xs text-slate-400 font-semibold">ניקוד</div>
+          <div id="hud-score" class="hud-number text-lg sm:text-2xl font-black text-amber-300">0</div>
+        </div>
+        <div class="h-7 w-px bg-slate-700/80"></div>
+        <div>
+          <div class="text-[11px] sm:text-xs text-slate-400 font-semibold">מרחק</div>
+          <div id="hud-distance" class="hud-number text-base sm:text-xl font-extrabold text-sky-300">0 מ'</div>
+        </div>
+        <div class="h-7 w-px bg-slate-700/80"></div>
+        <div>
+          <div class="text-[11px] sm:text-xs text-slate-400 font-semibold">רמה</div>
+          <div id="hud-level" class="hud-number text-base sm:text-xl font-extrabold text-emerald-300">1</div>
+        </div>
+      </div>
+
+      <!-- מד יציבות / סטייה מהפסים -->
+      <div id="stability-card" class="glass-panel rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 w-full sm:w-80 order-3 sm:order-2 pointer-events-auto">
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+          <span class="text-slate-200 flex items-center gap-1.5">
+            <span>יציבות על הפסים</span>
+            <span id="stability-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">מאוזן</span>
+          </span>
+          <span id="hud-stability-pct" class="hud-number text-emerald-300">100%</span>
+        </div>
+        <div class="relative w-full h-3.5 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700/90">
+          <!-- אזור אמצע בטוח -->
+          <div class="absolute inset-y-0 left-[28%] right-[28%] bg-emerald-500/15"></div>
+          <!-- פס המד -->
+          <div id="stability-bar" class="h-full w-full rounded-full transition-all duration-75 bg-gradient-to-l from-emerald-400 via-lime-400 to-emerald-500"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+          <span>הסטה שמאלה</span>
+          <span>מרכז המסילה</span>
+          <span>הסטה ימינה</span>
+        </div>
+      </div>
+
+      <!-- כפתורי שמע והשהיה -->
+      <div class="flex items-center gap-2 order-2 sm:order-3 pointer-events-auto">
+        <button id="btn-mute" type="button" aria-label="השתק או הפעל צלילים" class="game-btn glass-panel rounded-xl p-2.5 sm:p-3 text-slate-100 hover:bg-slate-800/80 flex items-center justify-center" title="השתק / הפעל צלילים">
+          <svg id="icon-sound-on" class="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" class="w-5 h-5 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <line x1="23" y1="9" x2="17" y2="15" stroke-linecap="round"></line>
+            <line x1="17" y1="9" x2="23" y2="15" stroke-linecap="round"></line>
+          </svg>
+        </button>
+
+        <button id="btn-pause" type="button" aria-label="השהה משחק" class="game-btn glass-panel rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-800/80 flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+          <span>השהה</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- חיווי התראה דינמי על המסך (התנגשות, פולס, רמה חדשה) -->
+    <div id="callout-banner" class="pointer-events-none fixed top-28 sm:top-24 left-1/2 -translate-x-1/2 z-20 transition-all duration-200 opacity-0 scale-95">
+      <div id="callout-text" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide shadow-lg border backdrop-blur-md bg-slate-900/85 text-amber-300 border-amber-400/40"></div>
+    </div>
+
+    <!-- פקדי מגע / עכבר בתחתית המסך -->
+    <footer id="touch-controls" class="pointer-events-none fixed bottom-0 inset-x-0 z-20 p-3 sm:p-5 flex items-end justify-between gap-2 sm:gap-4">
+      <!-- כפתורי יציבות/סטייה ומהירות -->
+      <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+        <button id="ctrl-left" type="button" class="game-btn glass-panel rounded-2xl px-3.5 py-3 sm:px-5 sm:py-4 text-slate-100 hover:bg-slate-800/80 flex flex-col items-center justify-center min-w-[66px] sm:min-w-[82px]">
+          <svg class="w-6 h-6 text-sky-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
+          </svg>
+          <span class="text-[11px] sm:text-xs font-bold mt-0.5">שמאלה</span>
+          <span class="text-[10px] text-slate-400 hidden sm:inline">A / ←</span>
+        </button>
+
+        <button id="ctrl-right" type="button" class="game-btn glass-panel rounded-2xl px-3.5 py-3 sm:px-5 sm:py-4 text-slate-100 hover:bg-slate-800/80 flex flex-col items-center justify-center min-w-[66px] sm:min-w-[82px]">
+          <svg class="w-6 h-6 text-sky-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+          </svg>
+          <span class="text-[11px] sm:text-xs font-bold mt-0.5">ימינה</span>
+          <span class="text-[10px] text-slate-400 hidden sm:inline">D / →</span>
+        </button>
+      </div>
+
+      <!-- פולס הדף / בלימת חירום והאצה -->
+      <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+        <button id="ctrl-brake" type="button" class="game-btn rounded-2xl px-3.5 py-3 sm:px-4 sm:py-4 bg-rose-600/90 hover:bg-rose-500 text-white border border-rose-300/30 flex flex-col items-center justify-center min-w-[68px] sm:min-w-[84px]">
+          <span class="text-xs sm:text-sm font-black">בלום</span>
+          <span class="text-[10px] text-rose-100 hidden sm:inline">S / ↓</span>
+        </button>
+
+        <button id="ctrl-accel" type="button" class="game-btn rounded-2xl px-3.5 py-3 sm:px-4 sm:py-4 bg-emerald-600/90 hover:bg-emerald-500 text-white border border-emerald-300/30 flex flex-col items-center justify-center min-w-[68px] sm:min-w-[84px]">
+          <span class="text-xs sm:text-sm font-black">האץ</span>
+          <span class="text-[10px] text-emerald-100 hidden sm:inline">W / ↑</span>
+        </button>
+
+        <button id="ctrl-pulse" type="button" class="game-btn rounded-2xl px-4 py-3 sm:px-6 sm:py-4 bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 hover:brightness-110 text-slate-950 border border-amber-200/60 flex flex-col items-center justify-center min-w-[96px] sm:min-w-[126px] disabled:opacity-45 disabled:grayscale">
+          <div class="flex items-center gap-1">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"></path>
+            </svg>
+            <span class="text-xs sm:text-sm font-black">פולס הדף</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-950/30 rounded-full overflow-hidden mt-1.5">
+            <div id="pulse-cooldown-bar" class="h-full bg-slate-950 transition-all duration-75" style="width: 100%"></div>
+          </div>
+          <span class="text-[10px] font-bold text-slate-900/80 mt-0.5 hidden sm:inline">רווח (Space)</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- מסך פתיחה -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center border border-sky-400/25">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-xs sm:text-sm font-bold mb-3">
+          <span>🚂</span>
+          <span>סימולטור הישרדות על המסילה</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-2">
+          מלחמת <span class="text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-orange-400 to-rose-400">המסילה</span>
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+          אתה הקטר המרכזי עם הקרונות שלך. רכבות יריבות מנסות להתנגש, להסיט אותך ולדחוף אותך מחוץ לפסים — שמור על יציבות, תמרן בזהירות ושגר פולס הדף ברגע הנכון!
+        </p>
+
+        <!-- כרטיסי הסבר מהיר -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-right mb-6">
+          <div class="rounded-2xl bg-slate-900/75 border border-slate-700/70 p-3">
+            <div class="text-sky-300 font-extrabold text-sm mb-1">🎯 יציבות ואיזון</div>
+            <p class="text-xs text-slate-400 leading-relaxed">רכבות כבדות והתנגשויות מסיטות אותך. תקן עם חצים / A-D או כפתורי המגע.</p>
+          </div>
+          <div class="rounded-2xl bg-slate-900/75 border border-slate-700/70 p-3">
+            <div class="text-amber-300 font-extrabold text-sm mb-1">⚡ פולס הדף</div>
+            <p class="text-xs text-slate-400 leading-relaxed">הקש <strong>רווח (Space)</strong> או לחץ על פולס הדף כדי להדוף רכבות מתקרבות ולייצב את הקטר.</p>
+          </div>
+          <div class="rounded-2xl bg-slate-900/75 border border-slate-700/70 p-3">
+            <div class="text-emerald-300 font-extrabold text-sm mb-1">🚄 מהירות וניקוד</div>
+            <p class="text-xs text-slate-400 leading-relaxed">האץ ובלום לתזמון התחמקויות, צבור בונוס התחמקות ועלה ברמות הקושי.</p>
+          </div>
+        </div>
+
+        <button id="btn-start" type="button" class="game-btn w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-l from-amber-400 via-orange-500 to-amber-500 text-slate-950 font-black text-lg sm:text-xl border border-amber-200/70 cursor-pointer">
+          התחל נסיעה על הפסים
+        </button>
+      </div>
+    </div>
+
+    <!-- מסך השהיה -->
+    <div id="pause-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-7 text-center">
+        <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">המשחק מושהה</h2>
+        <p class="text-slate-300 text-sm mb-6">הרכבת ממתינה על המסילה. מוכן להמשיך?</p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="btn-resume" type="button" class="game-btn px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base cursor-pointer">
+            המשך נסיעה
+          </button>
+          <button id="btn-restart-pause" type="button" class="game-btn px-6 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-bold text-base cursor-pointer">
+            התחל מחדש
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- מסך סיום משחק -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center border border-rose-500/30">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-300 text-xs sm:text-sm font-bold mb-3">
+          <span>⚠️ ירידה מהמסילה</span>
+        </div>
+        <h2 id="gameover-title" class="text-3xl sm:text-4xl font-black text-white mb-2">הרכבת ירדה מהפסים!</h2>
+        <p id="gameover-reason" class="text-slate-300 text-sm sm:text-base mb-6">
+          כוח ההסטה של הרכבות היריבות חרג מגבול היציבות של המסילה.
+        </p>
+
+        <div class="grid grid-cols-3 gap-2.5 mb-6">
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-700/80 p-3">
+            <div class="text-xs text-slate-400">ניקוד סופי</div>
+            <div id="final-score" class="hud-number text-xl sm:text-2xl font-black text-amber-300 mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-700/80 p-3">
+            <div class="text-xs text-slate-400">מרחק</div>
+            <div id="final-distance" class="hud-number text-xl sm:text-2xl font-black text-sky-300 mt-0.5">0 מ'</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-700/80 p-3">
+            <div class="text-xs text-slate-400">שיא אישי</div>
+            <div id="final-best" class="hud-number text-xl sm:text-2xl font-black text-emerald-300 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <button id="btn-retry" type="button" class="game-btn w-full sm:w-auto px-9 py-3.5 rounded-2xl bg-gradient-to-l from-amber-400 via-orange-500 to-amber-500 text-slate-950 font-black text-lg border border-amber-200/70 cursor-pointer">
+          שחק שוב
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * מלחמת המסילה - מנוע משחק מלא ב-HTML5 Canvas, JavaScript ו-Web Audio API
+     *
+     * ארכיטקטורה עיקרית:
+     * 1. מערכת צלילים סינתטיים (SoundEngine) ללא קבצים חיצוניים, עם השתקה.
+     * 2. ניהול מצב משחק (MENU, PLAYING, PAUSED, GAMEOVER), רמות קושי, מרחק, ניקוד וסטייה מהמסילה.
+     * 3. עולם ויזואלי פרספקטיבי/אנכי בעל עומק: שמיים משתנים לפי רמה, הרים וגבעות בפרלקסה,
+     *    עמודי תאורה/איתות, מסילה ראשית עם אדנים, פסי ברזל, חצץ, וקטר מרכזי עם קרונות נגררים
+     *    שעוקבים אחרי תנועת הקטר בתנועה גלית ומוחשית.
+     * 4. רכבות יריבות מסוגים שונים:
+     *    - 'rammer' (רכבת ניגוח מהירה): מנסה להתנגש ולהסיט הצידה.
+     *    - 'heavy' (רכבת משא כבדה): דחיפה חזקה וממושכת עם גל הדף.
+     *    - 'flanker' (רכבת תקיפה צדדית): מתקרבת בזווית ומנסה להסיט את החלק האחורי/הקדמי של הרכבת.
+     * 5. יכולות שחקן:
+     *    - תיקון סטייה / תמרון (שמאלה/ימינה) להישארות במרכז המסילה.
+     *    - האצה ובלימה לשינוי מהירות יחסית ויצירת התחמקויות ("בונוס התחמקות").
+     *    - פולס הדף (Pulse): שולח גל הדף מעגלי שמייצב את הקטר, הודף רכבות סמוכות ומעניק נקודות.
+     */
+
+    (() => {
+      'use strict';
+
+      // --- אלמנטים ב-DOM ---
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const hudScore = document.getElementById('hud-score');
+      const hudDistance = document.getElementById('hud-distance');
+      const hudLevel = document.getElementById('hud-level');
+      const hudStabilityPct = document.getElementById('hud-stability-pct');
+      const stabilityBar = document.getElementById('stability-bar');
+      const stabilityBadge = document.getElementById('stability-badge');
+      const stabilityCard = document.getElementById('stability-card');
+      const pulseCooldownBar = document.getElementById('pulse-cooldown-bar');
+
+      const calloutBanner = document.getElementById('callout-banner');
+      const calloutText = document.getElementById('callout-text');
+
+      const startScreen = document.getElementById('start-screen');
+      const pauseScreen = document.getElementById('pause-screen');
+      const gameoverScreen = document.getElementById('gameover-screen');
+
+      const gameoverTitle = document.getElementById('gameover-title');
+      const gameoverReason = document.getElementById('gameover-reason');
+      const finalScore = document.getElementById('final-score');
+      const finalDistance = document.getElementById('final-distance');
+      const finalBest = document.getElementById('final-best');
+
+      const btnStart = document.getElementById('btn-start');
+      const btnPause = document.getElementById('btn-pause');
+      const btnResume = document.getElementById('btn-resume');
+      const btnRestartPause = document.getElementById('btn-restart-pause');
+      const btnRetry = document.getElementById('btn-retry');
+      const btnMute = document.getElementById('btn-mute');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+
+      const ctrlLeft = document.getElementById('ctrl-left');
+      const ctrlRight = document.getElementById('ctrl-right');
+      const ctrlBrake = document.getElementById('ctrl-brake');
+      const ctrlAccel = document.getElementById('ctrl-accel');
+      const ctrlPulse = document.getElementById('ctrl-pulse');
+
+      // --- מנוע צלילים סינתטיים (Web Audio API) ---
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.lastChugTime = 0;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          iconSoundOn.classList.toggle('hidden', this.muted);
+          iconSoundOff.classList.toggle('hidden', !this.muted);
+          if (!this.muted) {
+            this.ensureContext();
+            this.playClick();
+          }
+        }
+
+        playClick() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        }
+
+        playChug(speedFactor) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const interval = Math.max(0.11, 0.25 - speedFactor * 0.11);
+          if (now - this.lastChugTime < interval) return;
+          this.lastChugTime = now;
+
+          // רעש קצר מנוטרל ליצירת "צ'וג" עדין של קטר על פסים
+          const bufferSize = Math.floor(ctx.sampleRate * 0.045);
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+          }
+
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(160 + speedFactor * 90, now);
+          filter.Q.setValueAtTime(1.8, now);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.045, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          noise.start(now);
+        }
+
+        playCollision(heavy = false) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          // גל נמוך של התנגשות מתכתית
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = heavy ? 'sawtooth' : 'square';
+          osc.frequency.setValueAtTime(heavy ? 115 : 165, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + (heavy ? 0.28 : 0.18));
+
+          gain.gain.setValueAtTime(heavy ? 0.22 : 0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.29 : 0.19));
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+
+          // רעש מתכתי קצר
+          const len = Math.floor(ctx.sampleRate * 0.12);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.3));
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(900, now);
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.11, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          src.connect(hp);
+          hp.connect(nGain);
+          nGain.connect(ctx.destination);
+          src.start(now);
+        }
+
+        playPulse() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.42);
+
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.43);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.44);
+        }
+
+        playDodgeBonus() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          const notes = [587.33, 880]; // D5 -> A5
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t0 = now + idx * 0.06;
+            osc.frequency.setValueAtTime(freq, t0);
+            gain.gain.setValueAtTime(0.09, t0);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.13);
+          });
+        }
+
+        playLevelUp() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const chord = [440, 554.37, 659.25, 880];
+          chord.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.07;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.09, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.24);
+          });
+        }
+
+        playDerail() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(65, now + 0.65);
+
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.7);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // --- מצב המשחק והגדרות ---
+      const STATE = {
+        MENU: 'MENU',
+        PLAYING: 'PLAYING',
+        PAUSED: 'PAUSED',
+        GAMEOVER: 'GAMEOVER'
+      };
+
+      let gameState = STATE.MENU;
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+
+      let bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem('rail_war_best_he') || '0', 10) || 0;
+      } catch (_) {
+        bestScore = 0;
+      }
+
+      // משתני זמן, מרחק ורמה
+      let lastTimestamp = 0;
+      let elapsedTime = 0;
+      let score = 0;
+      let distanceMeters = 0;
+      let level = 1;
+      let nextLevelDistance = 180;
+      let screenShake = 0;
+      let calloutTimer = 0;
+
+      // גיאומטריית המסילה (נחישב דינמית לפי רוחב המסך)
+      let railCenterX = 0;
+      let railGaugeHalfWidth = 70; // חצי רוחב המסילה בפיקסלים
+      let maxDerailOffset = 148;  // מרחק סטייה מרבי ממרכז המסילה לפני ירידה מהפסים
+
+      // שחקן: קטר מרכזי + 3 קרונות נגררים
+      const player = {
+        x: 0,               // מיקום אופקי בפיקסלים יחסית למרכז המסילה
+        vx: 0,              // מהירות אופקית (הסטה/תיקון)
+        yRatio: 0.68,       // מיקום אנכי יחסי לגובה המסך
+        baseSpeed: 390,     // מהירות התקדמות בסיסית (פיקסלים לשנייה)
+        speedBoost: 0,      // האצה/בלימה זמנית (-140 עד +170)
+        angle: 0,           // זווית הטייה של הקטר
+        pulseCooldown: 0,
+        pulseMaxCooldown: 4.2,
+        pulseWave: null,    // { x, y, radius, maxRadius, alpha }
+        invulnFlash: 0,
+        carTrail: []        // היסטוריית מיקום אופקי לקרונות הנגררים
+      };
+
+      // רכבות יריבות ואירועים
+      let rivals = [];
+      let spawnTimer = 1.1;
+      let particles = [];
+      let trackScroll = 0;
+      let sceneryScroll = 0;
+
+      // קלט (מקלדת + מגע)
+      const keys = {
+        left: false,
+        right: false,
+        up: false,
+        down: false
+      };
+      const touchInput = {
+        left: false,
+        right: false,
+        up: false,
+        down: false
+      };
+
+      // --- פונקציות עזר ---
+      function showCallout(text, tone = 'amber') {
+        calloutText.textContent = text;
+        calloutText.className = 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide shadow-lg border backdrop-blur-md ';
+        if (tone === 'danger') {
+          calloutText.className += 'bg-rose-950/90 text-rose-200 border-rose-400/50';
+        } else if (tone === 'success') {
+          calloutText.className += 'bg-emerald-950/90 text-emerald-200 border-emerald-400/50';
+        } else {
+          calloutText.className += 'bg-slate-900/90 text-amber-300 border-amber-400/45';
+        }
+        calloutBanner.classList.remove('opacity-0', 'scale-95');
+        calloutBanner.classList.add('opacity-100', 'scale-100');
+        calloutTimer = 1.45;
+      }
+
+      function updateCallout(dt) {
+        if (calloutTimer > 0) {
+          calloutTimer -= dt;
+          if (calloutTimer <= 0) {
+            calloutBanner.classList.remove('opacity-100', 'scale-100');
+            calloutBanner.classList.add('opacity-0', 'scale-95');
+          }
+        }
+      }
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        railCenterX = width * 0.5;
+        railGaugeHalfWidth = Math.max(46, Math.min(82, width * 0.085));
+        maxDerailOffset = Math.max(95, Math.min(185, width * 0.21));
+        player.yRatio = width < 640 ? 0.65 : 0.68;
+      }
+
+      function spawnParticles(x, y, count, colors, speedRange = [60, 240], lifeRange = [0.25, 0.65], sizeRange = [2.5, 6]) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = speedRange[0] + Math.random() * (speedRange[1] - speedRange[0]);
+          const life = lifeRange[0] + Math.random() * (lifeRange[1] - lifeRange[0]);
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            life,
+            maxLife: life,
+            size: sizeRange[0] + Math.random() * (sizeRange[1] - sizeRange[0]),
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+      }
+
+      // --- יצירת רכבות יריבות ---
+      function spawnRivalTrain() {
+        const typesPool = ['rammer', 'heavy', 'flanker'];
+        let type = typesPool[Math.floor(Math.random() * typesPool.length)];
+        if (level === 1 && Math.random() < 0.45) {
+          type = 'rammer';
+        }
+
+        const dirSide = Math.random() < 0.5 ? -1 : 1; // -1 משמאל, 1 מימין
+        const playerY = height * player.yRatio;
+
+        let rival = {
+          type,
+          side: dirSide,
+          x: 0,
+          y: -140,
+          vx: 0,
+          vy: 240 + level * 22,
+          width: 56,
+          height: 118,
+          pushForce: 190 + level * 24,
+          hitCooldown: 0,
+          dodgedAwarded: false,
+          colorBody: '#ef4444',
+          colorAccent: '#fecaca',
+          label: 'רכבת ניגוח'
+        };
+
+        if (type === 'rammer') {
+          // רכבת ניגוח מהירה שמנסה להתנגש בקטר/קרונות ולדחוף
+          rival.x = railCenterX + dirSide * (railGaugeHalfWidth + 55 + Math.random() * 55);
+          rival.y = -110;
+          rival.vy = 320 + level * 26;
+          rival.width = 52;
+          rival.height = 108;
+          rival.pushForce = 210 + level * 25;
+          rival.colorBody = '#e11d48';
+          rival.colorAccent = '#fda4af';
+          rival.label = 'ניגוח מהיר';
+        } else if (type === 'heavy') {
+          // רכבת משא כבדה רחבה עם גל דחיפה אדיר
+          rival.x = railCenterX + dirSide * (railGaugeHalfWidth + 42 + Math.random() * 30);
+          rival.y = -165;
+          rival.vy = 215 + level * 18;
+          rival.width = 74;
+          rival.height = 152;
+          rival.pushForce = 330 + level * 32;
+          rival.colorBody = '#7c2d12';
+          rival.colorAccent = '#fdba74';
+          rival.label = 'קטר משא כבד';
+        } else if (type === 'flanker') {
+          // רכבת תקיפה צדדית שנכנסת מזווית ומנסה להסיט בחדות
+          rival.x = dirSide === -1 ? -70 : width + 70;
+          rival.y = playerY - (140 + Math.random() * 140);
+          rival.vx = -dirSide * (175 + level * 20);
+          rival.vy = 250 + level * 20;
+          rival.width = 56;
+          rival.height = 112;
+          rival.pushForce = 265 + level * 28;
+          rival.colorBody = '#9333ea';
+          rival.colorAccent = '#e9d5ff';
+          rival.label = 'מסיט צדדי';
+        }
+
+        rivals.push(rival);
+      }
+
+      // --- הפעלת פולס הדף ---
+      function triggerPulse() {
+        if (gameState !== STATE.PLAYING) return;
+        if (player.pulseCooldown > 0) return;
+
+        player.pulseCooldown = player.pulseMaxCooldown;
+        const px = railCenterX + player.x;
+        const py = height * player.yRatio;
+
+        player.pulseWave = {
+          x: px,
+          y: py,
+          radius: 18,
+          maxRadius: Math.max(210, Math.min(340, width * 0.36)),
+          alpha: 0.95
+        };
+
+        // ייצוב מיידי של הקטר לכיוון מרכז המסילה והפחתת מהירות ההסטה
+        player.vx *= 0.25;
+        screenShake = Math.max(screenShake, 8);
+        sound.playPulse();
+
+        spawnParticles(px, py, 24, ['#fbbf24', '#38bdf8', '#fef08a'], [90, 290], [0.25, 0.55], [3, 6.5]);
+
+        let pushedCount = 0;
+        rivals.forEach((r) => {
+          const dx = r.x - px;
+          const dy = r.y - py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < player.pulseWave.maxRadius * 0.85) {
+            const awayDir = dx >= 0 ? 1 : -1;
+            r.vx += awayDir * (260 + level * 18);
+            r.vy = Math.max(120, r.vy - 95);
+            pushedCount++;
+            spawnParticles(r.x, r.y, 10, ['#fb923c', '#fde047'], [70, 200], [0.2, 0.45], [2.5, 5]);
+          }
+        });
+
+        if (pushedCount > 0) {
+          const bonus = pushedCount * 75;
+          score += bonus;
+          showCallout(`⚡ פולס הדף! הדפת ${pushedCount} רכבות (+${bonus})`, 'success');
+        } else {
+          showCallout('⚡ פולס הדף הופעל — יציבות המסילה חוזקה', 'amber');
+        }
+      }
+
+      // --- איפוס והתחלת משחק ---
+      function resetGame() {
+        score = 0;
+        distanceMeters = 0;
+        level = 1;
+        nextLevelDistance = 180;
+        elapsedTime = 0;
+        screenShake = 0;
+        calloutTimer = 0;
+
+        player.x = 0;
+        player.vx = 0;
+        player.speedBoost = 0;
+        player.angle = 0;
+        player.pulseCooldown = 0;
+        player.pulseWave = null;
+        player.invulnFlash = 0;
+        player.carTrail = [];
+
+        const startPlayerY = height * player.yRatio;
+        for (let i = 0; i < 65; i++) {
+          player.carTrail.push({ x: 0, y: startPlayerY + i * 3 });
+        }
+
+        rivals = [];
+        particles = [];
+        spawnTimer = 0.85;
+        trackScroll = 0;
+        sceneryScroll = 0;
+
+        calloutBanner.classList.add('opacity-0', 'scale-95');
+        syncHud();
+      }
+
+      function setGameState(nextState) {
+        gameState = nextState;
+        startScreen.classList.toggle('hidden', gameState !== STATE.MENU);
+        pauseScreen.classList.toggle('hidden', gameState !== STATE.PAUSED);
+        gameoverScreen.classList.toggle('hidden', gameState !== STATE.GAMEOVER);
+      }
+
+      function startNewGame() {
+        sound.ensureContext();
+        sound.playClick();
+        resetGame();
+        setGameState(STATE.PLAYING);
+        showCallout('🚂 צא לדרך! שמור על הקטר בתוך הפסים', 'amber');
+      }
+
+      function triggerGameOver(reasonText) {
+        if (gameState === STATE.GAMEOVER) return;
+        sound.playDerail();
+        screenShake = 18;
+
+        const px = railCenterX + player.x;
+        const py = height * player.yRatio;
+        spawnParticles(px, py, 42, ['#f43f5e', '#fb923c', '#fde047', '#cbd5e1'], [80, 340], [0.4, 0.9], [3, 8]);
+
+        if (score > bestScore) {
+          bestScore = Math.floor(score);
+          try {
+            localStorage.setItem('rail_war_best_he', String(bestScore));
+          } catch (_) {}
+        }
+
+        gameoverTitle.textContent = 'הרכבת ירדה מהפסים!';
+        gameoverReason.textContent = reasonText || 'כוח ההסטה של הרכבות היריבות גרם לירידה מהמסילה.';
+        finalScore.textContent = Math.floor(score).toLocaleString('he-IL');
+        finalDistance.textContent = `${Math.floor(distanceMeters).toLocaleString('he-IL')} מ'`;
+        finalBest.textContent = Math.floor(bestScore).toLocaleString('he-IL');
+
+        setGameState(STATE.GAMEOVER);
+      }
+
+      // --- עדכון לוגיקת המשחק ---
+      function update(dt) {
+        updateCallout(dt);
+
+        if (screenShake > 0) {
+          screenShake = Math.max(0, screenShake - dt * 36);
+        }
+
+        // במצב תפריט פתיחה עדיין נריץ תנועת רקע חיה ומרגיעה
+        if (gameState === STATE.MENU) {
+          trackScroll += 220 * dt;
+          sceneryScroll += 95 * dt;
+          return;
+        }
+
+        if (gameState !== STATE.PLAYING) {
+          return;
+        }
+
+        elapsedTime += dt;
+
+        // שליטה אופקית ותאוצה/בלימה
+        const moveLeft = keys.left || touchInput.left;
+        const moveRight = keys.right || touchInput.right;
+        const accelUp = keys.up || touchInput.up;
+        const brakeDown = keys.down || touchInput.down;
+
+        const steerAccel = 920; // כוח תיקון והיגוי של השחקן
+        if (moveLeft && !moveRight) {
+          player.vx -= steerAccel * dt;
+        } else if (moveRight && !moveLeft) {
+          player.vx += steerAccel * dt;
+        } else {
+          // חיכוך עדין כשלא לוחצים על היגוי
+          player.vx *= Math.pow(0.08, dt);
+        }
+
+        const targetBoost = accelUp && !brakeDown ? 165 : (brakeDown && !accelUp ? -135 : 0);
+        player.speedBoost += (targetBoost - player.speedBoost) * Math.min(1, dt * 8);
+
+        // מגבלת מהירות הסטה אופקית
+        player.vx = Math.max(-440, Math.min(440, player.vx));
+        player.x += player.vx * dt;
+
+        // משיכה קלה מאוד כשמתקרבים לקצה המסילה כדי לתת תחושה מוחשית של אדנים/חצץ
+        const absOffset = Math.abs(player.x);
+        if (absOffset > maxDerailOffset * 0.72) {
+          const edgeSeverity = (absOffset - maxDerailOffset * 0.72) / (maxDerailOffset * 0.28);
+          player.x += Math.sign(player.x) * edgeSeverity * 36 * dt;
+        }
+
+        // בדיקת ירידה מהפסים
+        if (Math.abs(player.x) >= maxDerailOffset) {
+          const sideText = player.x < 0 ? 'שמאלה' : 'ימינה';
+          triggerGameOver(`סטית ${sideText} מעבר לגבול המסילה וירדת מהפסים.`);
+          return;
+        }
+
+        // זווית הטייה של הקטר לפי מהירות צד וסטייה
+        const targetAngle = (player.vx / 440) * 0.16 + (player.x / maxDerailOffset) * 0.14;
+        player.angle += (targetAngle - player.angle) * Math.min(1, dt * 12);
+
+        // קירור פולס הדף
+        if (player.pulseCooldown > 0) {
+          player.pulseCooldown = Math.max(0, player.pulseCooldown - dt);
+        }
+
+        if (player.pulseWave) {
+          player.pulseWave.radius += 680 * dt;
+          player.pulseWave.alpha = Math.max(0, 1 - player.pulseWave.radius / player.pulseWave.maxRadius);
+          if (player.pulseWave.radius >= player.pulseWave.maxRadius) {
+            player.pulseWave = null;
+          }
+        }
+
+        if (player.invulnFlash > 0) {
+          player.invulnFlash = Math.max(0, player.invulnFlash - dt);
+        }
+
+        // התקדמות מרחק, ניקוד ועליית רמות
+        const currentSpeed = Math.max(220, player.baseSpeed + (level - 1) * 28 + player.speedBoost);
+        const metersDelta = (currentSpeed * dt) / 28;
+        distanceMeters += metersDelta;
+
+        // בונוס יציבות (ככל שקרובים יותר למרכז המסילה מקבלים ניקוד יציבות רציף)
+        const stabilityRatio = Math.max(0, 1 - Math.abs(player.x) / maxDerailOffset);
+        score += metersDelta * (12 + stabilityRatio * 10);
+
+        if (distanceMeters >= nextLevelDistance) {
+          level++;
+          nextLevelDistance += 180 + (level - 1) * 45;
+          score += level * 100;
+          sound.playLevelUp();
+          showCallout(`🚀 עלית לרמה ${level}! הרכבות היריבות מהירות וחזקות יותר`, 'amber');
+        }
+
+        // גלילת פסים ונוף + צליל קטר
+        trackScroll += currentSpeed * dt;
+        sceneryScroll += currentSpeed * 0.42 * dt;
+        sound.playChug(Math.min(1.5, currentSpeed / 550));
+
+        // עדכון שובל הקרונות הנגררים
+        const playerScreenY = height * player.yRatio;
+        player.carTrail.unshift({ x: player.x, y: playerScreenY });
+        if (player.carTrail.length > 90) {
+          player.carTrail.pop();
+        }
+
+        // עשן עדין מהארובה של הקטר
+        if (Math.random() < dt * 18) {
+          particles.push({
+            x: railCenterX + player.x - Math.sin(player.angle) * 24,
+            y: playerScreenY - 22,
+            vx: (Math.random() - 0.5) * 25 + player.vx * 0.15,
+            vy: -45 - Math.random() * 35,
+            life: 0.65,
+            maxLife: 0.65,
+            size: 5 + Math.random() * 5,
+            color: 'rgba(226, 232, 240, 0.55)'
+          });
+        }
+
+        // זימון רכבות יריבות
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnRivalTrain();
+          const baseInterval = Math.max(0.62, 1.65 - (level - 1) * 0.11);
+          spawnTimer = baseInterval * (0.75 + Math.random() * 0.55);
+        }
+
+        // עדכון רכבות יריבות ובדיקת התנגשות/הסטה
+        const playerScreenX = railCenterX + player.x;
+        const playerHalfW = 26;
+        const playerHalfH = 54;
+
+        for (let i = rivals.length - 1; i >= 0; i--) {
+          const r = rivals[i];
+          r.y += (r.vy + currentSpeed * 0.28) * dt;
+          r.x += r.vx * dt;
+          r.vx *= Math.pow(0.25, dt);
+
+          if (r.hitCooldown > 0) {
+            r.hitCooldown = Math.max(0, r.hitCooldown - dt);
+          }
+
+          // בדיקת חפיפה עם הקטר המרכזי
+          const dx = Math.abs(r.x - playerScreenX);
+          const dy = Math.abs(r.y - playerScreenY);
+          const overlapX = (r.width * 0.5 + playerHalfW) - dx;
+          const overlapY = (r.height * 0.5 + playerHalfH) - dy;
+
+          if (overlapX > 0 && overlapY > 0) {
+            // כיוון ההסטה נקבע לפי מיקום הרכבת היריבה ביחס לקטר
+            const pushDir = r.x <= playerScreenX ? 1 : -1;
+            const force = r.pushForce * (0.65 + (overlapX / (r.width * 0.5 + playerHalfW)) * 0.65);
+
+            player.vx += pushDir * force * dt * 4.8;
+            player.x += pushDir * overlapX * 0.28;
+
+            if (r.hitCooldown <= 0) {
+              r.hitCooldown = 0.35;
+              player.invulnFlash = 0.22;
+              screenShake = Math.max(screenShake, r.type === 'heavy' ? 12 : 8);
+              sound.playCollision(r.type === 'heavy');
+
+              const hitX = (r.x + playerScreenX) * 0.5;
+              const hitY = (r.y + playerScreenY) * 0.5;
+              spawnParticles(
+                hitX,
+                hitY,
+                r.type === 'heavy' ? 20 : 13,
+                ['#fde047', '#fb923c', '#f43f5e', '#ffffff'],
+                [90, 280],
+                [0.2, 0.48],
+                [2.5, 5.5]
+              );
+
+              showCallout(
+                `💥 ${r.label} מסיט אותך ${pushDir > 0 ? 'ימינה' : 'שמאלה'}!`,
+                'danger'
+              );
+            }
+          } else if (!r.dodgedAwarded && r.y > playerScreenY + playerHalfH + 18) {
+            // התחמקות מוצלחת מרכבת יריבה
+            r.dodgedAwarded = true;
+            const dodgeBonus = 50 + level * 15;
+            score += dodgeBonus;
+            sound.playDodgeBonus();
+            spawnParticles(r.x, playerScreenY, 8, ['#34d399', '#a7f3d0'], [40, 120], [0.25, 0.45], [2, 4]);
+          }
+
+          // הסרת רכבות שיצאו מהמסך
+          if (r.y > height + 220 || r.x < -260 || r.x > width + 260) {
+            rivals.splice(i, 1);
+          }
+        }
+
+        // עדכון חלקיקים
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.pow(0.2, dt);
+          p.vy *= Math.pow(0.2, dt);
+          p.life -= dt;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+          }
+        }
+
+        syncHud();
+      }
+
+      // --- סנכרון ממשק המשתמש (HUD) ---
+      function syncHud() {
+        hudScore.textContent = Math.floor(score).toLocaleString('he-IL');
+        hudDistance.textContent = `${Math.floor(distanceMeters).toLocaleString('he-IL')} מ'`;
+        hudLevel.textContent = String(level);
+
+        const stabilityPct = Math.max(0, Math.min(100, Math.round((1 - Math.abs(player.x) / maxDerailOffset) * 100)));
+        hudStabilityPct.textContent = `${stabilityPct}%`;
+        stabilityBar.style.width = `${stabilityPct}%`;
+
+        if (stabilityPct >= 65) {
+          stabilityBar.className = 'h-full rounded-full transition-all duration-75 bg-gradient-to-l from-emerald-400 via-lime-400 to-emerald-500';
+          stabilityBadge.textContent = 'מאוזן';
+          stabilityBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+          hudStabilityPct.className = 'hud-number text-emerald-300';
+          stabilityCard.classList.remove('danger-pulse');
+        } else if (stabilityPct >= 35) {
+          stabilityBar.className = 'h-full rounded-full transition-all duration-75 bg-gradient-to-l from-amber-400 via-orange-400 to-amber-500';
+          stabilityBadge.textContent = 'סטייה מורגשת';
+          stabilityBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30';
+          hudStabilityPct.className = 'hud-number text-amber-300';
+          stabilityCard.classList.remove('danger-pulse');
+        } else {
+          stabilityBar.className = 'h-full rounded-full transition-all duration-75 bg-gradient-to-l from-rose-500 via-red-500 to-rose-600';
+          stabilityBadge.textContent = 'סכנת ירידה מהפסים!';
+          stabilityBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/50';
+          hudStabilityPct.className = 'hud-number text-rose-400';
+          stabilityCard.classList.add('danger-pulse');
+        }
+
+        // קירור כפתור פולס הדף
+        const readyRatio = 1 - player.pulseCooldown / player.pulseMaxCooldown;
+        pulseCooldownBar.style.width = `${Math.max(0, Math.min(100, readyRatio * 100))}%`;
+        ctrlPulse.disabled = player.pulseCooldown > 0 || gameState !== STATE.PLAYING;
+      }
+
+      // --- רינדור העולם הוויזואלי (Canvas) ---
+      function render() {
+        ctx.save();
+
+        // רעידת מסך בהתנגשות / פולס
+        if (screenShake > 0.1) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. רקע שמיים ונוף מתחלף לפי רמה (פרלקסה)
+        drawScenery();
+
+        // 2. מסילה מרכזית, מצע חצץ, אדנים וקו גבול ליציבות
+        drawTrack();
+
+        // 3. רכבות יריבות
+        rivals.forEach((r) => drawRivalTrain(r));
+
+        // 4. קרונות נגררים + קטר השחקן המרכזי
+        drawPlayerTrain();
+
+        // 5. גל פולס הדף וחלקיקים
+        if (player.pulseWave) {
+          const pw = player.pulseWave;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(pw.x, pw.y, pw.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(251, 191, 36, ${pw.alpha * 0.9})`;
+          ctx.lineWidth = 6 * pw.alpha + 2;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(pw.x, pw.y, pw.radius * 0.72, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${pw.alpha * 0.65})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawParticles();
+
+        ctx.restore();
+      }
+
+      function drawScenery() {
+        // מעבר צבעוני עדין בין שלבים/רמות
+        const paletteIndex = (level - 1) % 3;
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+
+        if (paletteIndex === 0) {
+          // שחר / כחול עמוק
+          skyGrad.addColorStop(0, '#091124');
+          skyGrad.addColorStop(0.55, '#13274a');
+          skyGrad.addColorStop(1, '#1b362b');
+        } else if (paletteIndex === 1) {
+          // שקיעה כתומה-סגולה
+          skyGrad.addColorStop(0, '#180d29');
+          skyGrad.addColorStop(0.55, '#3b1d4a');
+          skyGrad.addColorStop(1, '#2a221d');
+        } else {
+          // לילה טורקיז-כהה
+          skyGrad.addColorStop(0, '#06131a');
+          skyGrad.addColorStop(0.55, '#0e2936');
+          skyGrad.addColorStop(1, '#162b24');
+        }
+
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // גבעות ונוף צידי בפרלקסה משני צידי המסילה
+        const bandHeight = 160;
+        const offset = sceneryScroll % bandHeight;
+
+        for (let y = -bandHeight + offset; y < height + bandHeight; y += bandHeight) {
+          // צד ימין וצד שמאל
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(width * 0.12, y + 60, width * 0.16, 75, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.ellipse(width * 0.88, y + 110, width * 0.16, 80, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // עמודי איתות/תאורה לאורך המסילה
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.fillRect(railCenterX - railGaugeHalfWidth - 26, y, 4, 24);
+          ctx.fillRect(railCenterX + railGaugeHalfWidth + 22, y + 80, 4, 24);
+
+          // מנורת איתות קטנה
+          ctx.fillStyle = (Math.floor((y + sceneryScroll) / 160) % 2 === 0) ? '#38bdf8' : '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(railCenterX - railGaugeHalfWidth - 24, y + 2, 3.5, 0, Math.PI * 2);
+          ctx.arc(railCenterX + railGaugeHalfWidth + 24, y + 82, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawTrack() {
+        const corridorWidth = Math.max(railGaugeHalfWidth * 2 + 120, maxDerailOffset * 2 + 70);
+
+        // מצע חצץ של המסילה
+        const gravelGrad = ctx.createLinearGradient(railCenterX - corridorWidth * 0.5, 0, railCenterX + corridorWidth * 0.5, 0);
+        gravelGrad.addColorStop(0, 'rgba(30, 41, 59, 0.15)');
+        gravelGrad.addColorStop(0.2, 'rgba(51, 65, 85, 0.65)');
+        gravelGrad.addColorStop(0.5, 'rgba(71, 85, 105, 0.78)');
+        gravelGrad.addColorStop(0.8, 'rgba(51, 65, 85, 0.65)');
+        gravelGrad.addColorStop(1, 'rgba(30, 41, 59, 0.15)');
+
+        ctx.fillStyle = gravelGrad;
+        ctx.fillRect(railCenterX - corridorWidth * 0.5, 0, corridorWidth, height);
+
+        // קווי אזהרה מקווקווים לגבול הסטייה המקסימלי
+        ctx.save();
+        ctx.setLineDash([10, 10]);
+        ctx.lineDashOffset = -trackScroll * 0.5;
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(railCenterX - maxDerailOffset, 0);
+        ctx.lineTo(railCenterX - maxDerailOffset, height);
+        ctx.moveTo(railCenterX + maxDerailOffset, 0);
+        ctx.lineTo(railCenterX + maxDerailOffset, height);
+        ctx.stroke();
+        ctx.restore();
+
+        // אדני עץ / בטון נעים לאורך המסילה
+        const sleeperSpacing = 34;
+        const sleeperOffset = trackScroll % sleeperSpacing;
+        const sleeperWidth = railGaugeHalfWidth * 2 + 34;
+
+        for (let y = -sleeperSpacing + sleeperOffset; y < height + sleeperSpacing; y += sleeperSpacing) {
+          ctx.fillStyle = '#3f2e21';
+          ctx.fillRect(railCenterX - sleeperWidth * 0.5, y, sleeperWidth, 11);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.fillRect(railCenterX - sleeperWidth * 0.5, y, sleeperWidth, 2.5);
+        }
+
+        // שני פסי המתכת הראשיים
+        const leftRailX = railCenterX - railGaugeHalfWidth;
+        const rightRailX = railCenterX + railGaugeHalfWidth;
+
+        [leftRailX, rightRailX].forEach((rx) => {
+          // צל מתחת לפס
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.fillRect(rx - 5, 0, 10, height);
+
+          // פס פלדה מבריק
+          const railGrad = ctx.createLinearGradient(rx - 4, 0, rx + 4, 0);
+          railGrad.addColorStop(0, '#64748b');
+          railGrad.addColorStop(0.5, '#f8fafc');
+          railGrad.addColorStop(1, '#475569');
+          ctx.fillStyle = railGrad;
+          ctx.fillRect(rx - 3.5, 0, 7, height);
+        });
+      }
+
+      function drawSingleCar(cx, cy, angle, w, h, bodyColor, stripeColor, isLocomotive = false) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        // צל על המסילה
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.5 + 4, -h * 0.5 + 6, w, h, 10);
+        ctx.fill();
+
+        // גוף הקרון / קטר
+        const bodyGrad = ctx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0);
+        bodyGrad.addColorStop(0, bodyColor);
+        bodyGrad.addColorStop(0.5, '#ffffff28');
+        bodyGrad.addColorStop(1, bodyColor);
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.5, -h * 0.5, w, h, isLocomotive ? [16, 16, 8, 8] : 9);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // פס עיצוב רוחבי
+        ctx.fillStyle = stripeColor;
+        ctx.fillRect(-w * 0.5 + 3, -6, w - 6, 12);
+
+        if (isLocomotive) {
+          // שמשה קדמית ואלומת אור קדמית (למעלה)
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.34, -h * 0.34, w * 0.68, 15, 5);
+          ctx.fill();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(-w * 0.24, -h * 0.46, 4.5, 0, Math.PI * 2);
+          ctx.arc(w * 0.24, -h * 0.46, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // אלומת פנס קדמית עדינה
+          const beamGrad = ctx.createLinearGradient(0, -h * 0.5, 0, -h * 0.5 - 110);
+          beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
+          beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.35, -h * 0.5);
+          ctx.lineTo(w * 0.35, -h * 0.5);
+          ctx.lineTo(w * 0.9, -h * 0.5 - 110);
+          ctx.lineTo(-w * 0.9, -h * 0.5 - 110);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // גג קרון נגרר
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.32, -h * 0.32, w * 0.64, h * 0.64, 5);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawPlayerTrain() {
+        const px = railCenterX + player.x;
+        const py = height * player.yRatio;
+
+        // ציור 3 קרונות נגררים מאחורי הקטר
+        const trailStep = 22;
+        for (let c = 3; c >= 1; c--) {
+          const idx = Math.min(player.carTrail.length - 1, c * trailStep);
+          const pt = player.carTrail[idx] || { x: player.x, y: py + c * 68 };
+          const prevPt = player.carTrail[Math.max(0, idx - 6)] || pt;
+          const carX = railCenterX + pt.x;
+          const carY = py + c * 66;
+          const carAngle = Math.atan2(pt.x - prevPt.x, 18) * 0.45;
+
+          drawSingleCar(
+            carX,
+            carY,
+            carAngle,
+            40,
+            52,
+            c % 2 === 0 ? '#0284c7' : '#0369a1',
+            '#38bdf8',
+            false
+          );
+
+          // מוט חיבור בין קרונות
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(carX, carY - 26);
+          ctx.lineTo(railCenterX + prevPt.x, carY - 40);
+          ctx.stroke();
+        }
+
+        // הקטר המרכזי של השחקן
+        const flashTint = player.invulnFlash > 0 ? '#fde047' : '#f59e0b';
+        drawSingleCar(px, py, player.angle, 48, 86, flashTint, '#fef3c7', true);
+      }
+
+      function drawRivalTrain(r) {
+        const tilt = (r.vx / 260) * 0.14;
+        drawSingleCar(r.x, r.y, tilt, r.width, r.height, r.colorBody, r.colorAccent, true);
+
+        // תווית אזהרה קלה מעל הרכבת היריבה
+        ctx.save();
+        ctx.font = '700 11px Heebo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = r.colorAccent;
+        ctx.fillText(r.label, r.x, r.y - r.height * 0.5 - 8);
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        particles.forEach((p) => {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // --- לולאת המשחק הראשית ---
+      function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // --- אירועי מקלדת, מגע וכפתורים ---
+      window.addEventListener('resize', resizeCanvas);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          keys.left = true;
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          keys.right = true;
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          keys.up = true;
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          keys.down = true;
+        } else if (e.code === 'Space') {
+          if (gameState === STATE.PLAYING) {
+            e.preventDefault();
+            triggerPulse();
+          } else if (gameState === STATE.MENU) {
+            e.preventDefault();
+            startNewGame();
+          }
+        } else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+          if (gameState === STATE.PLAYING) {
+            setGameState(STATE.PAUSED);
+          } else if (gameState === STATE.PAUSED) {
+            setGameState(STATE.PLAYING);
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          keys.left = false;
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          keys.right = false;
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          keys.up = false;
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          keys.down = false;
+        }
+      });
+
+      function bindHoldControl(btn, keyName) {
+        const setPressed = (isDown) => {
+          touchInput[keyName] = isDown;
+          btn.classList.toggle('active-touch', isDown);
+          if (isDown) sound.ensureContext();
+        };
+
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          setPressed(true);
+        });
+        window.addEventListener('mouseup', () => setPressed(false));
+
+        btn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          setPressed(true);
+        }, { passive: false });
+        btn.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          setPressed(false);
+        }, { passive: false });
+        btn.addEventListener('touchcancel', () => setPressed(false));
+      }
+
+      bindHoldControl(ctrlLeft, 'left');
+      bindHoldControl(ctrlRight, 'right');
+      bindHoldControl(ctrlAccel, 'up');
+      bindHoldControl(ctrlBrake, 'down');
+
+      ctrlPulse.addEventListener('click', () => {
+        triggerPulse();
+      });
+
+      // תמיכה בגרירת אצבע/עכבר ישירה על הקנבס לתמרון חלק
+      let pointerDragging = false;
+      let lastPointerX = 0;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (gameState !== STATE.PLAYING) return;
+        pointerDragging = true;
+        lastPointerX = e.clientX;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!pointerDragging || gameState !== STATE.PLAYING) return;
+        const dx = e.clientX - lastPointerX;
+        lastPointerX = e.clientX;
+        player.vx += dx * 28;
+      });
+
+      window.addEventListener('pointerup', () => {
+        pointerDragging = false;
+      });
+
+      // כפתורי תפריט ושליטה
+      btnStart.addEventListener('click', startNewGame);
+      btnRetry.addEventListener('click', startNewGame);
+
+      btnPause.addEventListener('click', () => {
+        if (gameState === STATE.PLAYING) {
+          sound.playClick();
+          setGameState(STATE.PAUSED);
+        }
+      });
+
+      btnResume.addEventListener('click', () => {
+        if (gameState === STATE.PAUSED) {
+          sound.playClick();
+          setGameState(STATE.PLAYING);
+        }
+      });
+
+      btnRestartPause.addEventListener('click', () => {
+        startNewGame();
+      });
+
+      btnMute.addEventListener('click', () => {
+        sound.toggleMute();
+      });
+
+      // --- אתחול ---
+      resizeCanvas();
+      resetGame();
+      setGameState(STATE.MENU);
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

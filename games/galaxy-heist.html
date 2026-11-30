@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>שוד פריטי חנוכה בגלקסיה</title>
+    <!-- Tailwind CSS for crisp glassmorphic RTL HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D WebGL Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Font: Rubik & Heebo for sharp Hebrew typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800;900&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Heebo', sans-serif;
+            background-color: #050814;
+            color: #f8fafc;
+        }
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+        .hud-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(250, 204, 21, 0.28);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        .glass-panel-cyan {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+        }
+        .btn-gold {
+            background: linear-gradient(135deg, #f59e0b 0%, #eab308 50%, #ca8a04 100%);
+            color: #0f172a;
+            font-weight: 800;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        }
+        .btn-gold:hover:not(:disabled) {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 22px rgba(250, 204, 21, 0.65);
+        }
+        .btn-gold:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+        .btn-gold:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            filter: grayscale(0.7);
+        }
+        .btn-cyan {
+            background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+            color: #ffffff;
+            font-weight: 700;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+        }
+        .btn-cyan:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.55);
+        }
+        .btn-cyan:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .title-glow {
+            font-family: 'Rubik', sans-serif;
+            text-shadow: 0 0 25px rgba(250, 204, 21, 0.6), 0 4px 12px rgba(0, 0, 0, 0.8);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.85); }
+        }
+        .pulse-gold {
+            animation: pulseGlow 2.2s infinite;
+        }
+        @keyframes floatToast {
+            0% { opacity: 0; transform: translateY(16px) scale(0.9); }
+            15% { opacity: 1; transform: translateY(0) scale(1); }
+            85% { opacity: 1; transform: translateY(-6px) scale(1); }
+            100% { opacity: 0; transform: translateY(-20px) scale(0.95); }
+        }
+        .toast-anim {
+            animation: floatToast 2.4s forwards ease-out;
+        }
+        /* Custom Scrollbar for Shop */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(250, 204, 21, 0.4);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Main HUD Layer -->
+    <div id="hud" class="hud-layer flex flex-col justify-between p-3 sm:p-5 hidden">
+        
+        <!-- Top Bar: Planet Status, Resources & Radar -->
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            
+            <!-- Left/Right RTL Resource Counters -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- Current Planet Badge -->
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+                    <span id="hud-planet-icon" class="text-2xl">🌍</span>
+                    <div>
+                        <div class="text-[11px] text-amber-300/80 font-semibold leading-tight">כוכב נוכחי</div>
+                        <div id="hud-planet-name" class="text-sm sm:text-base font-extrabold text-white">כדור הארץ</div>
+                    </div>
+                </div>
+
+                <!-- Space Coins Counter -->
+                <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+                    <span class="text-2xl">🪙</span>
+                    <div>
+                        <div class="text-[11px] text-amber-300/80 font-semibold leading-tight">שקלי חלל</div>
+                        <div id="hud-coins" class="text-sm sm:text-base font-black text-amber-400">0</div>
+                    </div>
+                </div>
+
+                <!-- Loot Bag Capacity -->
+                <div id="hud-bag-card" class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 transition-colors">
+                    <span class="text-2xl">🎒</span>
+                    <div>
+                        <div class="text-[11px] text-sky-300/80 font-semibold leading-tight">תיק שלל</div>
+                        <div class="text-sm sm:text-base font-extrabold text-white">
+                            <span id="hud-bag-count">0</span> / <span id="hud-bag-max">5</span>
+                            <span class="text-xs text-amber-300 mr-1">(<span id="hud-bag-value">0</span>🪙)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Total Relics Stolen -->
+                <div class="hidden md:flex glass-panel rounded-2xl px-3.5 py-2 items-center gap-2.5">
+                    <span class="text-2xl">🕎</span>
+                    <div>
+                        <div class="text-[11px] text-purple-300/80 font-semibold leading-tight">פריטים שנשדדו</div>
+                        <div id="hud-total-stolen" class="text-base font-extrabold text-purple-200">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons & Mini Radar -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Radar Canvas -->
+                <div class="glass-panel rounded-full p-1 relative flex items-center justify-center" title="מכ״ם פריטי חנוכה וחנות">
+                    <canvas id="radar-canvas" width="76" height="76" class="rounded-full"></canvas>
+                </div>
+
+                <div class="flex flex-col gap-1.5 interactive">
+                    <!-- Open Shop / Hangar Button -->
+                    <button id="btn-open-shop" class="btn-gold rounded-xl px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5 shadow-lg">
+                        <span>🚀</span>
+                        <span>חנות חלליות ומכירה</span>
+                    </button>
+
+                    <!-- Audio & Help Controls -->
+                    <div class="flex items-center justify-end gap-1.5">
+                        <button id="btn-toggle-audio" class="glass-panel hover:bg-slate-800/90 rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-300 flex items-center gap-1" title="הפעל/השתק מוזיקה ואפקטים">
+                            <span id="audio-icon">🔊</span>
+                            <span class="hidden sm:inline">סאונד</span>
+                        </button>
+                        <button id="btn-help" class="glass-panel hover:bg-slate-800/90 rounded-xl px-2.5 py-1.5 text-xs font-bold text-sky-300" title="הוראות משחק">
+                            ❓
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Notification & Zone Prompt Area -->
+        <div class="flex flex-col items-center justify-center my-auto pointer-events-none gap-2">
+            <!-- Toast Notifications Container -->
+            <div id="toast-container" class="flex flex-col items-center gap-1.5"></div>
+
+            <!-- Contextual Zone Prompt (when near Hangar / Sell pad) -->
+            <div id="zone-prompt" class="hidden interactive glass-panel pulse-gold rounded-2xl px-5 py-3 text-center transform transition-all">
+                <div class="text-amber-300 font-black text-base sm:text-lg mb-1">🛸 הגעת למתחם המסחר והשיגור!</div>
+                <div class="flex items-center justify-center gap-2 mt-2">
+                    <button id="btn-quick-sell" class="btn-gold rounded-xl px-4 py-1.5 text-sm">
+                        💰 מכור שלל (<span id="prompt-sell-val">0</span>🪙)
+                    </button>
+                    <button id="btn-prompt-hangar" class="btn-cyan rounded-xl px-4 py-1.5 text-sm">
+                        🚀 פתח האנגר חלליות
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Bar: Stealth Ability, Planet Quick-Selector & Mobile Controls -->
+        <div class="flex items-end justify-between gap-2">
+            
+            <!-- Mobile Virtual Joystick (Visible on touch / small screens) -->
+            <div id="mobile-joystick-zone" class="interactive md:hidden relative w-28 h-28 rounded-full glass-panel flex items-center justify-center touch-none">
+                <div id="joystick-knob" class="w-11 h-11 rounded-full bg-amber-400/80 border-2 border-white shadow-lg transform transition-transform duration-75"></div>
+            </div>
+
+            <!-- Center Controls Hint & Stealth Cloak Button -->
+            <div class="flex flex-col items-center mx-auto gap-2">
+                <div class="flex items-center gap-2 interactive">
+                    <!-- Stealth Dash Ability -->
+                    <button id="btn-stealth" class="glass-panel-cyan hover:border-cyan-300 rounded-2xl px-4 py-2.5 flex items-center gap-2 transition-all active:scale-95">
+                        <span class="text-xl">👻</span>
+                        <div class="text-right">
+                            <div class="text-xs sm:text-sm font-extrabold text-cyan-300">הסוואה וריצה (Shift)</div>
+                            <div id="stealth-status" class="text-[11px] text-slate-300">מוכן להפעלה</div>
+                        </div>
+                    </button>
+
+                    <!-- Jump Button (Great for mobile & mouse) -->
+                    <button id="btn-jump" class="md:hidden glass-panel rounded-2xl px-4 py-3 text-sm font-black text-amber-300 active:scale-95">
+                        ⬆️ קפיצה
+                    </button>
+                </div>
+
+                <div class="hidden md:flex glass-panel rounded-full px-4 py-1 text-xs text-slate-300 gap-4">
+                    <span><strong class="text-amber-300">WASD / חצים:</strong> תנועה</span>
+                    <span><strong class="text-amber-300">רווח:</strong> קפיצה</span>
+                    <span><strong class="text-amber-300">Shift:</strong> הסוואת חמקנות</span>
+                    <span><strong class="text-amber-300">גרירת עכבר / Q,E:</strong> סיבוב מצלמה</span>
+                </div>
+            </div>
+
+            <!-- Quick Planet Switcher Pill -->
+            <div class="hidden sm:flex flex-col items-end gap-1 interactive">
+                <span class="text-[11px] text-slate-300 font-semibold px-2">ניווט בין כוכבים:</span>
+                <div id="planet-pills" class="glass-panel rounded-2xl p-1.5 flex items-center gap-1">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Spaceship Hangar, Trade & Upgrades Modal -->
+    <div id="shop-modal" class="fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 hidden">
+        <div class="glass-panel-cyan rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="p-4 sm:p-6 border-b border-slate-700/70 flex items-center justify-between bg-slate-900/60">
+                <div class="flex items-center gap-3">
+                    <span class="text-3xl sm:text-4xl">🛸</span>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-black text-amber-400">תחנת המסחר והאנגר החלליות הגלקטי</h2>
+                        <p class="text-xs sm:text-sm text-slate-300">מכור פריטי חנוכה שדודים, שדרג ציוד ורכוש חלליות לכיבוש כוכבים חדשים!</p>
+                    </div>
+                </div>
+                <button id="btn-close-shop" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-red-500/80 text-white font-bold text-lg flex items-center justify-center transition-colors">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="p-4 sm:p-6 overflow-y-auto space-y-6">
+                
+                <!-- Section 1: Sell Loot Banner -->
+                <div class="bg-gradient-to-l from-amber-500/20 via-slate-800/80 to-slate-900/90 border border-amber-400/40 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl">
+                            💰
+                        </div>
+                        <div>
+                            <div class="text-sm text-amber-200 font-semibold">השלל שבתיק שלך מוכן להמרה</div>
+                            <div class="text-lg sm:text-xl font-black text-white">
+                                <span id="modal-bag-items">0</span> פריטים בשווי <span id="modal-bag-value" class="text-amber-400">0</span> שקלי חלל
+                            </div>
+                        </div>
+                    </div>
+                    <button id="btn-modal-sell" class="btn-gold rounded-xl px-6 py-3 text-base w-full sm:w-auto">
+                        מכור הכל וקבל כסף! 🪙
+                    </button>
+                </div>
+
+                <!-- Section 2: Spaceships & Interplanetary Travel -->
+                <div>
+                    <h3 class="text-lg font-extrabold text-sky-300 mb-3 flex items-center gap-2">
+                        <span>🚀</span>
+                        <span>חלליות ומסע בין-כוכבי</span>
+                        <span class="text-xs font-normal text-slate-400">(רכישת חללית פותחת גישה לכוכב הלכת הבא)</span>
+                    </h3>
+                    <div id="spaceships-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <!-- Dynamically rendered spaceship cards -->
+                    </div>
+                </div>
+
+                <!-- Section 3: Thief Gear Upgrades -->
+                <div>
+                    <h3 class="text-lg font-extrabold text-purple-300 mb-3 flex items-center gap-2">
+                        <span>⚡</span>
+                        <span>שדרוגי ציוד לשודד החלל</span>
+                    </h3>
+                    <div id="upgrades-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        <!-- Dynamically rendered upgrade cards -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-3.5 sm:px-6 bg-slate-900/80 border-t border-slate-700/70 flex items-center justify-between">
+                <div class="text-sm font-bold text-slate-300">
+                    יתרה נוכחית: <span id="modal-coins" class="text-amber-400 font-black text-lg">0</span> 🪙
+                </div>
+                <button id="btn-footer-close" class="bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl px-5 py-2 text-sm transition-colors">
+                    חזור למשחק
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-screen" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-10 text-center space-y-6 relative overflow-hidden">
+            <!-- Decorative Glow -->
+            <div class="absolute -top-24 -right-24 w-56 h-56 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-56 h-56 bg-sky-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="inline-flex items-center gap-2 bg-amber-500/15 border border-amber-400/40 rounded-full px-4 py-1 text-amber-300 text-xs sm:text-sm font-bold">
+                <span>🕎</span>
+                <span>הרפתקת שוד תלת-מימדית בחלל</span>
+                <span>🛸</span>
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl font-black text-white title-glow leading-tight">
+                שוד פריטי חנוכה <span class="text-amber-400">בגלקסיה</span>
+            </h1>
+
+            <p class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+                התחל את המסע שלך ב<strong class="text-emerald-400">כדור הארץ</strong>, אסוף סביבונים, סופגניות, כדים וחנוכיות זוהרות, התחמק מרובוטי האבטחה ומכור את השלל בתחנת המסחר. צבור הון, רכוש חלליות מתקדמות וטוס לשדוד אוצרות נדירים ב<strong class="text-red-400">מאדים</strong>, <strong class="text-amber-300">שבתאי</strong> ו<strong class="text-purple-400">גלקסיית האור</strong>!
+            </p>
+
+            <div class="grid grid-cols-3 gap-2.5 text-xs sm:text-sm bg-slate-900/70 p-3.5 rounded-2xl border border-slate-700/70">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-2xl">🍩</span>
+                    <span class="font-bold text-amber-300">1. שדוד פריטים</span>
+                    <span class="text-[11px] text-slate-400">התחמק מהזרקורים</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-2xl">🪙</span>
+                    <span class="font-bold text-emerald-300">2. מכור וקנה חללית</span>
+                    <span class="text-[11px] text-slate-400">בהאנגר המרכזי</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-2xl">🪐</span>
+                    <span class="font-bold text-sky-300">3. כבוש כוכבים</span>
+                    <span class="text-[11px] text-slate-400">אוצרות בשווי עצום</span>
+                </div>
+            </div>
+
+            <button id="btn-start-game" class="btn-gold pulse-gold rounded-2xl px-8 py-4 text-lg sm:text-xl w-full sm:w-auto">
+                התחל בשוד הגלקטי! 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- Warp Cutscene Overlay Banner -->
+    <div id="warp-overlay" class="fixed inset-0 z-20 pointer-events-none flex flex-col items-center justify-between py-12 hidden">
+        <div class="glass-panel rounded-full px-6 py-2 text-amber-300 font-black text-lg sm:text-2xl tracking-wide animate-pulse">
+            🚀 שיגור על-חלל אל <span id="warp-target-name" class="text-white">מאדים</span>...
+        </div>
+        <div class="text-sky-300 text-sm font-bold bg-slate-950/60 px-4 py-1.5 rounded-full">
+            מפעיל מנועי סביבון קוונטיים...
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * GALACTIC HANUKKAH HEIST (שוד פריטי חנוכה בגלקסיה)
+         * Complete 3D WebGL Game built with Three.js & Web Audio API
+         * ============================================================================
+         */
+
+        // ----------------------------------------------------------------------------
+        // 1. PROCEDURAL WEB AUDIO ENGINE (No external audio files required)
+        // ----------------------------------------------------------------------------
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.bgmInterval = null;
+                this.noteIndex = 0;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideTo) {
+                        osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            playCollect() {
+                this.playTone(587.33, 'sine', 0.12, 0.18); // D5
+                setTimeout(() => this.playTone(880, 'triangle', 0.22, 0.2), 70); // A5
+            }
+
+            playSell() {
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+                notes.forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'sine', 0.25, 0.16), idx * 65);
+                });
+            }
+
+            playJump() {
+                this.playTone(220, 'sine', 0.18, 0.14, 460);
+            }
+
+            playStealth() {
+                this.playTone(750, 'sine', 0.35, 0.14, 240);
+            }
+
+            playAlarm() {
+                this.playTone(620, 'sawtooth', 0.16, 0.16, 420);
+                setTimeout(() => this.playTone(620, 'sawtooth', 0.18, 0.16, 380), 170);
+            }
+
+            playWarp() {
+                this.playTone(110, 'sawtooth', 1.8, 0.18, 880);
+                this.playTone(165, 'sine', 1.8, 0.2, 1320);
+            }
+
+            startAmbientMusic() {
+                if (this.bgmInterval) return;
+                // Subtle cosmic-Hanukkah inspired arpeggio (Maoz Tzur / Dreidel motif in D minor / F major)
+                const melody = [
+                    293.66, 349.23, 440.00, 349.23,
+                    329.63, 392.00, 440.00, 523.25,
+                    587.33, 523.25, 440.00, 392.00,
+                    349.23, 329.63, 293.66, 220.00
+                ];
+                this.bgmInterval = setInterval(() => {
+                    if (!this.muted && this.ctx && this.ctx.state === 'running') {
+                        const freq = melody[this.noteIndex % melody.length];
+                        this.playTone(freq, 'sine', 0.42, 0.035);
+                        this.noteIndex++;
+                    }
+                }, 480);
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // ----------------------------------------------------------------------------
+        // 2. GAME DATA & CONFIGURATION (Planets, Spaceships, Relics, Upgrades)
+        // ----------------------------------------------------------------------------
+        const PLANETS = [
+            {
+                id: 'earth',
+                name: 'כדור הארץ',
+                icon: '🌍',
+                unlockShipId: 'starter',
+                skyColor: 0x0b1636,
+                fogColor: 0x0b1636,
+                groundColor: 0x1b4d3e,
+                accentColor: 0x38bdf8,
+                arenaRadius: 56,
+                droneCount: 3,
+                droneSpeed: 6.5,
+                itemCount: 16,
+                itemPool: [
+                    { type: 'dreidel', name: 'סביבון ניאון', value: 25, weight: 4 },
+                    { type: 'gelt', name: 'מטבעות שוקולד', value: 30, weight: 3 },
+                    { type: 'sufganiyah', name: 'סופגנייה מלכותית', value: 40, weight: 3 }
+                ]
+            },
+            {
+                id: 'mars',
+                name: 'מאדים האדום',
+                icon: '🔴',
+                unlockShipId: 'dreidel_cruiser',
+                skyColor: 0x2a0d0d,
+                fogColor: 0x3b1210,
+                groundColor: 0x8c2d19,
+                accentColor: 0xf97316,
+                arenaRadius: 64,
+                droneCount: 5,
+                droneSpeed: 8.5,
+                itemCount: 18,
+                itemPool: [
+                    { type: 'dreidel', name: 'סביבון טיטניום', value: 75, weight: 3 },
+                    { type: 'sufganiyah', name: 'סופגניית מטאור', value: 110, weight: 3 },
+                    { type: 'oil_jug', name: 'כד שמן עתיק', value: 160, weight: 3 }
+                ]
+            },
+            {
+                id: 'saturn',
+                name: 'שבתאי והטבעות',
+                icon: '🪐',
+                unlockShipId: 'maccabee_destroyer',
+                skyColor: 0x1c1033,
+                fogColor: 0x231440,
+                groundColor: 0x6b4c2a,
+                accentColor: 0xfacc15,
+                arenaRadius: 70,
+                droneCount: 6,
+                droneSpeed: 10.5,
+                itemCount: 20,
+                itemPool: [
+                    { type: 'oil_jug', name: 'כד שמן קוסמי', value: 300, weight: 4 },
+                    { type: 'menorah', name: 'חנוכיית זהב טהור', value: 480, weight: 3 },
+                    { type: 'sufganiyah', name: 'סופגניית כוכבים', value: 240, weight: 3 }
+                ]
+            },
+            {
+                id: 'galaxy_light',
+                name: 'גלקסיית האור',
+                icon: '✨',
+                unlockShipId: 'infinite_light',
+                skyColor: 0x07041c,
+                fogColor: 0x0d072e,
+                groundColor: 0x1e1b4b,
+                accentColor: 0xe879f9,
+                arenaRadius: 76,
+                droneCount: 7,
+                droneSpeed: 12.2,
+                itemCount: 22,
+                itemPool: [
+                    { type: 'menorah', name: 'חנוכיית הנס הנצחי', value: 1000, weight: 5 },
+                    { type: 'oil_jug', name: 'כד שמן האור הגנוז', value: 650, weight: 4 }
+                ]
+            }
+        ];
+
+        const SPACESHIPS = [
+            {
+                id: 'starter',
+                name: 'קפסולת נחיתה בסיסית',
+                desc: 'תא נחיתה פשוט לכדור הארץ. אינו מסוגל לטוס לכוכבים אחרים.',
+                cost: 0,
+                targetPlanetId: 'earth',
+                targetPlanetName: 'כדור הארץ',
+                color: 0x94a3b8
+            },
+            {
+                id: 'dreidel_cruiser',
+                name: 'חללית סביבון-1',
+                desc: 'חללית זריזה בעלת מנוע צנטריפוגלי. פותחת טיסה למאדים!',
+                cost: 180,
+                targetPlanetId: 'mars',
+                targetPlanetName: 'מאדים האדום',
+                color: 0x38bdf8
+            },
+            {
+                id: 'maccabee_destroyer',
+                name: 'משחתת המכבים',
+                desc: 'ספינת חלל משוריינת עם מגני קרינה. פותחת טיסה לשבתאי!',
+                cost: 750,
+                targetPlanetId: 'saturn',
+                targetPlanetName: 'שבתאי והטבעות',
+                color: 0xfacc15
+            },
+            {
+                id: 'infinite_light',
+                name: 'ספינת האור האינסופי',
+                desc: 'פאר הטכנולוגיה הגלקטית. פותחת גישה לגלקסיית האור!',
+                cost: 2200,
+                targetPlanetId: 'galaxy_light',
+                targetPlanetName: 'גלקסיית האור',
+                color: 0xe879f9
+            }
+        ];
+
+        const UPGRADES = [
+            {
+                id: 'bag',
+                name: 'תיק שלל מורחב',
+                icon: '🎒',
+                desc: '+3 מקומות נוספים בתיק השלל',
+                baseCost: 90,
+                costMult: 1.75,
+                maxLevel: 6
+            },
+            {
+                id: 'speed',
+                name: 'מגפי טורבו',
+                icon: '👢',
+                desc: '+15% מהירות ריצה וקפיצה',
+                baseCost: 110,
+                costMult: 1.8,
+                maxLevel: 5
+            },
+            {
+                id: 'stealth',
+                name: 'גלימת הסוואה',
+                icon: '👻',
+                desc: 'הארכת משך ההסוואה וקיצור טעינה',
+                baseCost: 130,
+                costMult: 1.85,
+                maxLevel: 5
+            }
+        ];
+
+        // ----------------------------------------------------------------------------
+        // 3. GAME STATE
+        // ----------------------------------------------------------------------------
+        const state = {
+            started: false,
+            paused: false,
+            warping: false,
+            currentPlanetIndex: 0,
+            coins: 0,
+            totalStolen: 0,
+            bag: [], // array of item objects
+            ownedShips: ['starter'],
+            activeShipId: 'starter',
+            upgradeLevels: {
+                bag: 0,
+                speed: 0,
+                stealth: 0
+            },
+            stealthActive: false,
+            stealthTimer: 0,
+            stealthCooldown: 0,
+            cameraYaw: 0,
+            cameraPitch: 0.42
+        };
+
+        function getMaxBagCapacity() {
+            return 5 + state.upgradeLevels.bag * 3;
+        }
+
+        function getPlayerMoveSpeed() {
+            return 14 + state.upgradeLevels.speed * 2.2;
+        }
+
+        function getStealthDuration() {
+            return 4.0 + state.upgradeLevels.stealth * 1.1;
+        }
+
+        function getStealthCooldownMax() {
+            return Math.max(4.5, 10.0 - state.upgradeLevels.stealth * 1.1);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 4. THREE.JS SCENE, RENDERER & LIGHTING SETUP
+        // ----------------------------------------------------------------------------
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0b1636, 0.011);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.85);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        dirLight.position.set(35, 65, 30);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 160;
+        const d = 65;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Groups for clean world transitions
+        const worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        const itemsGroup = new THREE.Group();
+        scene.add(itemsGroup);
+
+        const dronesGroup = new THREE.Group();
+        scene.add(dronesGroup);
+
+        const particlesGroup = new THREE.Group();
+        scene.add(particlesGroup);
+
+        const warpGroup = new THREE.Group();
+        warpGroup.visible = false;
+        scene.add(warpGroup);
+
+        // ----------------------------------------------------------------------------
+        // 5. PROCEDURAL 3D ASSET BUILDERS (Player, Hanukkah Items, Ships, Drones)
+        // ----------------------------------------------------------------------------
+
+        // --- Player Character ---
+        const player = {
+            mesh: new THREE.Group(),
+            velocity: new THREE.Vector3(),
+            onGround: true,
+            walkCycle: 0,
+            radius: 0.9
+        };
+
+        function buildPlayerMesh() {
+            const group = player.mesh;
+
+            // Body (Space Thief Suit)
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 1.2, 16), bodyMat);
+            body.position.y = 1.1;
+            body.castShadow = true;
+            group.add(body);
+
+            // Golden Scarf / Sash
+            const scarfMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, roughness: 0.3 });
+            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 10, 20), scarfMat);
+            scarf.rotation.x = Math.PI / 2;
+            scarf.position.y = 1.65;
+            group.add(scarf);
+
+            // Head & Glowing Cyber Visor
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), bodyMat);
+            head.position.y = 2.05;
+            head.castShadow = true;
+            group.add(head);
+
+            const visorMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.9,
+                roughness: 0.15
+            });
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.35), visorMat);
+            visor.position.set(0, 2.08, 0.28);
+            group.add(visor);
+
+            // Loot Backpack (Scales dynamically as bag fills!)
+            const bagMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 });
+            const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 0.45), bagMat);
+            backpack.position.set(0, 1.2, -0.45);
+            backpack.castShadow = true;
+            player.backpack = backpack;
+            group.add(backpack);
+
+            // Legs
+            const legGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.65, 10);
+            player.leftLeg = new THREE.Mesh(legGeo, bodyMat);
+            player.leftLeg.position.set(-0.22, 0.35, 0);
+            group.add(player.leftLeg);
+
+            player.rightLeg = new THREE.Mesh(legGeo, bodyMat);
+            player.rightLeg.position.set(0.22, 0.35, 0);
+            group.add(player.rightLeg);
+
+            // Subtle Player PointLight
+            const pLight = new THREE.PointLight(0x38bdf8, 0.7, 8);
+            pLight.position.set(0, 2.5, 0);
+            group.add(pLight);
+
+            scene.add(group);
+        }
+
+        // --- Procedural 3D Hanukkah Relics ---
+        function createHanukkahItemMesh(type) {
+            const root = new THREE.Group();
+
+            // Glowing base ring
+            const ringGeo = new THREE.RingGeometry(0.7, 0.95, 24);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0xfacc15,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.55
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.08;
+            root.add(ring);
+
+            const itemMesh = new THREE.Group();
+            itemMesh.position.y = 1.15;
+
+            if (type === 'dreidel') {
+                // Dreidel (סביבון)
+                const bodyMat = new THREE.MeshStandardMaterial({
+                    color: 0x38bdf8,
+                    emissive: 0x0369a1,
+                    emissiveIntensity: 0.45,
+                    metalness: 0.6,
+                    roughness: 0.2
+                });
+                const goldMat = new THREE.MeshStandardMaterial({
+                    color: 0xfacc15,
+                    emissive: 0xa16207,
+                    emissiveIntensity: 0.4,
+                    metalness: 0.85,
+                    roughness: 0.2
+                });
+                const cube = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), bodyMat);
+                itemMesh.add(cube);
+
+                const tip = new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.6, 4), goldMat);
+                tip.rotation.x = Math.PI;
+                tip.rotation.y = Math.PI / 4;
+                tip.position.y = -0.65;
+                itemMesh.add(tip);
+
+                const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.55, 12), goldMat);
+                handle.position.y = 0.62;
+                itemMesh.add(handle);
+
+            } else if (type === 'sufganiyah') {
+                // Sufganiyah (סופגנייה)
+                const doughMat = new THREE.MeshStandardMaterial({
+                    color: 0xd97706,
+                    emissive: 0x78350f,
+                    emissiveIntensity: 0.25,
+                    roughness: 0.6
+                });
+                const bun = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), doughMat);
+                bun.scale.set(1, 0.62, 1);
+                itemMesh.add(bun);
+
+                // Powdered sugar top
+                const sugarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+                const sugar = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 12), sugarMat);
+                sugar.scale.set(1, 0.45, 1);
+                sugar.position.y = 0.14;
+                itemMesh.add(sugar);
+
+                // Red Jelly Dot
+                const jellyMat = new THREE.MeshStandardMaterial({
+                    color: 0xef4444,
+                    emissive: 0xdc2626,
+                    emissiveIntensity: 0.6,
+                    roughness: 0.15
+                });
+                const jelly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), jellyMat);
+                jelly.position.y = 0.36;
+                itemMesh.add(jelly);
+
+            } else if (type === 'gelt') {
+                // Hanukkah Gelt Stack (מטבעות שוקולד)
+                const coinMat = new THREE.MeshStandardMaterial({
+                    color: 0xfacc15,
+                    emissive: 0xca8a04,
+                    emissiveIntensity: 0.5,
+                    metalness: 0.9,
+                    roughness: 0.15
+                });
+                for (let i = 0; i < 4; i++) {
+                    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.14, 20), coinMat);
+                    coin.position.set((i % 2) * 0.15 - 0.07, -0.25 + i * 0.18, 0);
+                    coin.rotation.z = (i - 1.5) * 0.12;
+                    itemMesh.add(coin);
+                }
+
+            } else if (type === 'oil_jug') {
+                // Ancient Oil Jug (כד שמן)
+                const clayMat = new THREE.MeshStandardMaterial({
+                    color: 0xf59e0b,
+                    emissive: 0xb45309,
+                    emissiveIntensity: 0.5,
+                    metalness: 0.5,
+                    roughness: 0.3
+                });
+                const belly = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 16), clayMat);
+                belly.scale.set(0.95, 1.2, 0.95);
+                itemMesh.add(belly);
+
+                const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.45, 16), clayMat);
+                neck.position.y = 0.68;
+                itemMesh.add(neck);
+
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.06, 10, 20), clayMat);
+                rim.rotation.x = Math.PI / 2;
+                rim.position.y = 0.9;
+                itemMesh.add(rim);
+
+            } else if (type === 'menorah') {
+                // 9-Branched Hanukkah Menorah (חנוכייה)
+                const goldMat = new THREE.MeshStandardMaterial({
+                    color: 0xfde047,
+                    emissive: 0xca8a04,
+                    emissiveIntensity: 0.55,
+                    metalness: 0.9,
+                    roughness: 0.15
+                });
+                const flameMat = new THREE.MeshBasicMaterial({ color: 0xffedd5 });
+
+                // Base & Center Stem
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.15, 16), goldMat);
+                base.position.y = -0.65;
+                itemMesh.add(base);
+
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.45, 12), goldMat);
+                stem.position.y = 0.08;
+                itemMesh.add(stem);
+
+                // 4 U-shaped branches (8 candles) + Shamash
+                for (let b = 1; b <= 4; b++) {
+                    const width = b * 0.24;
+                    const height = 0.45 + b * 0.14;
+                    const bar = new THREE.Mesh(new THREE.BoxGeometry(width * 2, 0.07, 0.07), goldMat);
+                    bar.position.y = 0.15;
+                    itemMesh.add(bar);
+
+                    [-width, width].forEach(xPos => {
+                        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, height, 8), goldMat);
+                        arm.position.set(xPos, 0.15 + height / 2, 0);
+                        itemMesh.add(arm);
+
+                        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 8), flameMat);
+                        flame.position.set(xPos, 0.15 + height + 0.12, 0);
+                        itemMesh.add(flame);
+                    });
+                }
+                // Shamash flame
+                const shamashFlame = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 8), flameMat);
+                shamashFlame.position.set(0, 0.92, 0);
+                itemMesh.add(shamashFlame);
+            }
+
+            root.add(itemMesh);
+            root.userData.innerMesh = itemMesh;
+            root.userData.ringMesh = ring;
+            return root;
+        }
+
+        // --- Procedural Spaceship Model ---
+        function createSpaceshipMesh(colorHex = 0x38bdf8) {
+            const ship = new THREE.Group();
+
+            const hullMat = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                metalness: 0.65,
+                roughness: 0.25
+            });
+            const accentMat = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                emissive: colorHex,
+                emissiveIntensity: 0.4,
+                metalness: 0.7,
+                roughness: 0.2
+            });
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.5,
+                roughness: 0.1
+            });
+
+            // Main Fuselage
+            const fuselage = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4.6, 20), hullMat);
+            fuselage.rotation.x = Math.PI / 2;
+            fuselage.position.z = 0.5;
+            fuselage.castShadow = true;
+            ship.add(fuselage);
+
+            // Rear Thruster Ring
+            const thruster = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 1.2, 20), accentMat);
+            thruster.rotation.x = Math.PI / 2;
+            thruster.position.z = -1.9;
+            ship.add(thruster);
+
+            // Glowing Engine Core
+            const core = new THREE.Mesh(
+                new THREE.SphereGeometry(0.85, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            core.position.z = -2.4;
+            ship.add(core);
+
+            // Cockpit Canopy
+            const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), glassMat);
+            canopy.scale.set(0.85, 0.65, 1.4);
+            canopy.position.set(0, 0.75, 0.3);
+            ship.add(canopy);
+
+            // Delta Wings
+            const wingGeo = new THREE.BoxGeometry(4.8, 0.16, 1.8);
+            const wings = new THREE.Mesh(wingGeo, accentMat);
+            wings.position.set(0, -0.1, -0.8);
+            wings.castShadow = true;
+            ship.add(wings);
+
+            // Dreidel Fin on Top!
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.3, 1.2), accentMat);
+            fin.position.set(0, 1.1, -1.2);
+            ship.add(fin);
+
+            return ship;
+        }
+
+        // --- Security Patrol Drone with Spotlight Cone ---
+        function createSecurityDrone() {
+            const drone = new THREE.Group();
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                metalness: 0.8,
+                roughness: 0.25
+            });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), bodyMat);
+            sphere.position.y = 3.2;
+            sphere.castShadow = true;
+            drone.add(sphere);
+
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), eyeMat);
+            eye.position.set(0, 3.1, 0.65);
+            drone.add(eye);
+
+            // Rotors
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(1.05, 0.08, 8, 24),
+                new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 3.35;
+            drone.add(ring);
+
+            // Translucent Detection Cone on Ground
+            const coneHeight = 3.2;
+            const coneRadius = 3.4;
+            const coneGeo = new THREE.ConeGeometry(coneRadius, coneHeight, 24, 1, true);
+            const coneMat = new THREE.MeshBasicMaterial({
+                color: 0xef4444,
+                transparent: true,
+                opacity: 0.22,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const cone = new THREE.Mesh(coneGeo, coneMat);
+            cone.position.y = coneHeight / 2;
+            drone.add(cone);
+
+            // Ground Warning Ring
+            const warnRing = new THREE.Mesh(
+                new THREE.RingGeometry(coneRadius - 0.18, coneRadius, 32),
+                new THREE.MeshBasicMaterial({ color: 0xf87171, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+            );
+            warnRing.rotation.x = -Math.PI / 2;
+            warnRing.position.y = 0.06;
+            drone.add(warnRing);
+
+            drone.userData.detectionRadius = coneRadius;
+            return drone;
+        }
+
+        // ----------------------------------------------------------------------------
+        // 6. PLANET ENVIRONMENT GENERATOR & SPAWNER
+        // ----------------------------------------------------------------------------
+        let currentItems = [];
+        let currentDrones = [];
+        let currentObstacles = []; // { x, z, radius }
+        let parkedShipMesh = null;
+        let landingPadRing = null;
+
+        function clearGroup(group) {
+            while (group.children.length > 0) {
+                const obj = group.children[0];
+                group.remove(obj);
+            }
+        }
+
+        function createStarfield() {
+            const starGeo = new THREE.BufferGeometry();
+            const starCount = 1400;
+            const positions = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount * 3; i += 3) {
+                const r = 130 + Math.random() * 180;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                positions[i] = r * Math.sin(phi) * Math.cos(theta);
+                positions[i + 1] = Math.abs(r * Math.cos(phi)) + 10;
+                positions[i + 2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, transparent: true, opacity: 0.85 });
+            return new THREE.Points(starGeo, starMat);
+        }
+
+        function loadPlanet(planetIndex) {
+            state.currentPlanetIndex = planetIndex;
+            const planet = PLANETS[planetIndex];
+
+            clearGroup(worldGroup);
+            clearGroup(itemsGroup);
+            clearGroup(dronesGroup);
+            currentItems = [];
+            currentDrones = [];
+            currentObstacles = [];
+
+            // Update Atmosphere
+            scene.background = new THREE.Color(planet.skyColor);
+            scene.fog = new THREE.FogExp2(planet.fogColor, 0.0105);
+
+            // Stars
+            worldGroup.add(createStarfield());
+
+            // Main Ground Disc
+            const groundGeo = new THREE.CylinderGeometry(planet.arenaRadius, planet.arenaRadius + 4, 4, 48);
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: planet.groundColor,
+                roughness: 0.85,
+                metalness: 0.1
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.position.y = -2;
+            ground.receiveShadow = true;
+            worldGroup.add(ground);
+
+            // Outer Glowing Perimeter Rim
+            const rimGeo = new THREE.TorusGeometry(planet.arenaRadius, 0.45, 12, 64);
+            const rimMat = new THREE.MeshBasicMaterial({ color: planet.accentColor });
+            const rim = new THREE.Mesh(rimGeo, rimMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.1;
+            worldGroup.add(rim);
+
+            // Central Trading Post & Hangar Pad (Safe Zone at 0,0)
+            const padGeo = new THREE.CylinderGeometry(7.2, 7.8, 0.35, 32);
+            const padMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                metalness: 0.7,
+                roughness: 0.3
+            });
+            const pad = new THREE.Mesh(padGeo, padMat);
+            pad.position.y = 0.15;
+            pad.receiveShadow = true;
+            worldGroup.add(pad);
+
+            landingPadRing = new THREE.Mesh(
+                new THREE.RingGeometry(6.4, 7.1, 36),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+            );
+            landingPadRing.rotation.x = -Math.PI / 2;
+            landingPadRing.position.y = 0.35;
+            worldGroup.add(landingPadRing);
+
+            // Holographic Hanukkah Beacon over Shop
+            const beacon = new THREE.Mesh(
+                new THREE.CylinderGeometry(6.8, 6.8, 4.5, 32, 1, true),
+                new THREE.MeshBasicMaterial({
+                    color: 0xfacc15,
+                    transparent: true,
+                    opacity: 0.12,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                })
+            );
+            beacon.position.y = 2.4;
+            worldGroup.add(beacon);
+
+            // Park the Player's Active Spaceship next to the pad
+            const activeShipData = SPACESHIPS.find(s => s.id === state.activeShipId) || SPACESHIPS[0];
+            parkedShipMesh = createSpaceshipMesh(activeShipData.color);
+            parkedShipMesh.position.set(-10.5, 1.6, -6);
+            parkedShipMesh.rotation.y = Math.PI / 4;
+            worldGroup.add(parkedShipMesh);
+            currentObstacles.push({ x: -10.5, z: -6, radius: 3.2 });
+
+            // Planet-Specific Scenery & Landmarks
+            buildPlanetScenery(planet);
+
+            // Spawn Collectible Hanukkah Items
+            for (let i = 0; i < planet.itemCount; i++) {
+                spawnSingleItem(planet);
+            }
+
+            // Spawn Patrolling Security Drones
+            for (let i = 0; i < planet.droneCount; i++) {
+                spawnDrone(planet, i);
+            }
+
+            // Reset Player Position safely on the landing pad edge
+            player.mesh.position.set(0, 0, 5.5);
+            player.velocity.set(0, 0, 0);
+            state.cameraYaw = 0;
+
+            updateHUD();
+        }
+
+        function buildPlanetScenery(planet) {
+            const count = 24;
+            for (let i = 0; i < count; i++) {
+                const angle = (i / count) * Math.PI * 2 + (Math.random() * 0.2);
+                const dist = 16 + Math.random() * (planet.arenaRadius - 21);
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+
+                if (planet.id === 'earth') {
+                    // Stylized Pine Trees & Festive Blue/White Pillars
+                    if (i % 3 === 0) {
+                        const house = new THREE.Mesh(
+                            new THREE.BoxGeometry(3.2, 2.8, 3.2),
+                            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+                        );
+                        house.position.set(x, 1.4, z);
+                        house.castShadow = true;
+                        worldGroup.add(house);
+
+                        const roof = new THREE.Mesh(
+                            new THREE.ConeGeometry(2.6, 1.6, 4),
+                            new THREE.MeshStandardMaterial({ color: 0x1d4ed8 })
+                        );
+                        roof.position.set(x, 3.6, z);
+                        roof.rotation.y = Math.PI / 4;
+                        worldGroup.add(roof);
+                        currentObstacles.push({ x, z, radius: 2.3 });
+                    } else {
+                        const trunk = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.35, 0.45, 1.8, 8),
+                            new THREE.MeshStandardMaterial({ color: 0x78350f })
+                        );
+                        trunk.position.set(x, 0.9, z);
+                        worldGroup.add(trunk);
+
+                        const foliage = new THREE.Mesh(
+                            new THREE.ConeGeometry(1.7, 3.8, 10),
+                            new THREE.MeshStandardMaterial({ color: 0x15803d })
+                        );
+                        foliage.position.set(x, 3.4, z);
+                        foliage.castShadow = true;
+                        worldGroup.add(foliage);
+                        currentObstacles.push({ x, z, radius: 1.3 });
+                    }
+                } else if (planet.id === 'mars') {
+                    // Red Craters & Glowing Alien Crystals
+                    const rock = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(1.6 + Math.random() * 1.4, 0),
+                        new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.9 })
+                    );
+                    rock.position.set(x, 1.1, z);
+                    rock.castShadow = true;
+                    worldGroup.add(rock);
+                    currentObstacles.push({ x, z, radius: 1.8 });
+
+                    if (i % 4 === 0) {
+                        const crystal = new THREE.Mesh(
+                            new THREE.OctahedronGeometry(1.1, 0),
+                            new THREE.MeshStandardMaterial({
+                                color: 0xfb923c,
+                                emissive: 0xea580c,
+                                emissiveIntensity: 0.6
+                            })
+                        );
+                        crystal.position.set(x + 1.5, 1.2, z);
+                        worldGroup.add(crystal);
+                    }
+                } else if (planet.id === 'saturn') {
+                    // Golden Monoliths
+                    const pillar = new THREE.Mesh(
+                        new THREE.BoxGeometry(1.6, 4.5 + Math.random() * 3, 1.6),
+                        new THREE.MeshStandardMaterial({ color: 0x92400e, metalness: 0.5, roughness: 0.3 })
+                    );
+                    pillar.position.set(x, 2.2, z);
+                    pillar.castShadow = true;
+                    worldGroup.add(pillar);
+                    currentObstacles.push({ x, z, radius: 1.4 });
+                } else {
+                    // Galaxy of Light: Neon Crystal Obelisks
+                    const obelisk = new THREE.Mesh(
+                        new THREE.ConeGeometry(1.2, 5.5, 6),
+                        new THREE.MeshStandardMaterial({
+                            color: 0xc084fc,
+                            emissive: 0x7e22ce,
+                            emissiveIntensity: 0.5
+                        })
+                    );
+                    obelisk.position.set(x, 2.75, z);
+                    worldGroup.add(obelisk);
+                    currentObstacles.push({ x, z, radius: 1.3 });
+                }
+            }
+
+            // Giant Saturn Rings in the sky for Saturn!
+            if (planet.id === 'saturn') {
+                const skyPlanet = new THREE.Mesh(
+                    new THREE.SphereGeometry(24, 32, 32),
+                    new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.3 })
+                );
+                skyPlanet.position.set(-70, 55, -110);
+                worldGroup.add(skyPlanet);
+
+                const skyRing = new THREE.Mesh(
+                    new THREE.RingGeometry(30, 48, 48),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+                );
+                skyRing.position.copy(skyPlanet.position);
+                skyRing.rotation.set(Math.PI / 2.6, 0.3, 0);
+                worldGroup.add(skyRing);
+            }
+        }
+
+        function spawnSingleItem(planet) {
+            // Weighted selection from planet's itemPool
+            const totalWeight = planet.itemPool.reduce((acc, it) => acc + it.weight, 0);
+            let rand = Math.random() * totalWeight;
+            let chosen = planet.itemPool[0];
+            for (const it of planet.itemPool) {
+                if (rand < it.weight) {
+                    chosen = it;
+                    break;
+                }
+                rand -= it.weight;
+            }
+
+            const mesh = createHanukkahItemMesh(chosen.type);
+
+            // Find valid position outside safe pad
+            let x = 0, z = 0;
+            for (let attempt = 0; attempt < 25; attempt++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 11 + Math.random() * (planet.arenaRadius - 15);
+                x = Math.cos(angle) * dist;
+                z = Math.sin(angle) * dist;
+                const tooClose = currentObstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.radius + 1.5);
+                if (!tooClose) break;
+            }
+
+            mesh.position.set(x, 0, z);
+            mesh.userData.itemData = { ...chosen };
+            mesh.userData.phase = Math.random() * Math.PI * 2;
+            itemsGroup.add(mesh);
+            currentItems.push(mesh);
+        }
+
+        function spawnDrone(planet, idx) {
+            const drone = createSecurityDrone();
+            const orbitRadius = 15 + (idx / planet.droneCount) * (planet.arenaRadius - 22);
+            const startAngle = (idx / planet.droneCount) * Math.PI * 2;
+            drone.userData.orbitRadius = orbitRadius;
+            drone.userData.angle = startAngle;
+            drone.userData.dir = idx % 2 === 0 ? 1 : -1;
+            drone.userData.speed = (planet.droneSpeed / orbitRadius) * drone.userData.dir;
+            drone.position.set(Math.cos(startAngle) * orbitRadius, 0, Math.sin(startAngle) * orbitRadius);
+            dronesGroup.add(drone);
+            currentDrones.push(drone);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 7. PARTICLE BURST EFFECTS (Coins & Confetti on Collect / Sell)
+        // ----------------------------------------------------------------------------
+        const activeParticles = [];
+
+        function spawnBurst(pos, colorHex = 0xfacc15, count = 16) {
+            const geo = new THREE.SphereGeometry(0.16, 8, 8);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(pos);
+                p.position.y += 1.0;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2.5 + Math.random() * 5.5;
+                p.userData.vel = new THREE.Vector3(
+                    Math.cos(angle) * speed,
+                    4.5 + Math.random() * 5.5,
+                    Math.sin(angle) * speed
+                );
+                p.userData.life = 0.8 + Math.random() * 0.4;
+                particlesGroup.add(p);
+                activeParticles.push(p);
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 8. INTERPLANETARY WARP CUTSCENE
+        // ----------------------------------------------------------------------------
+        let warpShip = null;
+        let warpStars = null;
+
+        function triggerPlanetWarp(targetPlanetIndex) {
+            if (state.warping || targetPlanetIndex === state.currentPlanetIndex) return;
+            state.warping = true;
+            closeShopModal();
+
+            const targetPlanet = PLANETS[targetPlanetIndex];
+            document.getElementById('warp-target-name').textContent = targetPlanet.name;
+            document.getElementById('warp-overlay').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+
+            sound.playWarp();
+
+            // Setup Warp Tunnel Scene Objects
+            clearGroup(warpGroup);
+            const activeShipData = SPACESHIPS.find(s => s.id === state.activeShipId) || SPACESHIPS[1];
+            warpShip = createSpaceshipMesh(activeShipData.color);
+            warpShip.position.set(0, 0, 0);
+            warpGroup.add(warpShip);
+
+            // Warp Speed Streak Lines
+            const streakGeo = new THREE.BufferGeometry();
+            const streakCount = 400;
+            const pos = new Float32Array(streakCount * 3);
+            for (let i = 0; i < streakCount * 3; i += 3) {
+                const r = 4 + Math.random() * 28;
+                const a = Math.random() * Math.PI * 2;
+                pos[i] = Math.cos(a) * r;
+                pos[i + 1] = Math.sin(a) * r;
+                pos[i + 2] = (Math.random() - 0.5) * 140;
+            }
+            streakGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            warpStars = new THREE.Points(streakGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.65 }));
+            warpGroup.add(warpStars);
+
+            worldGroup.visible = false;
+            itemsGroup.visible = false;
+            dronesGroup.visible = false;
+            player.mesh.visible = false;
+            warpGroup.visible = true;
+            scene.background = new THREE.Color(0x020617);
+
+            setTimeout(() => {
+                warpGroup.visible = false;
+                worldGroup.visible = true;
+                itemsGroup.visible = true;
+                dronesGroup.visible = true;
+                player.mesh.visible = true;
+
+                loadPlanet(targetPlanetIndex);
+
+                state.warping = false;
+                document.getElementById('warp-overlay').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                showToast(`נחתת בהצלחה ב${targetPlanet.name}! ${targetPlanet.icon}`, 'gold');
+            }, 2400);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 9. INPUT HANDLING (Keyboard, Mouse Orbit & Touch Joystick)
+        // ----------------------------------------------------------------------------
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Space' && state.started && !state.paused && !state.warping) {
+                jumpPlayer();
+            }
+            if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && state.started && !state.paused && !state.warping) {
+                activateStealth();
+            }
+            if (e.code === 'Escape') {
+                closeShopModal();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // Camera Mouse Drag Orbit
+        let isDragging = false;
+        let prevMouseX = 0;
+        let prevMouseY = 0;
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevMouseX;
+            const dy = e.clientY - prevMouseY;
+            state.cameraYaw -= dx * 0.0065;
+            state.cameraPitch = Math.max(0.18, Math.min(0.95, state.cameraPitch + dy * 0.005));
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+
+        // Mobile Virtual Joystick
+        const joystickZone = document.getElementById('mobile-joystick-zone');
+        const joystickKnob = document.getElementById('joystick-knob');
+        const joyInput = { x: 0, y: 0 };
+
+        joystickZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = joystickZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const maxDist = rect.width / 2 - 16;
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+            joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joyInput.x = dx / maxDist;
+            joyInput.y = dy / maxDist;
+        }, { passive: false });
+
+        joystickZone.addEventListener('touchend', () => {
+            joystickKnob.style.transform = `translate(0px, 0px)`;
+            joyInput.x = 0;
+            joyInput.y = 0;
+        });
+
+        function jumpPlayer() {
+            if (player.onGround) {
+                player.velocity.y = 12.5 + state.upgradeLevels.speed * 0.6;
+                player.onGround = false;
+                sound.playJump();
+            }
+        }
+
+        function activateStealth() {
+            if (state.stealthActive || state.stealthCooldown > 0) return;
+            state.stealthActive = true;
+            state.stealthTimer = getStealthDuration();
+            sound.playStealth();
+            showToast('👻 מצב הסוואה הופעל! רובוטי האבטחה לא רואים אותך', 'cyan');
+        }
+
+        // ----------------------------------------------------------------------------
+        // 10. UI, HUD, RADAR & SHOP LOGIC
+        // ----------------------------------------------------------------------------
+        function showToast(text, theme = 'gold') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = theme === 'red'
+                ? 'bg-red-950/90 border-red-400 text-red-200'
+                : theme === 'cyan'
+                ? 'bg-sky-950/90 border-sky-400 text-sky-200'
+                : 'bg-slate-900/90 border-amber-400 text-amber-300';
+            el.className = `toast-anim border ${colors} rounded-full px-4 py-1.5 text-xs sm:text-sm font-extrabold shadow-xl`;
+            el.textContent = text;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 2450);
+        }
+
+        function updateHUD() {
+            const planet = PLANETS[state.currentPlanetIndex];
+            document.getElementById('hud-planet-icon').textContent = planet.icon;
+            document.getElementById('hud-planet-name').textContent = planet.name;
+            document.getElementById('hud-coins').textContent = state.coins.toLocaleString();
+            document.getElementById('hud-total-stolen').textContent = state.totalStolen.toLocaleString();
+
+            const maxCap = getMaxBagCapacity();
+            const bagVal = state.bag.reduce((sum, item) => sum + item.value, 0);
+            document.getElementById('hud-bag-count').textContent = state.bag.length;
+            document.getElementById('hud-bag-max').textContent = maxCap;
+            document.getElementById('hud-bag-value').textContent = bagVal.toLocaleString();
+            document.getElementById('prompt-sell-val').textContent = bagVal.toLocaleString();
+
+            // Highlight bag card when full
+            const bagCard = document.getElementById('hud-bag-card');
+            if (state.bag.length >= maxCap) {
+                bagCard.classList.add('border-red-400', 'bg-red-950/60');
+            } else {
+                bagCard.classList.remove('border-red-400', 'bg-red-950/60');
+            }
+
+            // Update Backpack 3D visual scale
+            const fillRatio = state.bag.length / maxCap;
+            if (player.backpack) {
+                const s = 1 + fillRatio * 0.55;
+                player.backpack.scale.set(s, s, s);
+            }
+
+            // Update Planet Pills
+            const pillsContainer = document.getElementById('planet-pills');
+            pillsContainer.innerHTML = '';
+            PLANETS.forEach((p, idx) => {
+                const unlocked = state.ownedShips.includes(p.unlockShipId);
+                const isCurrent = idx === state.currentPlanetIndex;
+                const btn = document.createElement('button');
+                btn.className = `px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                    isCurrent
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : unlocked
+                        ? 'bg-slate-800/80 text-white hover:bg-slate-700'
+                        : 'bg-slate-900/50 text-slate-500 cursor-not-allowed'
+                }`;
+                btn.innerHTML = `<span>${p.icon}</span><span>${p.name.split(' ')[0]}</span>${!unlocked ? '<span>🔒</span>' : ''}`;
+                btn.onclick = () => {
+                    if (!unlocked) {
+                        showToast(`רכוש קודם חללית מתאימה בחנות כדי לטוס ל${p.name}!`, 'cyan');
+                        openShopModal();
+                    } else if (!isCurrent) {
+                        triggerPlanetWarp(idx);
+                    }
+                };
+                pillsContainer.appendChild(btn);
+            });
+        }
+
+        function sellAllLoot() {
+            if (state.bag.length === 0) {
+                showToast('תיק השלל שלך ריק! אסוף פריטי חנוכה קודם', 'cyan');
+                return;
+            }
+            const earned = state.bag.reduce((sum, item) => sum + item.value, 0);
+            const count = state.bag.length;
+            state.coins += earned;
+            state.bag = [];
+            sound.playSell();
+            spawnBurst(player.mesh.position, 0xfacc15, 24);
+            showToast(`💰 מכרת ${count} פריטים תמורת +${earned.toLocaleString()} שקלי חלל!`, 'gold');
+            updateHUD();
+            if (!document.getElementById('shop-modal').classList.contains('hidden')) {
+                renderShopModal();
+            }
+        }
+
+        function openShopModal() {
+            state.paused = true;
+            renderShopModal();
+            document.getElementById('shop-modal').classList.remove('hidden');
+        }
+
+        function closeShopModal() {
+            state.paused = false;
+            document.getElementById('shop-modal').classList.add('hidden');
+        }
+
+        function renderShopModal() {
+            const bagVal = state.bag.reduce((sum, item) => sum + item.value, 0);
+            document.getElementById('modal-bag-items').textContent = state.bag.length;
+            document.getElementById('modal-bag-value').textContent = bagVal.toLocaleString();
+            document.getElementById('modal-coins').textContent = state.coins.toLocaleString();
+
+            const sellBtn = document.getElementById('btn-modal-sell');
+            sellBtn.disabled = state.bag.length === 0;
+
+            // Render Spaceships
+            const shipsGrid = document.getElementById('spaceships-grid');
+            shipsGrid.innerHTML = '';
+
+            SPACESHIPS.forEach((ship) => {
+                const owned = state.ownedShips.includes(ship.id);
+                const targetPlanetIdx = PLANETS.findIndex(p => p.id === ship.targetPlanetId);
+                const isHere = targetPlanetIdx === state.currentPlanetIndex;
+                const canAfford = state.coins >= ship.cost;
+
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-4 border flex flex-col justify-between gap-3 ${
+                    owned ? 'bg-slate-800/75 border-sky-400/40' : 'bg-slate-900/80 border-slate-700'
+                }`;
+
+                let actionBtnHtml = '';
+                if (!owned) {
+                    actionBtnHtml = `
+                        <button data-buy-ship="${ship.id}" ${!canAfford ? 'disabled' : ''} class="btn-gold rounded-xl px-4 py-2 text-sm w-full">
+                            רכוש חללית (${ship.cost.toLocaleString()} 🪙)
+                        </button>
+                    `;
+                } else if (isHere) {
+                    actionBtnHtml = `
+                        <button disabled class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold rounded-xl px-4 py-2 text-sm w-full">
+                            ✓ אתה נמצא כעת ב${ship.targetPlanetName}
+                        </button>
+                    `;
+                } else {
+                    actionBtnHtml = `
+                        <button data-fly-planet="${targetPlanetIdx}" data-ship-id="${ship.id}" class="btn-cyan rounded-xl px-4 py-2 text-sm w-full">
+                            🚀 טוס אל ${ship.targetPlanetName}
+                        </button>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-black text-base text-white">${ship.name}</span>
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${owned ? 'bg-sky-500/20 text-sky-300' : 'bg-amber-500/20 text-amber-300'}">
+                                ${owned ? 'בבעלותך' : ship.cost + ' 🪙'}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">${ship.desc}</p>
+                    </div>
+                    ${actionBtnHtml}
+                `;
+                shipsGrid.appendChild(card);
+            });
+
+            // Bind Ship Purchase & Flight Events
+            shipsGrid.querySelectorAll('[data-buy-ship]').forEach(btn => {
+                btn.onclick = () => {
+                    const shipId = btn.getAttribute('data-buy-ship');
+                    const ship = SPACESHIPS.find(s => s.id === shipId);
+                    if (ship && state.coins >= ship.cost && !state.ownedShips.includes(shipId)) {
+                        state.coins -= ship.cost;
+                        state.ownedShips.push(shipId);
+                        state.activeShipId = shipId;
+                        sound.playSell();
+                        showToast(`🚀 רכשת את ${ship.name}! כעת ניתן לטוס אל ${ship.targetPlanetName}!`, 'gold');
+                        updateHUD();
+                        renderShopModal();
+                    }
+                };
+            });
+
+            shipsGrid.querySelectorAll('[data-fly-planet]').forEach(btn => {
+                btn.onclick = () => {
+                    const pIdx = parseInt(btn.getAttribute('data-fly-planet'), 10);
+                    const shipId = btn.getAttribute('data-ship-id');
+                    state.activeShipId = shipId;
+                    triggerPlanetWarp(pIdx);
+                };
+            });
+
+            // Render Upgrades
+            const upgradesGrid = document.getElementById('upgrades-grid');
+            upgradesGrid.innerHTML = '';
+
+            UPGRADES.forEach(upg => {
+                const lvl = state.upgradeLevels[upg.id];
+                const isMax = lvl >= upg.maxLevel;
+                const cost = Math.round(upg.baseCost * Math.pow(upg.costMult, lvl));
+                const canAfford = state.coins >= cost && !isMax;
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900/80 border border-purple-400/25 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xl">${upg.icon}</span>
+                            <span class="text-xs font-bold text-purple-300">רמה ${lvl}/${upg.maxLevel}</span>
+                        </div>
+                        <div class="font-extrabold text-sm text-white mt-1">${upg.name}</div>
+                        <div class="text-xs text-slate-400 mt-0.5">${upg.desc}</div>
+                    </div>
+                    <button data-upgrade="${upg.id}" ${!canAfford ? 'disabled' : ''} class="btn-gold rounded-xl py-1.5 px-3 text-xs w-full">
+                        ${isMax ? 'רמה מקסימלית ✓' : `שדרג (${cost.toLocaleString()} 🪙)`}
+                    </button>
+                `;
+                upgradesGrid.appendChild(card);
+            });
+
+            upgradesGrid.querySelectorAll('[data-upgrade]').forEach(btn => {
+                btn.onclick = () => {
+                    const upgId = btn.getAttribute('data-upgrade');
+                    const upg = UPGRADES.find(u => u.id === upgId);
+                    const lvl = state.upgradeLevels[upgId];
+                    const cost = Math.round(upg.baseCost * Math.pow(upg.costMult, lvl));
+                    if (upg && lvl < upg.maxLevel && state.coins >= cost) {
+                        state.coins -= cost;
+                        state.upgradeLevels[upgId]++;
+                        sound.playCollect();
+                        showToast(`⚡ שודרג: ${upg.name} לרמה ${state.upgradeLevels[upgId]}!`, 'cyan');
+                        updateHUD();
+                        renderShopModal();
+                    }
+                };
+            });
+        }
+
+        // Mini-Radar Renderer
+        const radarCanvas = document.getElementById('radar-canvas');
+        const radarCtx = radarCanvas.getContext('2d');
+
+        function drawRadar() {
+            const w = radarCanvas.width;
+            const h = radarCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const planet = PLANETS[state.currentPlanetIndex];
+            const scale = (w / 2 - 6) / planet.arenaRadius;
+
+            radarCtx.clearRect(0, 0, w, h);
+
+            // Background circles
+            radarCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            radarCtx.beginPath();
+            radarCtx.arc(cx, cy, w / 2 - 2, 0, Math.PI * 2);
+            radarCtx.fill();
+
+            radarCtx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+            radarCtx.lineWidth = 1;
+            radarCtx.beginPath();
+            radarCtx.arc(cx, cy, w / 4, 0, Math.PI * 2);
+            radarCtx.stroke();
+
+            // Center Shop Pad
+            radarCtx.fillStyle = '#facc15';
+            radarCtx.beginPath();
+            radarCtx.arc(cx, cy, 4, 0, Math.PI * 2);
+            radarCtx.fill();
+
+            // Collectible Items (Cyan dots)
+            radarCtx.fillStyle = '#38bdf8';
+            for (const item of currentItems) {
+                const ix = cx + item.position.x * scale;
+                const iy = cy + item.position.z * scale;
+                radarCtx.beginPath();
+                radarCtx.arc(ix, iy, 2, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+
+            // Security Drones (Red dots)
+            radarCtx.fillStyle = '#ef4444';
+            for (const d of currentDrones) {
+                const dx = cx + d.position.x * scale;
+                const dy = cy + d.position.z * scale;
+                radarCtx.beginPath();
+                radarCtx.arc(dx, dy, 2.5, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+
+            // Player (Bright White/Green dot)
+            const px = cx + player.mesh.position.x * scale;
+            const py = cy + player.mesh.position.z * scale;
+            radarCtx.fillStyle = '#4ade80';
+            radarCtx.beginPath();
+            radarCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+            radarCtx.fill();
+        }
+
+        // ----------------------------------------------------------------------------
+        // 11. MAIN GAME LOOP & PHYSICS UPDATE
+        // ----------------------------------------------------------------------------
+        const clock = new THREE.Clock();
+        let alarmCooldown = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Warp Cutscene Animation
+            if (state.warping && warpShip && warpStars) {
+                warpShip.rotation.z = Math.sin(elapsed * 8) * 0.25;
+                warpShip.position.y = Math.sin(elapsed * 6) * 0.35;
+                const positions = warpStars.geometry.attributes.position.array;
+                for (let i = 2; i < positions.length; i += 3) {
+                    positions[i] -= 130 * dt;
+                    if (positions[i] < -70) positions[i] = 70;
+                }
+                warpStars.geometry.attributes.position.needsUpdate = true;
+                camera.position.set(4.5, 2.5, -6.5);
+                camera.lookAt(0, 0, 2);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (!state.started || state.paused) {
+                // Gentle camera orbit on start screen
+                camera.position.set(Math.sin(elapsed * 0.25) * 28, 16, Math.cos(elapsed * 0.25) * 28);
+                camera.lookAt(0, 1.5, 0);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            const planet = PLANETS[state.currentPlanetIndex];
+
+            // Rotate Camera with Q / E keys
+            if (keys['KeyQ']) state.cameraYaw += 1.8 * dt;
+            if (keys['KeyE']) state.cameraYaw -= 1.8 * dt;
+
+            // Player Movement Input
+            let moveForward = 0;
+            let moveRight = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+            // Combine with mobile joystick
+            moveForward -= joyInput.y;
+            moveRight += joyInput.x;
+
+            const inputLen = Math.hypot(moveForward, moveRight);
+            if (inputLen > 1) {
+                moveForward /= inputLen;
+                moveRight /= inputLen;
+            }
+
+            // Stealth Cooldown & Timer
+            if (state.stealthActive) {
+                state.stealthTimer -= dt;
+                player.mesh.traverse(child => {
+                    if (child.isMesh && child.material) {
+                        child.material.transparent = true;
+                        child.material.opacity = 0.35;
+                    }
+                });
+                document.getElementById('stealth-status').textContent = `פעיל (${state.stealthTimer.toFixed(1)} שנ׳)`;
+                if (state.stealthTimer <= 0) {
+                    state.stealthActive = false;
+                    state.stealthCooldown = getStealthCooldownMax();
+                    player.mesh.traverse(child => {
+                        if (child.isMesh && child.material) {
+                            child.material.opacity = 1.0;
+                        }
+                    });
+                }
+            } else if (state.stealthCooldown > 0) {
+                state.stealthCooldown = Math.max(0, state.stealthCooldown - dt);
+                document.getElementById('stealth-status').textContent = `טוען (${state.stealthCooldown.toFixed(1)} שנ׳)`;
+            } else {
+                document.getElementById('stealth-status').textContent = 'מוכן להפעלה';
+            }
+
+            // Compute World Movement Vector relative to Camera Yaw
+            const speed = getPlayerMoveSpeed() * (state.stealthActive ? 1.35 : 1.0);
+            const forwardVec = new THREE.Vector3(-Math.sin(state.cameraYaw), 0, -Math.cos(state.cameraYaw));
+            const rightVec = new THREE.Vector3(Math.cos(state.cameraYaw), 0, -Math.sin(state.cameraYaw));
+
+            const moveDir = new THREE.Vector3()
+                .addScaledVector(forwardVec, moveForward)
+                .addScaledVector(rightVec, moveRight);
+
+            if (moveDir.lengthSq() > 0.001) {
+                player.mesh.position.addScaledVector(moveDir, speed * dt);
+                const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+                player.mesh.rotation.y = targetAngle;
+
+                // Walking leg swing animation
+                player.walkCycle += dt * 14;
+                player.leftLeg.rotation.x = Math.sin(player.walkCycle) * 0.65;
+                player.rightLeg.rotation.x = -Math.sin(player.walkCycle) * 0.65;
+            } else {
+                player.leftLeg.rotation.x *= 0.8;
+                player.rightLeg.rotation.x *= 0.8;
+            }
+
+            // Gravity & Jump Physics
+            player.velocity.y -= 32 * dt;
+            player.mesh.position.y += player.velocity.y * dt;
+            if (player.mesh.position.y <= 0) {
+                player.mesh.position.y = 0;
+                player.velocity.y = 0;
+                player.onGround = true;
+            }
+
+            // Obstacle Collision Resolution
+            for (const obs of currentObstacles) {
+                const dx = player.mesh.position.x - obs.x;
+                const dz = player.mesh.position.z - obs.z;
+                const dist = Math.hypot(dx, dz);
+                const minDist = obs.radius + player.radius;
+                if (dist < minDist && dist > 0.001) {
+                    const push = (minDist - dist) / dist;
+                    player.mesh.position.x += dx * push;
+                    player.mesh.position.z += dz * push;
+                }
+            }
+
+            // Arena Boundary Clamp
+            const distFromCenter = Math.hypot(player.mesh.position.x, player.mesh.position.z);
+            if (distFromCenter > planet.arenaRadius - 1.2) {
+                const ratio = (planet.arenaRadius - 1.2) / distFromCenter;
+                player.mesh.position.x *= ratio;
+                player.mesh.position.z *= ratio;
+            }
+
+            // Check Safe Zone / Trading Post Proximity
+            const zonePrompt = document.getElementById('zone-prompt');
+            if (distFromCenter < 7.2) {
+                zonePrompt.classList.remove('hidden');
+                // Auto-sell option if player steps onto pad with loot? Let's make button prominent & super easy
+            } else {
+                zonePrompt.classList.add('hidden');
+            }
+
+            // Animate & Check Collection of Hanukkah Items
+            const maxCap = getMaxBagCapacity();
+            for (let i = currentItems.length - 1; i >= 0; i--) {
+                const item = currentItems[i];
+                const inner = item.userData.innerMesh;
+                const ring = item.userData.ringMesh;
+                inner.rotation.y += 2.2 * dt;
+                inner.position.y = 1.15 + Math.sin(elapsed * 3.5 + item.userData.phase) * 0.18;
+                ring.scale.setScalar(1 + Math.sin(elapsed * 4 + item.userData.phase) * 0.1);
+
+                const d = Math.hypot(
+                    player.mesh.position.x - item.position.x,
+                    player.mesh.position.z - item.position.z
+                );
+                if (d < 1.85 && player.mesh.position.y < 2.2) {
+                    if (state.bag.length < maxCap) {
+                        const data = item.userData.itemData;
+                        state.bag.push(data);
+                        state.totalStolen++;
+                        sound.playCollect();
+                        spawnBurst(item.position, 0x38bdf8, 14);
+                        showToast(`✨ שדדת ${data.name} (+${data.value}🪙)`, 'cyan');
+
+                        itemsGroup.remove(item);
+                        currentItems.splice(i, 1);
+                        updateHUD();
+
+                        // Respawn another item after a short delay so world never runs dry
+                        setTimeout(() => {
+                            if (PLANETS[state.currentPlanetIndex].id === planet.id) {
+                                spawnSingleItem(planet);
+                            }
+                        }, 3500);
+                    } else {
+                        if (alarmCooldown <= 0) {
+                            showToast('🎒 התיק מלא! חזור למתחם המסחר המרכזי למכור את השלל', 'red');
+                            alarmCooldown = 2.5;
+                        }
+                    }
+                }
+            }
+
+            // Update Security Patrol Drones & Spotlight Detection
+            if (alarmCooldown > 0) alarmCooldown -= dt;
+            for (const drone of currentDrones) {
+                drone.userData.angle += drone.userData.speed * dt;
+                const r = drone.userData.orbitRadius;
+                const nx = Math.cos(drone.userData.angle) * r;
+                const nz = Math.sin(drone.userData.angle) * r;
+
+                drone.rotation.y = Math.atan2(nx - drone.position.x, nz - drone.position.z);
+                drone.position.x = nx;
+                drone.position.z = nz;
+                drone.position.y = Math.sin(elapsed * 4 + r) * 0.22;
+
+                // Detection check (ignored if player is in safe center pad or using Stealth Cloak)
+                if (!state.stealthActive && distFromCenter > 7.5 && alarmCooldown <= 0) {
+                    const distToDrone = Math.hypot(
+                        player.mesh.position.x - drone.position.x,
+                        player.mesh.position.z - drone.position.z
+                    );
+                    if (distToDrone < drone.userData.detectionRadius - 0.35) {
+                        alarmCooldown = 2.2;
+                        sound.playAlarm();
+                        spawnBurst(player.mesh.position, 0xef4444, 18);
+
+                        // Knockback away from drone
+                        const pushDir = new THREE.Vector3(
+                            player.mesh.position.x - drone.position.x,
+                            0,
+                            player.mesh.position.z - drone.position.z
+                        ).normalize();
+                        player.mesh.position.addScaledVector(pushDir, 4.5);
+
+                        if (state.bag.length > 0) {
+                            const lost = state.bag.pop();
+                            showToast(`🚨 נתפסת בזרקור! איבדת ${lost.name} מהתיק!`, 'red');
+                            updateHUD();
+                        } else if (state.coins >= 15) {
+                            state.coins -= 15;
+                            showToast('🚨 נתפסת בזרקור! שילמת קנס של 15 🪙', 'red');
+                            updateHUD();
+                        } else {
+                            showToast('🚨 רובוט אבטחה זיהה אותך! התחמק מהאור האדום!', 'red');
+                        }
+                    }
+                }
+            }
+
+            // Update Particles
+            for (let i = activeParticles.length - 1; i >= 0; i--) {
+                const p = activeParticles[i];
+                p.userData.vel.y -= 16 * dt;
+                p.position.addScaledVector(p.userData.vel, dt);
+                p.userData.life -= dt;
+                p.scale.setScalar(Math.max(0.01, p.userData.life));
+                if (p.userData.life <= 0) {
+                    particlesGroup.remove(p);
+                    activeParticles.splice(i, 1);
+                }
+            }
+
+            // Rotate Parked Ship Beacon gently
+            if (landingPadRing) {
+                landingPadRing.rotation.z += 0.6 * dt;
+            }
+
+            // Smooth 3rd-Person Follow Camera
+            const camDist = 14.5;
+            const camHeight = 4.5 + Math.sin(state.cameraPitch) * 11;
+            const horizDist = Math.cos(state.cameraPitch) * camDist;
+
+            const desiredCamPos = new THREE.Vector3(
+                player.mesh.position.x + Math.sin(state.cameraYaw) * horizDist,
+                player.mesh.position.y + camHeight,
+                player.mesh.position.z + Math.cos(state.cameraYaw) * horizDist
+            );
+            camera.position.lerp(desiredCamPos, 10 * dt);
+            camera.lookAt(
+                player.mesh.position.x,
+                player.mesh.position.y + 1.6,
+                player.mesh.position.z
+            );
+
+            // Render Radar & 3D Scene
+            drawRadar();
+            renderer.render(scene, camera);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 12. EVENT LISTENERS & INITIALIZATION
+        // ----------------------------------------------------------------------------
+        document.getElementById('btn-start-game').onclick = () => {
+            sound.init();
+            sound.startAmbientMusic();
+            state.started = true;
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            showToast('🌍 ברוך הבא לכדור הארץ! אסוף פריטי חנוכה ומכור אותם במרכז', 'gold');
+        };
+
+        document.getElementById('btn-open-shop').onclick = openShopModal;
+        document.getElementById('btn-prompt-hangar').onclick = openShopModal;
+        document.getElementById('btn-close-shop').onclick = closeShopModal;
+        document.getElementById('btn-footer-close').onclick = closeShopModal;
+
+        document.getElementById('btn-quick-sell').onclick = sellAllLoot;
+        document.getElementById('btn-modal-sell').onclick = sellAllLoot;
+
+        document.getElementById('btn-stealth').onclick = activateStealth;
+        document.getElementById('btn-jump').onclick = jumpPlayer;
+
+        document.getElementById('btn-toggle-audio').onclick = () => {
+            sound.init();
+            const isMuted = sound.toggleMute();
+            document.getElementById('audio-icon').textContent = isMuted ? '🔇' : '🔊';
+        };
+
+        document.getElementById('btn-help').onclick = () => {
+            showToast('אסוף פריטי חנוכה 🍩, חזור לעיגול הזהב למכירה 💰 וקנה חללית לכוכב הבא 🚀', 'cyan');
+        };
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.__start = function () {
+            buildPlayerMesh();
+            loadPlanet(0);
+            animate();
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

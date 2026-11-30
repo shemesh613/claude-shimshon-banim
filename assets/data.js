@@ -2,14 +2,22 @@
 window.SITE = {
   "lessons": [
     {
+      "title": "שיעור: יוצרים משחק תלת־ממד בקוד",
+      "text": "מבקשים מגמיני משחק, ומקבלים משחק אמיתי עם שלבים, נקודות ודמויות.",
+      "href": "lessons/games.html",
+      "icon": "star",
+      "color": "coral",
+      "tags": [
+        "חדש"
+      ]
+    },
+    {
       "title": "שיעור: בונים עולם תלת־ממד בקוד",
       "text": "מבקשים מגמיני קוד, ומקבלים את הכותל, הפירמידות או עיר שלמה שאפשר להסתובב בה.",
       "href": "lessons/sim3d.html",
       "icon": "star",
       "color": "ink",
-      "tags": [
-        "חדש"
-      ]
+      "tags": []
     },
     {
       "title": "שיעור: משנים תמונה אמיתית בגמיני",
@@ -212,6 +220,38 @@ window.SITE = {
       "title": "היכל סודות בראשית (חדר בריחה)",
       "cover": "lessons/img/ex3d-bereshit.jpg",
       "href": "worlds/bereshit.html"
+    }
+  ],
+  "games": [
+    {
+      "title": "שוד פריטי חנוכה בגלקסיה",
+      "cover": "lessons/img/game-galaxy-heist.jpg",
+      "href": "games/galaxy-heist.html"
+    },
+    {
+      "title": "מערבולת הטיטאניק",
+      "cover": "lessons/img/game-titanic.jpg",
+      "href": "games/titanic.html"
+    },
+    {
+      "title": "מלחמת המסילה",
+      "cover": "lessons/img/game-rail-war.jpg",
+      "href": "games/rail-war.html"
+    },
+    {
+      "title": "מרוץ האור של חנוכה",
+      "cover": "lessons/img/game-hanukkah-light.jpg",
+      "href": "games/hanukkah-light.html"
+    },
+    {
+      "title": "ניאון דאש",
+      "cover": "lessons/img/game-neon-dash.jpg",
+      "href": "games/neon-dash.html"
+    },
+    {
+      "title": "מרוץ ניאון",
+      "cover": "lessons/img/game-neon-race.jpg",
+      "href": "games/neon-race.html"
     }
   ]
 };

@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ניאון דאש — משחק ארקייד</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Custom Synthwave / Cyber Styling & Animations */
+    :root {
+      --bg-dark: #070514;
+      --neon-cyan: #00f5ff;
+      --neon-pink: #ff2a85;
+      --neon-purple: #9d4edd;
+      --neon-gold: #ffd166;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'Heebo', 'Orbitron', sans-serif;
+      color: #ffffff;
+    }
+
+    .game-shell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 0.5rem;
+      gap: 0.65rem;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(157, 78, 221, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(0, 245, 255, 0.14), transparent 50%),
+        linear-gradient(180deg, #070514 0%, #110829 60%, #090517 100%);
+    }
+
+    @media (min-width: 768px) {
+      .game-shell {
+        padding: 1.25rem;
+        gap: 0.85rem;
+      }
+    }
+
+    .hud-bar {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 1rem;
+      background: rgba(16, 10, 38, 0.78);
+      border: 1px solid rgba(0, 245, 255, 0.28);
+      box-shadow: 0 0 24px rgba(0, 245, 255, 0.12), inset 0 0 12px rgba(157, 78, 221, 0.16);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-purple), var(--neon-pink));
+      box-shadow: 0 0 14px var(--neon-cyan);
+      transition: width 0.06s linear;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      flex: 1;
+      min-height: 260px;
+      max-height: 620px;
+      border-radius: 1.25rem;
+      overflow: hidden;
+      border: 2px solid rgba(0, 245, 255, 0.45);
+      box-shadow:
+        0 0 35px rgba(0, 245, 255, 0.2),
+        0 0 70px rgba(255, 42, 133, 0.12),
+        inset 0 0 25px rgba(0, 0, 0, 0.65);
+      background: #09061a;
+      touch-action: manipulation;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .cyber-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.6rem 1.15rem;
+      border-radius: 0.85rem;
+      font-weight: 800;
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      background: linear-gradient(135deg, rgba(157, 78, 221, 0.45), rgba(0, 245, 255, 0.25));
+      border: 1px solid rgba(0, 245, 255, 0.55);
+      box-shadow: 0 4px 18px rgba(0, 245, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+      cursor: pointer;
+    }
+
+    .cyber-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(0, 245, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      background: linear-gradient(135deg, rgba(157, 78, 221, 0.65), rgba(255, 42, 133, 0.35));
+    }
+
+    .cyber-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .cyber-btn-pink {
+      background: linear-gradient(135deg, rgba(255, 42, 133, 0.6), rgba(157, 78, 221, 0.45));
+      border-color: rgba(255, 42, 133, 0.75);
+      box-shadow: 0 4px 18px rgba(255, 42, 133, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .cyber-btn-pink:hover {
+      box-shadow: 0 6px 24px rgba(255, 42, 133, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      background: rgba(7, 5, 20, 0.64);
+      backdrop-filter: blur(5px);
+      text-align: center;
+      transition: opacity 0.22s ease;
+      z-index: 20;
+    }
+
+    .overlay-backdrop.hidden-state {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .neon-title {
+      font-weight: 900;
+      text-shadow:
+        0 0 12px rgba(0, 245, 255, 0.75),
+        0 0 28px rgba(255, 42, 133, 0.55);
+      animation: pulseGlow 2.4s infinite alternate ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0% {
+        text-shadow: 0 0 10px rgba(0, 245, 255, 0.65), 0 0 22px rgba(255, 42, 133, 0.45);
+      }
+      100% {
+        text-shadow: 0 0 18px rgba(0, 245, 255, 0.95), 0 0 36px rgba(255, 42, 133, 0.78);
+      }
+    }
+
+    .controls-row {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      z-index: 10;
+    }
+
+    .status-toast {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(20, 12, 48, 0.92);
+      border: 1px solid rgba(0, 245, 255, 0.5);
+      color: #fff;
+      padding: 0.45rem 1rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 50;
+    }
+
+    .status-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Top HUD: Attempt Counter, Progress Bar, Completion Percentage -->
+    <header class="hud-bar" aria-label="נתוני התקדמות במשחק">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs sm:text-sm text-purple-300 font-bold">שלב</span>
+        <select id="levelSelect" aria-label="בחירת שלב" class="bg-slate-900/90 text-white text-xs sm:text-sm font-bold rounded-lg px-2 py-1 border border-cyan-400/40 focus:outline-none focus:border-pink-400 cursor-pointer">
+          <option value="0">1 — פתיחת ניאון</option>
+          <option value="1">2 — גלי ווייב</option>
+          <option value="2">3 — שמי המטוס</option>
+          <option value="3">4 — מבוך זיגזג</option>
+          <option value="4">5 — קפיצות וגלים</option>
+          <option value="5">6 — תעלת הווייב</option>
+          <option value="6">7 — מרוץ המטוסים</option>
+          <option value="7">8 — סערת ווייב</option>
+          <option value="8">9 — מעבר הבלוקים</option>
+          <option value="9">10 — גמר הארקייד</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs sm:text-sm text-cyan-300 font-bold">ניסיון</span>
+        <span id="attemptValue" class="text-base sm:text-lg font-black text-white tracking-wider" style="font-family: 'Orbitron', sans-serif;">1</span>
+      </div>
+
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarContainer">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0 min-w-[3.4rem] justify-end">
+        <span id="percentValue" class="text-sm sm:text-base font-black text-pink-400" style="font-family: 'Orbitron', sans-serif;">0%</span>
+      </div>
+    </header>
+
+    <!-- Main Playable Canvas Container -->
+    <main class="canvas-frame" id="canvasFrame">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Start / Overlay Modal -->
+      <div id="overlayModal" class="overlay-backdrop">
+        <div class="max-w-md w-full rounded-2xl p-6 sm:p-7 bg-slate-950/80 border border-cyan-400/40 shadow-2xl">
+          <p id="overlayLevelTag" class="text-xs sm:text-sm font-bold tracking-widest text-pink-400 mb-1">שלב 1 מתוך 10 • קובייה, מטוס ו-WAVE</p>
+          <h1 id="overlayTitle" class="neon-title text-3xl sm:text-4xl font-black mb-3">ניאון דאש</h1>
+          <p id="overlaySubtitle" class="text-sm sm:text-base text-slate-200 leading-relaxed mb-5">
+            קפוץ מעל דוקרנים, טוס במצב מטוס, זגזג במצב WAVE והגע לסוף כל אחד מ-10 השלבים!
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-cyan-200/90 mb-6 bg-white/5 rounded-xl py-2.5 px-3 border border-white/10">
+            <span>רווח / חץ למעלה / W</span>
+            <span>•</span>
+            <span>לחיצה או מגע (קפיצה / טיסה / WAVE)</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <button id="startOrRestartBtn" type="button" class="cyber-btn cyber-btn-pink flex-1 py-3 text-base">
+              <span id="startBtnText">התחל שלב</span>
+            </button>
+            <button id="nextLevelBtn" type="button" class="cyber-btn hidden py-3 px-4 text-sm sm:text-base">
+              <span>לשלב הבא</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Outside Canvas -->
+    <footer class="controls-row">
+      <button id="jumpActionBtn" type="button" class="cyber-btn px-6 py-2.5 text-sm sm:text-base">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 4l-8 8h5v8h6v-8h5z" />
+        </svg>
+        <span id="jumpBtnLabel">קפיצה / טיסה / WAVE</span>
+      </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Outside Canvas -->
+    <footer class="controls-row">
+      <button id="jumpActionBtn" type="button" class="cyber-btn px-6 py-2.5 text-sm sm:text-base">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 4l-8 8h5v8h6v-8h5z" />
+        </svg>
+        <span id="jumpBtnLabel">קפיצה / טיסה</span>
+      </button>
+
+      <button id="restartBtn" type="button" class="cyber-btn px-4 py-2.5 text-sm">
+        <svg class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>התחל מחדש</span>
+      </button>
+
+      <button id="exitBtn" type="button" class="cyber-btn cyber-btn-pink px-4 py-2.5 text-sm">
+        <svg class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" />
+        </svg>
+        <span>יציאה</span>
+      </button>
+
+      <button id="muteBtn" type="button" class="cyber-btn px-4 py-2.5 text-sm" aria-pressed="false">
+        <svg id="soundIconOn" class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="soundIconOff" class="w-4 h-4 fill-none stroke-current stroke-2 hidden" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <span id="muteBtnText">השתק</span>
+      </button>
+    </footer>
+  </div>
+
+  <div id="statusToast" class="status-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /**
+     * Neon Geometry Dash — Self-Contained Arcade Game
+     * Uses fixed virtual height/physics units scaled responsively to canvas dimensions.
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const canvasFrame = document.getElementById('canvasFrame');
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const attemptValueEl = document.getElementById('attemptValue');
+      const levelSelectEl = document.getElementById('levelSelect');
+      const progressFillEl = document.getElementById('progressFill');
+      const progressBarContainer = document.getElementById('progressBarContainer');
+      const percentValueEl = document.getElementById('percentValue');
+
+      const overlayModal = document.getElementById('overlayModal');
+      const overlayLevelTag = document.getElementById('overlayLevelTag');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlaySubtitle = document.getElementById('overlaySubtitle');
+      const startOrRestartBtn = document.getElementById('startOrRestartBtn');
+      const startBtnText = document.getElementById('startBtnText');
+      const nextLevelBtn = document.getElementById('nextLevelBtn');
+
+      const jumpActionBtn = document.getElementById('jumpActionBtn');
+      const jumpBtnLabel = document.getElementById('jumpBtnLabel');
+      const restartBtn = document.getElementById('restartBtn');
+      const exitBtn = document.getElementById('exitBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const muteBtnText = document.getElementById('muteBtnText');
+      const soundIconOn = document.getElementById('soundIconOn');
+      const soundIconOff = document.getElementById('soundIconOff');
+      const statusToast = document.getElementById('statusToast');
+
+      // =========================================================================
+      // SYNTHESIZED SOUND EFFECTS (WEB AUDIO API)
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+              }
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            return this.ctx;
+          } catch (err) {
+            return null;
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (!this.muted) {
+            this.ensureContext();
+          }
+          return this.muted;
+        }
+
+        playJump(isRapidOrBuffered = false) {
+          const audioCtx = this.ensureContext();
+          if (!audioCtx) return;
+          try {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            const baseFreq = isRapidOrBuffered ? 285 : 240;
+            const peakFreq = isRapidOrBuffered ? 720 : 640;
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(peakFreq, now + 0.12);
+
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          } catch (_) {
+            // Ignore audio scheduling errors
+          }
+        }
+
+        playPortalSwitch(isShip) {
+          const audioCtx = this.ensureContext();
+          if (!audioCtx) return;
+          try {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            if (isShip) {
+              osc.frequency.setValueAtTime(340, now);
+              osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+            } else {
+              osc.frequency.setValueAtTime(760, now);
+              osc.frequency.exponentialRampToValueAtTime(360, now + 0.15);
+            }
+
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+          } catch (_) {
+            // Ignore audio scheduling errors
+          }
+        }
+
+        playCrash() {
+          const audioCtx = this.ensureContext();
+          if (!audioCtx) return;
+          try {
+            const now = audioCtx.currentTime;
+
+            // Noise burst for impact
+            const bufferSize = Math.floor(audioCtx.sampleRate * 0.24);
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.5);
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(1100, now);
+            filter.frequency.exponentialRampToValueAtTime(110, now + 0.23);
+
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.24, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start(now);
+
+            // Descending synth tone
+            const osc = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+
+            oscGain.gain.setValueAtTime(0.14, now);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+            osc.connect(oscGain);
+            oscGain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.27);
+          } catch (_) {
+            // Ignore audio scheduling errors
+          }
+        }
+
+        playWin() {
+          const audioCtx = this.ensureContext();
+          if (!audioCtx) return;
+          try {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            const now = audioCtx.currentTime;
+            notes.forEach((freq, idx) => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              const startTime = now + idx * 0.085;
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, startTime);
+
+              gain.gain.setValueAtTime(0.001, startTime);
+              gain.gain.linearRampToValueAtTime(0.16, startTime + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.28);
+
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(startTime);
+              osc.stop(startTime + 0.3);
+            });
+          } catch (_) {
+            // Ignore audio scheduling errors
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // TOAST HELPER (NO alert() OR confirm())
+      // =========================================================================
+      let toastTimeout = null;
+      function showToast(message) {
+        statusToast.textContent = message;
+        statusToast.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          statusToast.classList.remove('show');
+        }, 1800);
+      }
+
+      // =========================================================================
+      // VIRTUAL COORDINATE SYSTEM & PHYSICS CONSTANTS
+      // =========================================================================
+      // Virtual height is fixed at 540px; virtual width adapts dynamically to aspect ratio.
+      const VIRTUAL_HEIGHT = 540;
+      const GROUND_Y = 440; // Top surface of the ground plane
+      const TILE = 48; // Standard grid/block size in virtual units
+
+      const PLAYER_SIZE = 44;
+      const PLAYER_SCREEN_X_RATIO = 0.22; // Player horizontal anchor in viewport
+      const RUN_SPEED = 455; // Virtual px/sec (increased for higher pace)
+      const GRAVITY = 2480; // Virtual px/sec^2
+      const JUMP_VELOCITY = -755; // Initial upward impulse (px/sec)
+      const ROTATION_SPEED = (Math.PI * 2) / 0.56; // Full spin per ~0.56s airborne
+      const COYOTE_TIME = 0.055; // Tighter grace window right after stepping off a block edge
+
+      // Ship flight physics constants
+      const SHIP_GRAVITY = 1760; // Stronger downward pull when not thrusting
+      const SHIP_THRUST_ACCEL = 3420; // Upward acceleration while holding jump/click/touch
+      const SHIP_MAX_VY = 515; // Max downward fall speed
+      const SHIP_MIN_VY = -515; // Max upward climb speed
+      const SHIP_CEILING_Y = 30; // Safe upper flight boundary
+
+      // Wave (ווייב) sharp diagonal movement constants
+      const WAVE_DIAGONAL_SPEED = 465; // Vertical speed for steeper, faster zig-zags
+      const WAVE_CEILING_Y = 26;
+
+      // =========================================================================
+      // 10 DISTINCT LEVELS (BLOCKS, SPIKES & MODE PORTALS: CUBE, SHIP, WAVE)
+      // Block: { x, y, w, h } where y is top coordinate
+      // Spike: { x, y, w, h } where y is base Y coordinate (pointing upward)
+      // Portal: { x, y, w, h, mode: 'ship' | 'cube' | 'wave', triggered: boolean }
+      // =========================================================================
+      const LEVEL_DEFINITIONS = [
+        {
+          name: 'פתיחת ניאון',
+          subtitle: 'התחממות מהירה עם בלוקים, דוקרנים כפולים, מטוס ו-WAVE.',
+          skyTop: '#070414',
+          skyMid: '#160936',
+          skyBot: '#2a0c4e',
+          speedMult: 1.06,
+          lengthTiles: 156,
+          build: (addBlock, addSpike, addPortal) => {
+            addSpike(13, 0, 1);
+            addSpike(22, 0, 2);
+            addBlock(31, 1, 5, 1);
+            addSpike(33, 1, 1);
+            addSpike(41, 0, 1);
+            addPortal(47, 'ship');
+            addBlock(54, 1, 3, 1);
+            addSpike(55, 1, 1);
+            addBlock(63, 2, 3, 2);
+            addSpike(69, 0, 1);
+            addPortal(75, 'wave');
+            addBlock(82, 2, 3, 2);
+            addBlock(91, 1, 4, 1);
+            addSpike(92, 1, 1);
+            addBlock(101, 2, 3, 2);
+            addPortal(110, 'cube');
+            addSpike(117, 0, 2);
+            addBlock(125, 1, 4, 1);
+            addSpike(126, 1, 1);
+            addSpike(135, 0, 1);
+            addBlock(142, 2, 3, 2);
+          }
+        },
+        {
+          name: 'גלי ווייב',
+          subtitle: 'זיגזגים מהירים ב-WAVE בין בלוקים ודוקרנים צפופים.',
+          skyTop: '#04091a',
+          skyMid: '#0b2247',
+          skyBot: '#133d6e',
+          speedMult: 1.09,
+          lengthTiles: 160,
+          build: (addBlock, addSpike, addPortal) => {
+            addSpike(13, 0, 2);
+            addPortal(20, 'wave');
+            addBlock(27, 2, 3, 2);
+            addSpike(28, 2, 1);
+            addBlock(36, 1, 4, 1);
+            addBlock(45, 3, 3, 3);
+            addBlock(54, 1, 3, 1);
+            addSpike(55, 1, 1);
+            addPortal(64, 'cube');
+            addSpike(71, 0, 1);
+            addSpike(78, 0, 2);
+            addBlock(86, 1, 4, 1);
+            addSpike(87, 1, 1);
+            addPortal(96, 'wave');
+            addBlock(103, 2, 3, 2);
+            addBlock(112, 1, 3, 1);
+            addSpike(113, 1, 1);
+            addBlock(121, 2, 3, 2);
+            addPortal(131, 'cube');
+            addSpike(138, 0, 2);
+            addBlock(146, 1, 4, 1);
+            addSpike(147, 1, 1);
+          }
+        },
+        {
+          name: 'שמי המטוס',
+          subtitle: 'שליטה הדוקה בגובה המטוס והחלפה חדה ל-WAVE.',
+          skyTop: '#140418',
+          skyMid: '#310a3b',
+          skyBot: '#5c1154',
+          speedMult: 1.12,
+          lengthTiles: 162,
+          build: (addBlock, addSpike, addPortal) => {
+            addPortal(12, 'ship');
+            addBlock(19, 1, 3, 1);
+            addSpike(20, 1, 1);
+            addBlock(28, 2, 3, 2);
+            addSpike(35, 0, 2);
+            addBlock(42, 1, 3, 1);
+            addSpike(43, 1, 1);
+            addPortal(52, 'wave');
+            addBlock(59, 2, 3, 2);
+            addBlock(68, 1, 3, 1);
+            addSpike(69, 1, 1);
+            addBlock(77, 3, 3, 3);
+            addBlock(86, 1, 3, 1);
+            addPortal(95, 'ship');
+            addBlock(102, 2, 3, 2);
+            addSpike(109, 0, 2);
+            addPortal(118, 'cube');
+            addSpike(125, 0, 2);
+            addBlock(133, 1, 4, 1);
+            addSpike(134, 1, 1);
+            addSpike(143, 0, 2);
+          }
+        },
+        {
+          name: 'מבוך זיגזג',
+          subtitle: 'מעברים מהירים ומאתגרים בין קובייה, מטוס ו-WAVE.',
+          skyTop: '#060a17',
+          skyMid: '#121c3d',
+          skyBot: '#212b63',
+          speedMult: 1.14,
+          lengthTiles: 164,
+          build: (addBlock, addSpike, addPortal) => {
+            addSpike(13, 0, 2);
+            addBlock(20, 1, 3, 1);
+            addSpike(21, 1, 1);
+            addPortal(28, 'wave');
+            addBlock(35, 2, 3, 2);
+            addBlock(44, 1, 3, 1);
+            addSpike(45, 1, 1);
+            addBlock(53, 2, 3, 2);
+            addPortal(62, 'ship');
+            addBlock(69, 1, 3, 1);
+            addSpike(70, 1, 1);
+            addBlock(78, 2, 3, 2);
+            addSpike(85, 0, 1);
+            addPortal(92, 'wave');
+            addBlock(99, 1, 3, 1);
+            addSpike(100, 1, 1);
+            addBlock(108, 3, 3, 3);
+            addPortal(117, 'cube');
+            addSpike(124, 0, 2);
+            addBlock(132, 1, 4, 1);
+            addSpike(133, 1, 1);
+            addSpike(142, 0, 2);
+          }
+        },
+        {
+          name: 'קפיצות וגלים',
+          subtitle: 'רצף קפיצות מדויק בקובייה שמתחלף במקטעי WAVE חדים.',
+          skyTop: '#080518',
+          skyMid: '#1f0c3b',
+          skyBot: '#3d1259',
+          speedMult: 1.16,
+          lengthTiles: 166,
+          build: (addBlock, addSpike, addPortal) => {
+            addSpike(13, 0, 1);
+            addSpike(21, 0, 2);
+            addBlock(29, 1, 4, 1);
+            addSpike(30, 1, 1);
+            addPortal(39, 'wave');
+            addBlock(46, 2, 3, 2);
+            addBlock(55, 1, 3, 1);
+            addSpike(56, 1, 1);
+            addBlock(65, 2, 3, 2);
+            addPortal(74, 'cube');
+            addSpike(81, 0, 2);
+            addBlock(89, 1, 4, 1);
+            addSpike(90, 1, 1);
+            addPortal(99, 'wave');
+            addBlock(106, 3, 3, 3);
+            addBlock(115, 1, 3, 1);
+            addSpike(116, 1, 1);
+            addPortal(125, 'ship');
+            addBlock(132, 2, 3, 2);
+            addSpike(139, 0, 2);
+            addSpike(147, 0, 2);
+          }
+        },
+        {
+          name: 'תעלת הווייב',
+          subtitle: 'שליטה רציפה ומהירה ב-WAVE בין מכשולים צפופים.',
+          skyTop: '#030b14',
+          skyMid: '#07273b',
+          skyBot: '#0d4a63',
+          speedMult: 1.18,
+          lengthTiles: 168,
+          build: (addBlock, addSpike, addPortal) => {
+            addPortal(12, 'wave');
+            addBlock(19, 1, 3, 1);
+            addSpike(20, 1, 1);
+            addBlock(28, 3, 3, 3);
+            addBlock(37, 1, 3, 1);
+            addSpike(38, 1, 1);
+            addBlock(47, 2, 3, 2);
+            addPortal(57, 'cube');
+            addSpike(64, 0, 2);
+            addBlock(72, 1, 4, 1);
+            addSpike(73, 1, 1);
+            addPortal(82, 'wave');
+            addBlock(89, 2, 3, 2);
+            addBlock(98, 1, 3, 1);
+            addSpike(99, 1, 1);
+            addBlock(108, 3, 3, 3);
+            addPortal(118, 'ship');
+            addBlock(125, 1, 3, 1);
+            addSpike(126, 1, 1);
+            addSpike(133, 0, 2);
+            addPortal(141, 'wave');
+            addBlock(148, 2, 3, 2);
+          }
+        },
+        {
+          name: 'מרוץ המטוסים',
+          subtitle: 'קצב גבוה במיוחד עם מטוס, WAVE וקפיצות קובייה.',
+          skyTop: '#130516',
+          skyMid: '#2d0b36',
+          skyBot: '#54124d',
+          speedMult: 1.2,
+          lengthTiles: 170,
+          build: (addBlock, addSpike, addPortal) => {
+            addPortal(12, 'ship');
+            addBlock(19, 2, 3, 2);
+            addSpike(26, 0, 2);
+            addBlock(33, 1, 3, 1);
+            addSpike(34, 1, 1);
+            addPortal(42, 'wave');
+            addBlock(49, 2, 3, 2);
+            addBlock(58, 1, 3, 1);
+            addSpike(59, 1, 1);
+            addPortal(68, 'cube');
+            addSpike(75, 0, 2);
+            addBlock(83, 1, 4, 1);
+            addSpike(84, 1, 1);
+            addPortal(93, 'ship');
+            addBlock(100, 2, 3, 2);
+            addSpike(107, 0, 2);
+            addPortal(116, 'wave');
+            addBlock(123, 1, 3, 1);
+            addSpike(124, 1, 1);
+            addBlock(133, 2, 3, 2);
+            addSpike(140, 0, 2);
+            addPortal(148, 'cube');
+            addSpike(155, 0, 2);
+          }
+        },
+        {
+          name: 'סערת ווייב',
+          subtitle: 'מסלול אינטנסיבי של זיגזגים חדים ב-WAVE ושינויי מצב מהירים.',
+          skyTop: '#070417',
+          skyMid: '#180a3d',
+          skyBot: '#321163',
+          speedMult: 1.22,
+          lengthTiles: 172,
+          build: (addBlock, addSpike, addPortal) => {
+            addSpike(13, 0, 2);
+            addPortal(20, 'wave');
+            addBlock(27, 3, 3, 3);
+            addBlock(36, 1, 3, 1);
+            addSpike(37, 1, 1);
+            addBlock(46, 2, 3, 2);
+            addBlock(55, 1, 3, 1);
+            addSpike(56, 1, 1);
+            addPortal(65, 'ship');
+            addBlock(72, 2, 3, 2);
+            addSpike(79, 0, 2);
+            addPortal(88, 'wave');
+            addBlock(95, 2, 3, 2);
+            addBlock(104, 1, 3, 1);
+            addSpike(105, 1, 1);
+            addPortal(114, 'cube');
+            addSpike(121, 0, 2);
+            addBlock(129, 1, 4, 1);
+            addSpike(130, 1, 1);
+            addPortal(139, 'wave');
+            addBlock(146, 2, 3, 2);
+            addSpike(154, 0, 2);
+          }
+        },
+        {
+          name: 'מעבר הבלוקים',
+          subtitle: 'שילוב תובעני של נחיתות על בלוקים, מטוס וגלי WAVE מהירים.',
+          skyTop: '#050918',
+          skyMid: '#102145',
+          skyBot: '#1d3973',
+          speedMult: 1.24,
+          lengthTiles: 174,
+          build: (addBlock, addSpike, addPortal) => {
+            addBlock(13, 1, 4, 1);
+            addSpike(14, 1, 1);
+            addSpike(22, 0, 2);
+            addPortal(30, 'wave');
+            addBlock(37, 2, 3, 2);
+            addBlock(46, 1, 3, 1);
+            addSpike(47, 1, 1);
+            addPortal(56, 'ship');
+            addBlock(63, 1, 3, 1);
+            addSpike(64, 1, 1);
+            addBlock(72, 2, 3, 2);
+            addSpike(79, 0, 2);
+            addPortal(87, 'cube');
+            addSpike(94, 0, 2);
+            addBlock(102, 1, 4, 1);
+            addSpike(103, 1, 1);
+            addPortal(112, 'wave');
+            addBlock(119, 3, 3, 3);
+            addBlock(128, 1, 3, 1);
+            addSpike(129, 1, 1);
+            addBlock(138, 2, 3, 2);
+            addPortal(148, 'cube');
+            addSpike(155, 0, 2);
+            addSpike(162, 0, 2);
+          }
+        },
+        {
+          name: 'גמר הארקייד',
+          subtitle: 'רמת קושי מקסימלית! כל המצבים במהירות שיא עד הסיום.',
+          skyTop: '#160419',
+          skyMid: '#36083b',
+          skyBot: '#660e52',
+          speedMult: 1.28,
+          lengthTiles: 180,
+          build: (addBlock, addSpike, addPortal) => {
+            addSpike(13, 0, 2);
+            addBlock(20, 1, 3, 1);
+            addSpike(21, 1, 1);
+            addPortal(28, 'ship');
+            addBlock(35, 2, 3, 2);
+            addSpike(42, 0, 2);
+            addPortal(50, 'wave');
+            addBlock(57, 2, 3, 2);
+            addBlock(66, 1, 3, 1);
+            addSpike(67, 1, 1);
+            addBlock(76, 3, 3, 3);
+            addPortal(85, 'cube');
+            addSpike(92, 0, 2);
+            addBlock(100, 1, 4, 1);
+            addSpike(101, 1, 1);
+            addPortal(110, 'wave');
+            addBlock(117, 2, 3, 2);
+            addBlock(126, 1, 3, 1);
+            addSpike(127, 1, 1);
+            addPortal(136, 'ship');
+            addBlock(143, 1, 3, 1);
+            addSpike(144, 1, 1);
+            addSpike(151, 0, 2);
+            addPortal(159, 'wave');
+            addBlock(166, 2, 3, 2);
+          }
+        }
+      ];
+
+      function buildLevel(levelIndex = 0) {
+        const safeIdx = Math.max(0, Math.min(LEVEL_DEFINITIONS.length - 1, levelIndex));
+        const def = LEVEL_DEFINITIONS[safeIdx];
+        const blocks = [];
+        const spikes = [];
+        const portals = [];
+
+        const addBlock = (gridX, rowsFromGround, colsWide = 1, rowsHigh = 1) => {
+          const w = colsWide * TILE;
+          const h = rowsHigh * TILE;
+          const x = gridX * TILE;
+          const y = GROUND_Y - rowsFromGround * TILE;
+          blocks.push({ x, y, w, h });
+        };
+
+        const addSpike = (gridX, baseFromGround = 0, count = 1) => {
+          for (let i = 0; i < count; i++) {
+            spikes.push({
+              x: (gridX + i) * TILE + 8,
+              y: GROUND_Y - baseFromGround * TILE,
+              w: TILE - 16,
+              h: TILE - 10
+            });
+          }
+        };
+
+        const addPortal = (gridX, mode) => {
+          const h = TILE * 3.2;
+          portals.push({
+            x: gridX * TILE,
+            y: GROUND_Y - h,
+            w: 28,
+            h,
+            mode,
+            triggered: false
+          });
+        };
+
+        def.build(addBlock, addSpike, addPortal);
+
+        const levelLength = def.lengthTiles * TILE;
+        return {
+          index: safeIdx,
+          name: def.name,
+          subtitle: def.subtitle,
+          skyTop: def.skyTop,
+          skyMid: def.skyMid,
+          skyBot: def.skyBot,
+          speedMult: def.speedMult,
+          blocks,
+          spikes,
+          portals,
+          levelLength
+        };
+      }
+
+      let currentLevelIndex = 0;
+      let levelData = buildLevel(currentLevelIndex);
+
+      // =========================================================================
+      // GAME STATE
+      // =========================================================================
+      const JUMP_BUFFER_DURATION = 0.135; // ~135ms buffer for rapid pre-landing taps/clicks
+      const RAPID_TAP_WINDOW = 0.24; // Window to detect rapid consecutive presses
+
+      const state = {
+        mode: 'menu', // 'menu' | 'playing' | 'crashing' | 'won'
+        vehicle: 'cube', // 'cube' | 'ship' | 'wave'
+        attempt: 1,
+        playerX: 0,
+        playerY: GROUND_Y - PLAYER_SIZE,
+        vy: 0,
+        rotation: 0,
+        onGround: true,
+        coyoteTimer: 0,
+        jumpHeld: false,
+        jumpBufferTimer: 0,
+        jumpBufferFromRapidTap: false,
+        lastJumpTimestamp: 0,
+        consecutiveJumpCount: 0,
+        pulseRingTimer: 0,
+        pulseRingX: 0,
+        pulseRingY: 0,
+        crashTimer: 0,
+        shakeTimer: 0,
+        shakeIntensity: 0,
+        scrollDistance: 0,
+        particles: [],
+        trail: [],
+        stars: []
+      };
+
+      // Initialize ambient background stars
+      for (let i = 0; i < 65; i++) {
+        state.stars.push({
+          x: Math.random() * 1400,
+          y: Math.random() * (GROUND_Y - 40),
+          size: 1 + Math.random() * 2.2,
+          alpha: 0.25 + Math.random() * 0.65,
+          speedFactor: 0.08 + Math.random() * 0.22
+        });
+      }
+
+      // =========================================================================
+      // RESPONSIVE CANVAS RESIZING
+      // =========================================================================
+      let viewWidth = 960;
+      let viewHeight = VIRTUAL_HEIGHT;
+      let scaleFactor = 1;
+
+      function resizeCanvas() {
+        const rect = canvasFrame.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssWidth = Math.max(280, rect.width);
+        const cssHeight = Math.max(220, rect.height);
+
+        canvas.width = Math.floor(cssWidth * dpr);
+        canvas.height = Math.floor(cssHeight * dpr);
+
+        scaleFactor = cssHeight / VIRTUAL_HEIGHT;
+        viewHeight = VIRTUAL_HEIGHT;
+        viewWidth = cssWidth / scaleFactor;
+
+        ctx.setTransform(dpr * scaleFactor, 0, 0, dpr * scaleFactor, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // =========================================================================
+      // HUD & OVERLAY UPDATES
+      // =========================================================================
+      function updateVehicleUi() {
+        if (!jumpBtnLabel) return;
+        if (state.vehicle === 'ship') {
+          jumpBtnLabel.textContent = 'טיסה (החזק)';
+        } else if (state.vehicle === 'wave') {
+          jumpBtnLabel.textContent = 'WAVE (החזק)';
+        } else {
+          jumpBtnLabel.textContent = 'קפיצה';
+        }
+      }
+
+      function updateHud() {
+        if (levelSelectEl) {
+          levelSelectEl.value = String(currentLevelIndex);
+        }
+        attemptValueEl.textContent = String(state.attempt);
+        const rawProgress = Math.max(0, Math.min(1, state.playerX / levelData.levelLength));
+        const pct = Math.floor(rawProgress * 100);
+        progressFillEl.style.width = `${(rawProgress * 100).toFixed(1)}%`;
+        progressBarContainer.setAttribute('aria-valuenow', String(pct));
+        percentValueEl.textContent = `${pct}%`;
+        updateVehicleUi();
+      }
+
+      function showOverlay(title, subtitle, buttonLabel, isVisible, showNextLevel = false) {
+        if (overlayLevelTag) {
+          overlayLevelTag.textContent = `שלב ${currentLevelIndex + 1} מתוך ${LEVEL_DEFINITIONS.length} • ${levelData.name}`;
+        }
+        overlayTitle.textContent = title;
+        overlaySubtitle.textContent = subtitle;
+        startBtnText.textContent = buttonLabel;
+        if (nextLevelBtn) {
+          const hasNext = showNextLevel && currentLevelIndex < LEVEL_DEFINITIONS.length - 1;
+          nextLevelBtn.classList.toggle('hidden', !hasNext);
+        }
+        if (isVisible) {
+          overlayModal.classList.remove('hidden-state');
+        } else {
+          overlayModal.classList.add('hidden-state');
+        }
+      }
+
+      // =========================================================================
+      // PARTICLE & SHAKE EFFECTS
+      // =========================================================================
+      function spawnJumpParticles(isRapid = false) {
+        const count = isRapid ? 16 : 12;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.PI + (Math.random() - 0.5) * 1.3;
+          const speed = (isRapid ? 115 : 90) + Math.random() * 220;
+          state.particles.push({
+            x: state.playerX + PLAYER_SIZE * 0.4,
+            y: state.playerY + PLAYER_SIZE,
+            vx: Math.cos(angle) * speed * 0.55,
+            vy: Math.sin(angle) * speed * 0.5 - 45,
+            size: (isRapid ? 3.5 : 3) + Math.random() * 5,
+            color: i % 2 === 0 ? '#00f5ff' : (isRapid ? '#ffd166' : '#ff2a85'),
+            life: 0.35 + Math.random() * 0.2,
+            maxLife: 0.55
+          });
+        }
+      }
+
+      function spawnShipThrustParticles() {
+        if (Math.random() > 0.72) return;
+        state.particles.push({
+          x: state.playerX + 4,
+          y: state.playerY + PLAYER_SIZE * 0.65,
+          vx: -110 - Math.random() * 140,
+          vy: (Math.random() - 0.5) * 90 + (state.jumpHeld ? 70 : 20),
+          size: 3 + Math.random() * 4.5,
+          color: state.jumpHeld ? '#ffd166' : '#00f5ff',
+          life: 0.22 + Math.random() * 0.14,
+          maxLife: 0.36
+        });
+      }
+
+      function spawnCrashParticles() {
+        for (let i = 0; i < 34; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 110 + Math.random() * 420;
+          state.particles.push({
+            x: state.playerX + PLAYER_SIZE * 0.5,
+            y: state.playerY + PLAYER_SIZE * 0.5,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 90,
+            size: 4 + Math.random() * 8,
+            color: i % 3 === 0 ? '#ffd166' : i % 2 === 0 ? '#ff2a85' : '#00f5ff',
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function triggerShake(duration, intensity) {
+        state.shakeTimer = Math.max(state.shakeTimer, duration);
+        state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+      }
+
+      // =========================================================================
+      // GAME LIFECYCLE & JUMP ACTIONS
+      // =========================================================================
+      function selectLevel(index, startImmediately = false) {
+        const clamped = Math.max(0, Math.min(LEVEL_DEFINITIONS.length - 1, Number(index) || 0));
+        currentLevelIndex = clamped;
+        levelData = buildLevel(currentLevelIndex);
+        state.attempt = 1;
+        state.jumpHeld = false;
+        resetAttempt(startImmediately);
+        showToast(`שלב ${currentLevelIndex + 1}: ${levelData.name}`);
+      }
+
+      function resetAttempt(startImmediately) {
+        state.vehicle = 'cube';
+        for (let i = 0; i < levelData.portals.length; i++) {
+          levelData.portals[i].triggered = false;
+        }
+        state.playerX = 0;
+        state.playerY = GROUND_Y - PLAYER_SIZE;
+        state.vy = 0;
+        state.rotation = 0;
+        state.onGround = true;
+        state.coyoteTimer = COYOTE_TIME;
+        state.jumpBufferTimer = 0;
+        state.jumpBufferFromRapidTap = false;
+        state.consecutiveJumpCount = 0;
+        state.pulseRingTimer = 0;
+        state.crashTimer = 0;
+        state.particles = [];
+        state.trail = [];
+
+        if (startImmediately) {
+          state.mode = 'playing';
+          showOverlay('', '', '', false, false);
+        } else {
+          state.mode = 'menu';
+          showOverlay(
+            `שלב ${currentLevelIndex + 1} — ${levelData.name}`,
+            levelData.subtitle,
+            'התחל שלב',
+            true,
+            false
+          );
+        }
+        updateHud();
+      }
+
+      function switchVehicle(newVehicle) {
+        if (state.vehicle === newVehicle) return;
+        state.vehicle = newVehicle;
+        state.onGround = false;
+        state.coyoteTimer = 0;
+        state.jumpBufferTimer = 0;
+        if (newVehicle === 'ship') {
+          state.vy = Math.min(state.vy, -140);
+          state.rotation = -0.18;
+          showToast('מצב מטוס! החזק לחיצה / רווח לעלייה');
+        } else if (newVehicle === 'wave') {
+          state.vy = state.jumpHeld ? -WAVE_DIAGONAL_SPEED : WAVE_DIAGONAL_SPEED;
+          state.rotation = state.jumpHeld ? -0.68 : 0.68;
+          showToast('מצב WAVE! זגזג בזווית חדה');
+        } else {
+          state.vy = Math.min(state.vy, 0);
+          state.rotation = 0;
+          showToast('חזרה למצב קובייה');
+        }
+        sound.playPortalSwitch(newVehicle !== 'cube');
+        updateVehicleUi();
+      }
+
+      function restartFromBeginning() {
+        state.attempt = 1;
+        state.jumpHeld = false;
+        resetAttempt(true);
+        showToast(`התחלת מחדש — שלב ${currentLevelIndex + 1}, ניסיון 1`);
+      }
+
+      function exitToMainMenu() {
+        state.jumpHeld = false;
+        state.jumpBufferTimer = 0;
+        resetAttempt(false);
+        showToast('יצאת לתפריט הראשי');
+      }
+
+      function requestJump() {
+        sound.ensureContext();
+        const nowSec = performance.now() / 1000;
+        const isRapid = nowSec - state.lastJumpTimestamp <= RAPID_TAP_WINDOW;
+
+        if (state.mode === 'menu') {
+          resetAttempt(true);
+          if (state.vehicle === 'cube') {
+            executeJump(false, nowSec);
+          }
+          return;
+        }
+
+        if (state.mode === 'won') {
+          if (currentLevelIndex < LEVEL_DEFINITIONS.length - 1) {
+            selectLevel(currentLevelIndex + 1, true);
+          } else {
+            state.attempt += 1;
+            resetAttempt(true);
+          }
+          return;
+        }
+
+        if (state.mode === 'playing') {
+          if (state.vehicle === 'wave') {
+            state.pulseRingTimer = 0.12;
+            state.pulseRingX = state.playerX + PLAYER_SIZE * 0.5;
+            state.pulseRingY = state.playerY + PLAYER_SIZE * 0.5;
+            return;
+          }
+
+          if (state.vehicle === 'ship') {
+            state.vy -= 110;
+            state.pulseRingTimer = 0.12;
+            state.pulseRingX = state.playerX + PLAYER_SIZE * 0.5;
+            state.pulseRingY = state.playerY + PLAYER_SIZE * 0.5;
+            return;
+          }
+
+          state.jumpBufferTimer = JUMP_BUFFER_DURATION;
+          state.jumpBufferFromRapidTap = isRapid;
+          if (state.onGround || state.coyoteTimer > 0) {
+            executeJump(isRapid, nowSec);
+          } else {
+            // Subtle crisp visual cue on mid-air consecutive tap so rapid input feels responsive
+            state.pulseRingTimer = 0.14;
+            state.pulseRingX = state.playerX + PLAYER_SIZE * 0.5;
+            state.pulseRingY = state.playerY + PLAYER_SIZE * 0.5;
+          }
+        }
+      }
+
+      function executeJump(isRapidOrBuffered = false, nowSec = performance.now() / 1000) {
+        if (nowSec - state.lastJumpTimestamp <= RAPID_TAP_WINDOW) {
+          state.consecutiveJumpCount += 1;
+        } else {
+          state.consecutiveJumpCount = 1;
+        }
+        state.lastJumpTimestamp = nowSec;
+
+        state.vy = JUMP_VELOCITY;
+        state.onGround = false;
+        state.coyoteTimer = 0;
+        state.jumpBufferTimer = 0;
+        state.jumpBufferFromRapidTap = false;
+
+        if (isRapidOrBuffered || state.consecutiveJumpCount > 1) {
+          state.pulseRingTimer = 0.2;
+          state.pulseRingX = state.playerX + PLAYER_SIZE * 0.5;
+          state.pulseRingY = state.playerY + PLAYER_SIZE * 0.5;
+        }
+
+        spawnJumpParticles(isRapidOrBuffered || state.consecutiveJumpCount > 1);
+        sound.playJump(isRapidOrBuffered || state.consecutiveJumpCount > 1);
+      }
+
+      function handleCrash() {
+        if (state.mode !== 'playing') return;
+        state.mode = 'crashing';
+        state.crashTimer = 0.58;
+        triggerShake(0.32, 13);
+        spawnCrashParticles();
+        sound.playCrash();
+      }
+
+      function handleWin() {
+        if (state.mode !== 'playing') return;
+        state.mode = 'won';
+        state.playerX = levelData.levelLength;
+        updateHud();
+        sound.playWin();
+        const isLastLevel = currentLevelIndex >= LEVEL_DEFINITIONS.length - 1;
+        showOverlay(
+          isLastLevel ? 'אלוף הארקייד!' : `השלמת את שלב ${currentLevelIndex + 1}!`,
+          isLastLevel
+            ? `סיימת את כל 10 השלבים! שלב 10 הושלם בניסיון ${state.attempt}.`
+            : `סיימת את "${levelData.name}" בניסיון מספר ${state.attempt}!`,
+          isLastLevel ? 'שחק שוב' : 'נסה שוב',
+          true,
+          !isLastLevel
+        );
+      }
+
+      // =========================================================================
+      // COLLISION DETECTION (BLOCKS & SPIKES)
+      // =========================================================================
+      function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+        const v0x = cx - ax;
+        const v0y = cy - ay;
+        const v1x = bx - ax;
+        const v1y = by - ay;
+        const v2x = px - ax;
+        const v2y = py - ay;
+
+        const dot00 = v0x * v0x + v0y * v0y;
+        const dot01 = v0x * v1x + v0y * v1y;
+        const dot02 = v0x * v2x + v0y * v2y;
+        const dot11 = v1x * v1x + v1y * v1y;
+        const dot12 = v1x * v2x + v1y * v2y;
+
+        const denom = dot00 * dot11 - dot01 * dot01;
+        if (Math.abs(denom) < 1e-6) return false;
+        const invDenom = 1 / denom;
+        const u = (dot11 * dot02 - dot01 * dot12) * invDenom;
+        const v = (dot00 * dot12 - dot01 * dot02) * invDenom;
+
+        return u >= 0 && v >= 0 && u + v <= 1;
+      }
+
+      function checkSpikeCollision(boxLeft, boxTop, boxRight, boxBottom) {
+        for (let i = 0; i < levelData.spikes.length; i++) {
+          const sp = levelData.spikes[i];
+          // Quick broadphase AABB check
+          if (
+            boxRight < sp.x ||
+            boxLeft > sp.x + sp.w ||
+            boxBottom < sp.y - sp.h ||
+            boxTop > sp.y
+          ) {
+            continue;
+          }
+
+          // Triangle vertices: tip at top-center, base left & right
+          const tipX = sp.x + sp.w * 0.5;
+          const tipY = sp.y - sp.h;
+          const baseLeftX = sp.x;
+          const baseLeftY = sp.y;
+          const baseRightX = sp.x + sp.w;
+          const baseRightY = sp.y;
+
+          // Sample key points on player hitbox + check triangle corners inside player box
+          const samplePoints = [
+            [boxLeft, boxTop],
+            [boxRight, boxTop],
+            [boxLeft, boxBottom],
+            [boxRight, boxBottom],
+            [(boxLeft + boxRight) * 0.5, boxBottom],
+            [(boxLeft + boxRight) * 0.5, boxTop],
+            [boxRight, (boxTop + boxBottom) * 0.5]
+          ];
+
+          for (let p = 0; p < samplePoints.length; p++) {
+            if (
+              pointInTriangle(
+                samplePoints[p][0],
+                samplePoints[p][1],
+                tipX,
+                tipY,
+                baseLeftX,
+                baseLeftY,
+                baseRightX,
+                baseRightY
+              )
+            ) {
+              return true;
+            }
+          }
+
+          // Check if spike tip is inside player hitbox
+          if (tipX >= boxLeft && tipX <= boxRight && tipY >= boxTop && tipY <= boxBottom) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // =========================================================================
+      // SIMULATION UPDATE STEP
+      // =========================================================================
+      function update(dt) {
+        // Screen shake decay
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        }
+
+        if (state.pulseRingTimer > 0) {
+          state.pulseRingTimer = Math.max(0, state.pulseRingTimer - dt);
+        }
+
+        // Update particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 980 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+
+        // Update trail
+        for (let i = state.trail.length - 1; i >= 0; i--) {
+          state.trail[i].alpha -= dt * 3.2;
+          if (state.trail[i].alpha <= 0) {
+            state.trail.splice(i, 1);
+          }
+        }
+
+        if (state.mode === 'menu' || state.mode === 'won') {
+          state.scrollDistance += RUN_SPEED * 0.35 * dt;
+          return;
+        }
+
+        if (state.mode === 'crashing') {
+          state.crashTimer -= dt;
+          if (state.crashTimer <= 0) {
+            state.attempt += 1;
+            resetAttempt(true);
+          }
+          return;
+        }
+
+        // --- PLAYING STATE ---
+        const prevX = state.playerX;
+        const prevY = state.playerY;
+        const prevBottom = prevY + PLAYER_SIZE;
+        const activeRunSpeed = RUN_SPEED * (levelData.speedMult || 1);
+
+        state.playerX += activeRunSpeed * dt;
+        state.scrollDistance = state.playerX;
+
+        // Check mode portals (Cube <-> Ship <-> Wave)
+        for (let i = 0; i < levelData.portals.length; i++) {
+          const portal = levelData.portals[i];
+          if (!portal.triggered && state.playerX + PLAYER_SIZE * 0.65 >= portal.x) {
+            portal.triggered = true;
+            switchVehicle(portal.mode);
+          }
+        }
+
+        if (state.jumpBufferTimer > 0) {
+          state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt);
+          if (state.jumpBufferTimer === 0) {
+            state.jumpBufferFromRapidTap = false;
+          }
+        }
+
+        // Add subtle motion trail
+        state.trail.push({
+          x: state.playerX,
+          y: state.playerY,
+          rotation: state.rotation,
+          vehicle: state.vehicle,
+          thrusting: state.jumpHeld,
+          alpha: 0.32
+        });
+        if (state.trail.length > 10) {
+          state.trail.shift();
+        }
+
+        let landedThisFrame = false;
+        const currLeft = state.playerX;
+        const currRight = state.playerX + PLAYER_SIZE;
+        let currBottom = state.playerY + PLAYER_SIZE;
+
+        if (state.vehicle === 'wave') {
+          // Wave mode: instant sharp 45-degree diagonal climb while holding, dive while released
+          state.vy = state.jumpHeld ? -WAVE_DIAGONAL_SPEED : WAVE_DIAGONAL_SPEED;
+          state.playerY += state.vy * dt;
+          currBottom = state.playerY + PLAYER_SIZE;
+          state.rotation = state.jumpHeld ? -0.68 : 0.68;
+
+          spawnShipThrustParticles();
+
+          if (state.playerY <= WAVE_CEILING_Y) {
+            state.playerY = WAVE_CEILING_Y;
+          }
+
+          if (currBottom >= GROUND_Y) {
+            state.playerY = GROUND_Y - PLAYER_SIZE;
+            currBottom = GROUND_Y;
+          }
+
+          // In Wave mode, hitting any block (top, bottom, or front) crashes immediately
+          for (let i = 0; i < levelData.blocks.length; i++) {
+            const blk = levelData.blocks[i];
+            const blkRight = blk.x + blk.w;
+            const blkBottom = blk.y + blk.h;
+            const padW = 5;
+            const padH = 5;
+            if (
+              currRight - padW > blk.x &&
+              currLeft + padW < blkRight &&
+              currBottom - padH > blk.y &&
+              state.playerY + padH < blkBottom
+            ) {
+              handleCrash();
+              return;
+            }
+          }
+        } else if (state.vehicle === 'ship') {
+          // Ship mode: hold to thrust upward, release to descend under gravity
+          if (state.jumpHeld) {
+            state.vy -= SHIP_THRUST_ACCEL * dt;
+          } else {
+            state.vy += SHIP_GRAVITY * dt;
+          }
+          state.vy = Math.max(SHIP_MIN_VY, Math.min(SHIP_MAX_VY, state.vy));
+          state.playerY += state.vy * dt;
+          currBottom = state.playerY + PLAYER_SIZE;
+
+          spawnShipThrustParticles();
+
+          // Ceiling boundary
+          if (state.playerY <= SHIP_CEILING_Y) {
+            state.playerY = SHIP_CEILING_Y;
+            if (state.vy < 0) state.vy = 0;
+          }
+
+          // Block collisions in Ship mode
+          for (let i = 0; i < levelData.blocks.length; i++) {
+            const blk = levelData.blocks[i];
+            const blkRight = blk.x + blk.w;
+            const blkBottom = blk.y + blk.h;
+            const overlapsX = currRight > blk.x + 3 && currLeft < blkRight - 3;
+
+            if (overlapsX && state.vy >= 0 && prevBottom <= blk.y + 24 && currBottom >= blk.y) {
+              state.playerY = blk.y - PLAYER_SIZE;
+              currBottom = blk.y;
+              state.vy = 0;
+              landedThisFrame = true;
+              continue;
+            }
+
+            if (overlapsX && state.vy < 0 && prevY >= blkBottom - 16 && state.playerY <= blkBottom) {
+              state.playerY = blkBottom;
+              state.vy = 0;
+              continue;
+            }
+
+            const hitsFrontFace =
+              state.playerY + PLAYER_SIZE > blk.y + 14 &&
+              state.playerY < blkBottom - 6 &&
+              currRight > blk.x + 5 &&
+              prevX + PLAYER_SIZE <= blk.x + 22;
+
+            if (hitsFrontFace) {
+              handleCrash();
+              return;
+            }
+          }
+
+          if (currBottom >= GROUND_Y) {
+            state.playerY = GROUND_Y - PLAYER_SIZE;
+            state.vy = 0;
+            landedThisFrame = true;
+          }
+
+          state.onGround = landedThisFrame;
+          // Pitch ship smoothly based on vertical velocity
+          const targetPitch = Math.max(-0.48, Math.min(0.48, (state.vy / SHIP_MAX_VY) * 0.45));
+          state.rotation += (targetPitch - state.rotation) * Math.min(1, dt * 16);
+        } else {
+          // Vertical motion (Cube)
+          state.vy += GRAVITY * dt;
+          state.playerY += state.vy * dt;
+          currBottom = state.playerY + PLAYER_SIZE;
+
+          // Check block collisions: top landing takes priority over front/side impacts
+          for (let i = 0; i < levelData.blocks.length; i++) {
+            const blk = levelData.blocks[i];
+            const blkRight = blk.x + blk.w;
+            const blkBottom = blk.y + blk.h;
+
+            const overlapsX = currRight > blk.x + 3 && currLeft < blkRight - 3;
+
+            // Land cleanly on top surface if falling or moving horizontally across the top rim
+            if (overlapsX && state.vy >= 0 && prevBottom <= blk.y + 28 && currBottom >= blk.y) {
+              state.playerY = blk.y - PLAYER_SIZE;
+              currBottom = blk.y;
+              state.vy = 0;
+              landedThisFrame = true;
+              continue;
+            }
+
+            // Only crash into the front face if the player is clearly below the top landing zone
+            const hitsFrontFace =
+              state.playerY + PLAYER_SIZE > blk.y + 18 &&
+              state.playerY < blkBottom - 4 &&
+              currRight > blk.x + 4 &&
+              prevX + PLAYER_SIZE <= blk.x + 22;
+
+            if (hitsFrontFace) {
+              handleCrash();
+              return;
+            }
+          }
+
+          // Ground collision
+          if (currBottom >= GROUND_Y) {
+            state.playerY = GROUND_Y - PLAYER_SIZE;
+            state.vy = 0;
+            landedThisFrame = true;
+          }
+
+          state.onGround = landedThisFrame;
+          if (state.onGround) {
+            state.coyoteTimer = COYOTE_TIME;
+          } else {
+            state.coyoteTimer = Math.max(0, state.coyoteTimer - dt);
+          }
+
+          // Snap rotation cleanly to nearest 90 deg when grounded
+          if (state.onGround) {
+            const rightAngle = Math.PI * 0.5;
+            state.rotation = Math.round(state.rotation / rightAngle) * rightAngle;
+            if (state.jumpBufferTimer > 0) {
+              executeJump(true);
+            } else if (state.jumpHeld) {
+              // Classic Geometry Dash hold-to-auto-jump on landing
+              executeJump(false);
+            }
+          } else {
+            state.rotation += ROTATION_SPEED * dt;
+          }
+        }
+
+        // Forgiving inner hitbox for spikes so near-misses feel fair
+        const pad = 6;
+        const hitLeft = state.playerX + pad;
+        const hitRight = state.playerX + PLAYER_SIZE - pad;
+        const hitTop = state.playerY + pad;
+        const hitBottom = state.playerY + PLAYER_SIZE - 4;
+
+        if (checkSpikeCollision(hitLeft, hitTop, hitRight, hitBottom)) {
+          handleCrash();
+          return;
+        }
+
+        // Check level completion
+        if (state.playerX >= levelData.levelLength) {
+          handleWin();
+          return;
+        }
+
+        updateHud();
+      }
+
+      // =========================================================================
+      // RENDERING (SYNTHWAVE GRID, GROUND, BLOCKS, SPIKES, CUBE, PORTAL)
+      // =========================================================================
+      function render() {
+        ctx.save();
+
+        // Screen shake offset
+        if (state.shakeTimer > 0) {
+          const mag = state.shakeIntensity * (state.shakeTimer / 0.32);
+          const dx = (Math.random() * 2 - 1) * mag;
+          const dy = (Math.random() * 2 - 1) * mag;
+          ctx.translate(dx, dy);
+        }
+
+        // Sky gradient per level
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+        skyGrad.addColorStop(0, levelData.skyTop || '#070414');
+        skyGrad.addColorStop(0.55, levelData.skyMid || '#160936');
+        skyGrad.addColorStop(1, levelData.skyBot || '#2a0c4e');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(-20, -20, viewWidth + 40, viewHeight + 40);
+
+        // Synthwave glowing horizon sun
+        const sunX = viewWidth * 0.72;
+        const sunY = GROUND_Y - 75;
+        const sunRadius = Math.min(viewWidth, viewHeight) * 0.17;
+        const sunGrad = ctx.createLinearGradient(0, sunY - sunRadius, 0, sunY + sunRadius);
+        sunGrad.addColorStop(0, '#ffd166');
+        sunGrad.addColorStop(0.5, '#ff2a85');
+        sunGrad.addColorStop(1, '#9d4edd');
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Parallax stars
+        for (let i = 0; i < state.stars.length; i++) {
+          const st = state.stars[i];
+          const sx = (((st.x - state.scrollDistance * st.speedFactor) % 1400) + 1400) % 1400;
+          if (sx <= viewWidth + 20) {
+            ctx.fillStyle = `rgba(220, 245, 255, ${st.alpha})`;
+            ctx.fillRect(sx, st.y, st.size, st.size);
+          }
+        }
+
+        // Background neon grid above ground
+        const gridSize = TILE;
+        const bgOffsetX = -(state.scrollDistance * 0.45) % gridSize;
+        ctx.strokeStyle = 'rgba(0, 245, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = bgOffsetX; gx < viewWidth; gx += gridSize) {
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, GROUND_Y);
+        }
+        for (let gy = GROUND_Y; gy > 0; gy -= gridSize) {
+          ctx.moveTo(0, gy);
+          ctx.lineTo(viewWidth, gy);
+        }
+        ctx.stroke();
+
+        // Camera X translation so player sits comfortably at PLAYER_SCREEN_X_RATIO
+        const cameraX = state.playerX - viewWidth * PLAYER_SCREEN_X_RATIO;
+
+        ctx.save();
+        ctx.translate(-cameraX, 0);
+
+        // Finish portal at levelLength
+        drawFinishPortal(levelData.levelLength);
+
+        // Draw mode portals (Ship / Cube)
+        for (let i = 0; i < levelData.portals.length; i++) {
+          const prt = levelData.portals[i];
+          if (prt.x + prt.w < cameraX - 60 || prt.x > cameraX + viewWidth + 60) continue;
+          drawModePortal(prt);
+        }
+
+        // Draw blocks/platforms
+        for (let i = 0; i < levelData.blocks.length; i++) {
+          const blk = levelData.blocks[i];
+          if (blk.x + blk.w < cameraX - 60 || blk.x > cameraX + viewWidth + 60) continue;
+          drawBlock(blk);
+        }
+
+        // Draw spikes
+        for (let i = 0; i < levelData.spikes.length; i++) {
+          const sp = levelData.spikes[i];
+          if (sp.x + sp.w < cameraX - 60 || sp.x > cameraX + viewWidth + 60) continue;
+          drawSpike(sp);
+        }
+
+        // Draw player trail & craft (unless shattered in crash)
+        if (state.mode !== 'crashing') {
+          for (let i = 0; i < state.trail.length; i++) {
+            const tr = state.trail[i];
+            if (tr.vehicle === 'wave') {
+              drawWave(tr.x, tr.y, tr.rotation, tr.alpha * 0.5, tr.thrusting, true);
+            } else if (tr.vehicle === 'ship') {
+              drawShip(tr.x, tr.y, tr.rotation, tr.alpha * 0.4, false, true);
+            } else {
+              drawCube(tr.x, tr.y, tr.rotation, tr.alpha * 0.45, true);
+            }
+          }
+          if (state.pulseRingTimer > 0) {
+            const progress = 1 - state.pulseRingTimer / 0.2;
+            const radius = PLAYER_SIZE * (0.55 + progress * 0.85);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+            ctx.strokeStyle = '#ffd166';
+            ctx.shadowColor = '#ffd166';
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(state.pulseRingX, state.pulseRingY, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (state.vehicle === 'wave') {
+            drawWave(state.playerX, state.playerY, state.rotation, 1, state.jumpHeld, false);
+          } else if (state.vehicle === 'ship') {
+            drawShip(state.playerX, state.playerY, state.rotation, 1, state.jumpHeld, false);
+          } else {
+            drawCube(state.playerX, state.playerY, state.rotation, 1, false);
+          }
+        }
+
+        // Draw spikes
+        for (let i = 0; i < levelData.spikes.length; i++) {
+          const sp = levelData.spikes[i];
+          if (sp.x + sp.w < cameraX - 60 || sp.x > cameraX + viewWidth + 60) continue;
+          drawSpike(sp);
+        }
+
+        // Draw player trail & cube (unless shattered in crash)
+        if (state.mode !== 'crashing') {
+          for (let i = 0; i < state.trail.length; i++) {
+            const tr = state.trail[i];
+            drawCube(tr.x, tr.y, tr.rotation, tr.alpha * 0.45, true);
+          }
+          if (state.pulseRingTimer > 0) {
+            const progress = 1 - state.pulseRingTimer / 0.2;
+            const radius = PLAYER_SIZE * (0.55 + progress * 0.85);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+            ctx.strokeStyle = '#ffd166';
+            ctx.shadowColor = '#ffd166';
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(state.pulseRingX, state.pulseRingY, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          drawCube(state.playerX, state.playerY, state.rotation, 1, false);
+        }
+
+        // Draw particles
+        for (let i = 0; i < state.particles.length; i++) {
+          const pt = state.particles[i];
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.shadowColor = pt.color;
+          ctx.shadowBlur = 10;
+          ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
+          ctx.restore();
+        }
+
+        ctx.restore(); // End world camera space
+
+        // Ground deck & glowing horizon line
+        const groundGrad = ctx.createLinearGradient(0, GROUND_Y, 0, viewHeight);
+        groundGrad.addColorStop(0, '#12082b');
+        groundGrad.addColorStop(1, '#05020d');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(-20, GROUND_Y, viewWidth + 40, viewHeight - GROUND_Y + 20);
+
+        // Scrolling perspective lines on ground
+        const groundOffsetX = -(state.scrollDistance % gridSize);
+        ctx.strokeStyle = 'rgba(255, 42, 133, 0.25)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let gx = groundOffsetX; gx < viewWidth + gridSize; gx += gridSize) {
+          ctx.moveTo(gx, GROUND_Y);
+          ctx.lineTo(gx + (gx - viewWidth * 0.5) * 0.35, viewHeight);
+        }
+        ctx.stroke();
+
+        // Neon ground line
+        ctx.save();
+        ctx.strokeStyle = '#00f5ff';
+        ctx.shadowColor = '#00f5ff';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, GROUND_Y);
+        ctx.lineTo(viewWidth, GROUND_Y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawWave(x, y, rotation, alpha, climbing, isGhost) {
+        const cx = x + PLAYER_SIZE * 0.5;
+        const cy = y + PLAYER_SIZE * 0.5;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation);
+
+        if (!isGhost) {
+          ctx.shadowColor = climbing ? '#00f5ff' : '#ff2a85';
+          ctx.shadowBlur = 18;
+        }
+
+        const waveGrad = ctx.createLinearGradient(-22, -14, 22, 14);
+        waveGrad.addColorStop(0, '#ff2a85');
+        waveGrad.addColorStop(0.5, '#ffd166');
+        waveGrad.addColorStop(1, '#00f5ff');
+
+        ctx.fillStyle = waveGrad;
+        ctx.beginPath();
+        ctx.moveTo(22, 0);
+        ctx.lineTo(-18, -14);
+        ctx.lineTo(-9, 0);
+        ctx.lineTo(-18, 14);
+        ctx.closePath();
+        ctx.fill();
+
+        if (!isGhost) {
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawModePortal(prt) {
+        const isShip = prt.mode === 'ship';
+        const isWave = prt.mode === 'wave';
+        const primaryColor = isWave ? '#ffd166' : isShip ? '#ff2a85' : '#00f5ff';
+        const secondaryColor = isWave ? '#00f5ff' : isShip ? '#ffd166' : '#9d4edd';
+
+        ctx.save();
+        const grad = ctx.createLinearGradient(prt.x, prt.y, prt.x + prt.w, prt.y);
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0.1)');
+        grad.addColorStop(
+          0.5,
+          isWave
+            ? 'rgba(255, 209, 102, 0.42)'
+            : isShip
+            ? 'rgba(255, 42, 133, 0.45)'
+            : 'rgba(0, 245, 255, 0.45)'
+        );
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0.1)');
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = primaryColor;
+        ctx.shadowColor = primaryColor;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.ellipse(
+          prt.x + prt.w * 0.5,
+          prt.y + prt.h * 0.5,
+          prt.w * 0.55,
+          prt.h * 0.48,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+        ctx.fill();
+
+        // Small badge label
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = secondaryColor;
+        ctx.font = 'bold 12px Heebo, sans-serif';
+        ctx.textAlign = 'center';
+        const label = isWave ? 'WAVE' : isShip ? 'מטוס' : 'קובייה';
+        ctx.fillText(label, prt.x + prt.w * 0.5, prt.y - 8);
+        ctx.restore();
+      }
+
+      function drawSpike(sp) {
+        const tipX = sp.x + sp.w * 0.5;
+        const tipY = sp.y - sp.h;
+        const baseLeftX = sp.x;
+        const baseLeftY = sp.y;
+        const baseRightX = sp.x + sp.w;
+        const baseRightY = sp.y;
+
+        ctx.save();
+        const spikeGrad = ctx.createLinearGradient(tipX, tipY, tipX, baseLeftY);
+        spikeGrad.addColorStop(0, '#ff70b8');
+        spikeGrad.addColorStop(0.55, '#ff2a85');
+        spikeGrad.addColorStop(1, '#7209b7');
+
+        ctx.fillStyle = spikeGrad;
+        ctx.shadowColor = '#ff2a85';
+        ctx.shadowBlur = 14;
+
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(baseRightX, baseRightY);
+        ctx.lineTo(baseLeftX, baseLeftY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Inner highlight bevel
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY + 4);
+        ctx.lineTo(baseLeftX + 5, baseLeftY - 3);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCube(x, y, rotation, alpha, isGhost) {
+        const cx = x + PLAYER_SIZE * 0.5;
+        const cy = y + PLAYER_SIZE * 0.5;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation);
+
+        if (!isGhost) {
+          ctx.shadowColor = '#00f5ff';
+          ctx.shadowBlur = 18;
+        }
+
+        const half = PLAYER_SIZE * 0.5;
+        const cubeGrad = ctx.createLinearGradient(-half, -half, half, half);
+        cubeGrad.addColorStop(0, '#00f5ff');
+        cubeGrad.addColorStop(1, '#9d4edd');
+
+        ctx.fillStyle = cubeGrad;
+        ctx.fillRect(-half, -half, PLAYER_SIZE, PLAYER_SIZE);
+
+        // Crisp inner neon core & visor details
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(-half + 1, -half + 1, PLAYER_SIZE - 2, PLAYER_SIZE - 2);
+
+        const inner = PLAYER_SIZE * 0.24;
+        ctx.fillStyle = '#09061a';
+        ctx.fillRect(-inner, -inner, inner * 2, inner * 2);
+
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-inner, -inner, inner * 2, inner * 2);
+
+        ctx.restore();
+      }
+
+      function drawBlock(blk) {
+        ctx.save();
+        const blockGrad = ctx.createLinearGradient(blk.x, blk.y, blk.x, blk.y + blk.h);
+        blockGrad.addColorStop(0, 'rgba(157, 78, 221, 0.88)');
+        blockGrad.addColorStop(1, 'rgba(24, 11, 56, 0.96)');
+
+        ctx.fillStyle = blockGrad;
+        ctx.shadowColor = '#9d4edd';
+        ctx.shadowBlur = 12;
+        ctx.fillRect(blk.x, blk.y, blk.w, blk.h);
+
+        // Glowing top & outer neon border
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(blk.x + 1, blk.y + 1, blk.w - 2, blk.h - 2);
+
+        ctx.strokeStyle = '#00f5ff';
+        ctx.shadowColor = '#00f5ff';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(blk.x, blk.y);
+        ctx.lineTo(blk.x + blk.w, blk.y);
+        ctx.stroke();
+
+        // Subtle inner grid pattern on wide/tall blocks
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(0, 245, 255, 0.16)';
+        ctx.lineWidth = 1;
+        for (let gx = blk.x + TILE; gx < blk.x + blk.w; gx += TILE) {
+          ctx.beginPath();
+          ctx.moveTo(gx, blk.y + 2);
+          ctx.lineTo(gx, blk.y + blk.h - 2);
+          ctx.stroke();
+        }
+        for (let gy = blk.y + TILE; gy < blk.y + blk.h; gy += TILE) {
+          ctx.beginPath();
+          ctx.moveTo(blk.x + 2, gy);
+          ctx.lineTo(blk.x + blk.w - 2, gy);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawShip(x, y, rotation, alpha, thrusting, isGhost) {
+        const cx = x + PLAYER_SIZE * 0.5;
+        const cy = y + PLAYER_SIZE * 0.52;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation);
+
+        if (!isGhost) {
+          ctx.shadowColor = thrusting ? '#ffd166' : '#00f5ff';
+          ctx.shadowBlur = thrusting ? 22 : 16;
+        }
+
+        // Thruster flame at rear
+        if (!isGhost) {
+          const flameLen = thrusting ? 18 + Math.random() * 10 : 8 + Math.random() * 4;
+          ctx.fillStyle = thrusting ? '#ffd166' : '#ff2a85';
+          ctx.beginPath();
+          ctx.moveTo(-18, -4);
+          ctx.lineTo(-18 - flameLen, 2);
+          ctx.lineTo(-18, 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Sleek synthwave jet/ship hull
+        const hullGrad = ctx.createLinearGradient(-22, -14, 24, 14);
+        hullGrad.addColorStop(0, '#ff2a85');
+        hullGrad.addColorStop(0.5, '#00f5ff');
+        hullGrad.addColorStop(1, '#ffffff');
+        ctx.fillStyle = hullGrad;
+
+        ctx.beginPath();
+        ctx.moveTo(24, 2); // Nose
+        ctx.lineTo(4, -11); // Upper canopy
+        ctx.lineTo(-18, -14); // Rear fin top
+        ctx.lineTo(-14, 0);
+        ctx.lineTo(-20, 12); // Lower skid/fin
+        ctx.lineTo(12, 11);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Cockpit visor
+        ctx.fillStyle = '#09061a';
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(1, -6);
+        ctx.lineTo(-5, -5);
+        ctx.lineTo(-2, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawFinishPortal(portalX) {
+        const topY = GROUND_Y - TILE * 3.4;
+        const height = TILE * 3.4;
+        const width = 26;
+
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(portalX, topY, portalX + width, topY);
+        beamGrad.addColorStop(0, 'rgba(0, 245, 255, 0.15)');
+        beamGrad.addColorStop(0.5, 'rgba(0, 245, 255, 0.85)');
+        beamGrad.addColorStop(1, 'rgba(255, 42, 133, 0.85)');
+
+        ctx.fillStyle = beamGrad;
+        ctx.shadowColor = '#00f5ff';
+        ctx.shadowBlur = 22;
+        ctx.fillRect(portalX, topY, width, height);
+
+        // Vertical glowing pillars
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(portalX, topY, width, height);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // MAIN ANIMATION LOOP
+      // =========================================================================
+      let lastTime = performance.now();
+
+      function gameLoop(now) {
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        // Clamp dt to prevent huge jumps when switching tabs
+        const dt = Math.min(rawDt, 0.05);
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // =========================================================================
+      // INPUT LISTENERS (KEYBOARD, MOUSE, TOUCH, BUTTONS)
+      // =========================================================================
+      const isJumpKey = (code) =>
+        code === 'Space' || code === 'ArrowUp' || code === 'KeyW';
+
+      window.addEventListener('keydown', (e) => {
+        if (isJumpKey(e.code)) {
+          e.preventDefault();
+          state.jumpHeld = true;
+          // Register every fresh press immediately; if OS auto-repeat fires while held,
+          // keep jumpHeld active and buffer slightly if landing soon without re-triggering mid-air.
+          if (!e.repeat) {
+            requestJump();
+          } else if (state.mode === 'playing' && !state.onGround && state.jumpBufferTimer < 0.06) {
+            state.jumpBufferTimer = 0.08;
+          }
+        } else if (e.code === 'KeyR') {
+          e.preventDefault();
+          restartFromBeginning();
+        } else if (e.code === 'Escape' && state.mode !== 'menu') {
+          e.preventDefault();
+          exitToMainMenu();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (isJumpKey(e.code)) {
+          state.jumpHeld = false;
+        }
+      });
+
+      window.addEventListener('blur', () => {
+        state.jumpHeld = false;
+      });
+
+      // Jump immediately on canvas pointer/touch/mouse down for rapid consecutive taps
+      canvasFrame.addEventListener('pointerdown', (e) => {
+        // Ignore clicks inside the overlay button itself
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        state.jumpHeld = true;
+        requestJump();
+      });
+
+      canvasFrame.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        // Fallback for environments where pointerdown may not fire before mousedown
+        if (e.detail > 1) {
+          state.jumpHeld = true;
+          requestJump();
+        }
+      });
+
+      canvasFrame.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        state.jumpHeld = true;
+        requestJump();
+      }, { passive: false });
+
+      window.addEventListener('pointerup', () => {
+        state.jumpHeld = false;
+      });
+
+      window.addEventListener('pointercancel', () => {
+        state.jumpHeld = false;
+      });
+
+      window.addEventListener('touchend', () => {
+        state.jumpHeld = false;
+      });
+
+      startOrRestartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.mode === 'won') {
+          state.attempt += 1;
+        }
+        resetAttempt(true);
+        executeJump(false);
+      });
+
+      if (nextLevelBtn) {
+        nextLevelBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (currentLevelIndex < LEVEL_DEFINITIONS.length - 1) {
+            selectLevel(currentLevelIndex + 1, true);
+          }
+        });
+      }
+
+      if (levelSelectEl) {
+        levelSelectEl.addEventListener('change', (e) => {
+          selectLevel(e.target.value, state.mode === 'playing');
+        });
+      }
+
+      restartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        restartFromBeginning();
+      });
+
+      exitBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exitToMainMenu();
+      });
+
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isMuted = sound.toggleMute();
+        muteBtn.setAttribute('aria-pressed', String(isMuted));
+        if (isMuted) {
+          muteBtnText.textContent = 'בטל השתקה';
+          soundIconOn.classList.add('hidden');
+          soundIconOff.classList.remove('hidden');
+          showToast('הסאונד הושתק');
+        } else {
+          muteBtnText.textContent = 'השתק';
+          soundIconOn.classList.remove('hidden');
+          soundIconOff.classList.add('hidden');
+          showToast('הסאונד פעיל');
+        }
+      });
+
+      // Initialize & Start
+      resetAttempt(false);
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

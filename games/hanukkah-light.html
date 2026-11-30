@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מרוץ האור של חנוכה</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-night-1: #060b19;
+      --bg-night-2: #0c1733;
+      --bg-night-3: #132248;
+      --gold-1: #fff0b3;
+      --gold-2: #ffd15c;
+      --gold-3: #d99b1e;
+      --flame-core: #fff7d6;
+      --flame-mid: #ff9f1c;
+      --flame-outer: #ff4d00;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 18%, var(--bg-night-3) 0%, var(--bg-night-2) 48%, var(--bg-night-1) 100%);
+      color: #f8fafc;
+      touch-action: manipulation;
+    }
+
+    /* רקע כוכבים ואווירה לילית */
+    .starfield {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 9999px;
+      background: #fff8dc;
+      animation: twinkle var(--dur, 4s) ease-in-out infinite;
+      opacity: 0.2;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.18; transform: scale(0.85); }
+      50% { opacity: var(--max-op, 0.9); transform: scale(1.25); }
+    }
+
+    /* הילה חמה שמתעצמת לפי כמות הנרות ומד האור */
+    .warm-ambient-glow {
+      position: fixed;
+      inset: -15%;
+      pointer-events: none;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 76%, rgba(255, 174, 48, var(--glow-alpha, 0.14)) 0%, rgba(255, 115, 0, calc(var(--glow-alpha, 0.14) * 0.45)) 38%, transparent 72%);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    /* קנבס חלקיקים וניצוצות */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    /* זכוכית חגיגית */
+    .glass-panel {
+      background: rgba(11, 20, 44, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 209, 92, 0.24);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .gold-text {
+      background: linear-gradient(135deg, #fff5c4 0%, #ffd15c 45%, #e59e1c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .gold-btn {
+      background: linear-gradient(180deg, #ffe07d 0%, #f5b427 55%, #cf870c 100%);
+      color: #1a1002;
+      box-shadow: 0 6px 0 #8f5804, 0 14px 28px rgba(245, 180, 39, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .gold-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #8f5804, 0 6px 14px rgba(245, 180, 39, 0.3);
+    }
+
+    .secondary-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 215, 110, 0.28);
+      color: #f8fafc;
+      transition: background 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(255, 215, 110, 0.16);
+      border-color: rgba(255, 215, 110, 0.55);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* להבה מרצדת */
+    .flame-wrap {
+      transform-origin: 50% 100%;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .flame-lit {
+      opacity: 1;
+      transform: scale(var(--flame-scale, 1));
+      animation: flicker var(--flicker-speed, 0.26s) infinite alternate ease-in-out;
+      filter: drop-shadow(0 0 10px rgba(255, 166, 0, 0.95)) drop-shadow(0 -4px 14px rgba(255, 94, 0, 0.75));
+    }
+
+    .flame-unlit {
+      opacity: 0;
+      transform: scale(0.15);
+      animation: none;
+    }
+
+    @keyframes flicker {
+      0% { transform: scale(var(--flame-scale, 1)) rotate(-3deg) skewX(-1deg); }
+      50% { transform: scale(calc(var(--flame-scale, 1) * 1.07)) rotate(2.5deg) skewX(1.5deg); }
+      100% { transform: scale(calc(var(--flame-scale, 1) * 0.96)) rotate(-1.5deg) skewX(-1deg); }
+    }
+
+    /* אובייקטים נופלים/צפים במגרש המשחק */
+    .spawn-item {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      will-change: transform, top, left, opacity;
+      z-index: 15;
+      transition: transform 0.08s ease-out;
+    }
+
+    .spawn-item:active {
+      transform: translate(-50%, -50%) scale(1.22);
+    }
+
+    .spin-slow {
+      animation: spinSlow 2.6s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .wind-wobble {
+      animation: windWobble 0.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes windWobble {
+      0% { transform: rotate(-10deg) scale(0.96); }
+      100% { transform: rotate(10deg) scale(1.05); }
+    }
+
+    /* פופ-אפ ניקוד צף */
+    .floating-callout {
+      position: fixed;
+      pointer-events: none;
+      z-index: 30;
+      font-weight: 800;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      animation: floatUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, -35%) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -65%) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -145%) scale(0.95); }
+    }
+
+    /* רעד קל כשרוח קרה פוגעת */
+    .shake-hit {
+      animation: screenShake 0.34s ease;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 3px); }
+      45% { transform: translate(6px, -4px); }
+      70% { transform: translate(-4px, -2px); }
+      85% { transform: translate(3px, 2px); }
+    }
+
+    /* אתגר סביבון מהיר */
+    .dreidel-badge {
+      background: linear-gradient(145deg, #243b73, #111f42);
+      border: 2px solid rgba(255, 209, 92, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    /* התאמה למסכים קטנים */
+    @media (max-height: 640px) {
+      .hanukkah-stage {
+        transform: scale(0.84);
+        transform-origin: bottom center;
+      }
+    }
+  </style>
+</head>
+<body class="relative flex flex-col justify-between overflow-hidden select-none">
+
+  <!-- שכבת כוכבים ואווירה -->
+  <div id="starfield" class="starfield"></div>
+  <div id="warm-glow" class="warm-ambient-glow" style="--glow-alpha: 0.14;"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- סרגל עליון (HUD) -->
+  <header id="hud-bar" class="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 flex flex-wrap items-center justify-between gap-2">
+    <!-- לוגו / מצב נוכחי -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <span class="text-xl sm:text-2xl leading-none">🕎</span>
+      <div>
+        <div class="text-[11px] sm:text-xs text-amber-200/80 font-medium leading-tight">מרוץ האור של חנוכה</div>
+        <div id="hud-mode-label" class="text-xs sm:text-sm font-bold text-amber-300 leading-tight">מצב רגיל • קל</div>
+      </div>
+    </div>
+
+    <!-- מדדים מרכזיים: ניקוד, שיא, נרות -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="glass-panel rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 text-center">
+        <div class="text-[10px] sm:text-xs text-slate-300">ניקוד</div>
+        <div id="hud-score" class="text-base sm:text-xl font-black text-amber-300 tabular-nums">0</div>
+      </div>
+
+      <div class="glass-panel rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 text-center">
+        <div class="text-[10px] sm:text-xs text-slate-300">שיא אישי</div>
+        <div id="hud-highscore" class="text-base sm:text-xl font-extrabold text-yellow-100 tabular-nums">0</div>
+      </div>
+
+      <div class="glass-panel rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 text-center">
+        <div class="text-[10px] sm:text-xs text-slate-300">נרות דולקים</div>
+        <div id="hud-candles" class="text-base sm:text-xl font-black text-orange-300 tabular-nums">0 / 8</div>
+      </div>
+    </div>
+
+    <!-- כפתורי שליטה: סאונד, השהיה, הפעלה מחדש -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btn-sound" type="button" aria-label="הפעל או השתק צלילים" title="צלילים"
+        class="secondary-btn rounded-xl p-2.5 sm:px-3 sm:py-2.5 text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+        <span id="sound-icon">🔊</span>
+        <span class="hidden md:inline text-xs">צלילים</span>
+      </button>
+
+      <button id="btn-pause" type="button" aria-label="השהה או המשך משחק" title="השהיה"
+        class="secondary-btn rounded-xl p-2.5 sm:px-3 sm:py-2.5 text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+        <span id="pause-icon">⏸️</span>
+        <span id="pause-text" class="hidden md:inline text-xs">השהה</span>
+      </button>
+
+      <button id="btn-restart-top" type="button" aria-label="התחל מחדש" title="התחל מחדש"
+        class="secondary-btn rounded-xl p-2.5 sm:px-3 sm:py-2.5 text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+        <span>🔄</span>
+        <span class="hidden md:inline text-xs">מחדש</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- מד אור (Light Meter) + התקדמות נר הבא -->
+  <section id="light-meter-section" class="relative z-20 w-full max-w-3xl mx-auto px-4 sm:px-6 mt-2">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5">
+      <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
+        <div class="flex items-center gap-2 font-bold">
+          <span class="text-amber-300">✨ מד האור</span>
+          <span id="light-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-300/25">
+            הלהבות יציבות
+          </span>
+        </div>
+        <div class="flex items-center gap-3 font-bold tabular-nums">
+          <span id="next-candle-progress" class="text-xs text-amber-200/90">אור לנר הבא: 0%</span>
+          <span id="light-percent" class="text-amber-300">75%</span>
+        </div>
+      </div>
+
+      <!-- פס מד האור -->
+      <div class="w-full h-3.5 sm:h-4 rounded-full bg-slate-950/80 border border-amber-200/20 overflow-hidden p-0.5">
+        <div id="light-bar-fill"
+          class="h-full rounded-full transition-[width] duration-150 ease-out"
+          style="width: 75%; background: linear-gradient(90deg, #ff5900 0%, #ffae19 52%, #fff099 100%); box-shadow: 0 0 14px rgba(255, 179, 43, 0.75);">
+        </div>
+      </div>
+
+      <!-- פס התקדמות קטן להדלקת הנר הבא -->
+      <div class="w-full h-1.5 rounded-full bg-slate-900/80 overflow-hidden mt-2">
+        <div id="candle-charge-fill"
+          class="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-100 transition-[width] duration-150"
+          style="width: 0%;">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- אזור המשחק המרכזי (אובייקטים מעופפים/נופלים + אתגר סביבון) -->
+  <main id="playfield" class="relative z-10 flex-1 w-full max-w-6xl mx-auto overflow-hidden">
+    <!-- הודעת מצב קצרה / קומבו -->
+    <div id="combo-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 glass-panel px-4 py-1.5 rounded-full border-amber-300/50 text-xs sm:text-sm font-extrabold text-amber-200 shadow-lg">
+      🔥 רצף אש x<span id="combo-count">2</span>!
+    </div>
+
+    <!-- אתגר סביבון מהיר (מופיע לפרקים לשדרוג מהיר של האור והניקוד) -->
+    <div id="dreidel-challenge-modal" class="hidden absolute inset-x-4 top-1/2 -translate-y-1/2 z-30 max-w-md mx-auto dreidel-badge rounded-3xl p-5 text-center">
+      <div class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">🎲 אתגר סביבון בזק!</div>
+      <h3 id="dreidel-question" class="text-lg sm:text-xl font-extrabold text-white mb-2">הסביבון עצר על האות...</h3>
+      <p id="dreidel-hint" class="text-xs sm:text-sm text-amber-100/80 mb-4">בחר מה המשמעות בנס חנוכה כדי להזרים אור חזק!</p>
+      <div id="dreidel-options" class="grid grid-cols-2 gap-2.5"></div>
+      <div class="mt-3 w-full h-1.5 rounded-full bg-slate-950/70 overflow-hidden">
+        <div id="dreidel-timer-bar" class="h-full bg-amber-300 transition-[width] duration-75" style="width: 100%;"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- החנוכייה המפוארת בתחתית המסך -->
+  <footer id="hanukkah-stage" class="hanukkah-stage relative z-20 w-full max-w-4xl mx-auto px-2 sm:px-6 pb-2 sm:pb-4 flex flex-col items-center justify-end pointer-events-none">
+    <!-- כיתוב עזר דינמי -->
+    <div id="hanukkiyah-caption" class="mb-1 px-3 py-1 rounded-full bg-slate-950/60 border border-amber-300/20 text-[11px] sm:text-xs font-semibold text-amber-200/90">
+      אסוף כד שמן, סופגניות, מטבעות וסביבונים — והיזהר מרוח קרה!
+    </div>
+
+    <!-- SVG חנוכייה יוקרתית עם 8 קנים + שמש מרכזי מוגבה -->
+    <svg id="hanukkiyah-svg" viewBox="0 0 820 235" class="w-full max-w-[780px] h-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.65)]" role="img" aria-label="חנוכייה עם 8 קנים ושמש">
+      <defs>
+        <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#9e6709" />
+          <stop offset="22%" stop-color="#ffd76e" />
+          <stop offset="50%" stop-color="#fff3bd" />
+          <stop offset="78%" stop-color="#e5a21c" />
+          <stop offset="100%" stop-color="#875405" />
+        </linearGradient>
+
+        <linearGradient id="brassVertical" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fff0ad" />
+          <stop offset="45%" stop-color="#e3a01b" />
+          <stop offset="100%" stop-color="#7c4c04" />
+        </linearGradient>
+
+        <radialGradient id="flameOuterGrad" cx="50%" cy="72%" r="55%">
+          <stop offset="0%" stop-color="#fff9d6" />
+          <stop offset="45%" stop-color="#ffaa1d" />
+          <stop offset="85%" stop-color="#ff4800" />
+          <stop offset="100%" stop-color="rgba(255, 72, 0, 0)" />
+        </radialGradient>
+
+        <radialGradient id="flameInnerGrad" cx="50%" cy="75%" r="45%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="65%" stop-color="#fff2a6" />
+          <stop offset="100%" stop-color="#ffb703" />
+        </radialGradient>
+
+        <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- הילה כללית מאחורי החנוכייה -->
+      <ellipse id="hanukkiyah-aura" cx="410" cy="120" rx="330" ry="75" fill="rgba(255, 180, 40, 0.08)" />
+
+      <!-- קשת עיטור אחורית עדינה -->
+      <path d="M 110 185 Q 410 85 710 185" fill="none" stroke="url(#brassGrad)" stroke-width="3" opacity="0.45" />
+
+      <!-- עמוד מרכזי של השמש (גבוה יותר באמצע) -->
+      <g id="shamash-assembly">
+        <rect x="403" y="72" width="14" height="122" rx="4" fill="url(#brassVertical)" />
+        <circle cx="410" cy="128" r="11" fill="url(#brassGrad)" stroke="#7a4c04" stroke-width="1.5" />
+        <!-- כוסית השמש -->
+        <path d="M 396 66 L 424 66 L 419 77 L 401 77 Z" fill="url(#brassGrad)" />
+        <!-- להבת השמש (דולקת תמיד במהלך המשחק) -->
+        <g id="shamash-flame" class="flame-wrap flame-lit" style="--flame-scale: 1.15; --flicker-speed: 0.22s;">
+          <ellipse cx="410" cy="48" rx="18" ry="26" fill="rgba(255, 175, 25, 0.25)" />
+          <path d="M 410 16 C 423 33, 424 52, 410 64 C 396 52, 397 33, 410 16 Z" fill="url(#flameOuterGrad)" />
+          <path d="M 410 31 C 417 41, 417 53, 410 61 C 403 53, 403 41, 410 31 Z" fill="url(#flameInnerGrad)" />
+        </g>
+      </g>
+
+      <!-- קבוצה שבה ייווצרו 8 הקנים והלהבות באמצעות JS -->
+      <g id="eight-branches-group"></g>
+
+      <!-- בסיס החנוכייה המפואר -->
+      <g id="hanukkiyah-base">
+        <rect x="80" y="192" width="660" height="12" rx="6" fill="url(#brassGrad)" />
+        <path d="M 55 204 L 765 204 L 782 222 Q 785 228 776 228 L 44 228 Q 35 228 38 222 Z" fill="url(#brassGrad)" stroke="#6e4303" stroke-width="1.5" />
+        <rect x="65" y="207" width="690" height="4" rx="2" fill="#fff6c7" opacity="0.55" />
+      </g>
+    </svg>
+  </footer>
+
+  <!-- מסך פתיחה (Start Screen) -->
+  <div id="start-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-xl rounded-3xl p-6 sm:p-8 text-center border-amber-300/35">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-xs sm:text-sm font-bold mb-3">
+        <span>🕯️</span>
+        <span>חג אורים אינטראקטיבי</span>
+        <span>✨</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-black gold-text mb-2 leading-tight">
+        מרוץ האור של חנוכה
+      </h1>
+      <p class="text-slate-200/90 text-sm sm:text-base max-w-lg mx-auto mb-5 leading-relaxed">
+        שמור על <strong>מד האור</strong> מלא, אסוף סמלי חנוכה נוצצים, פתור אתגרי סביבון מהירים והדלק את כל <strong>8 הנרות</strong> של החנוכייה!
+      </p>
+
+      <!-- בחירת מצב ורמת קושי -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5 text-right">
+        <div class="bg-slate-900/65 border border-amber-200/15 rounded-2xl p-3">
+          <div class="text-xs text-amber-300 font-bold mb-2">רמת קושי</div>
+          <div class="grid grid-cols-2 gap-2" id="difficulty-group">
+            <button type="button" data-diff="easy" class="diff-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-950 cursor-pointer">
+              קל ונינוח
+            </button>
+            <button type="button" data-diff="hard" class="diff-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800/90 text-slate-200 border border-white/10 cursor-pointer">
+              מאתגר 🔥
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/65 border border-amber-200/15 rounded-2xl p-3">
+          <div class="text-xs text-amber-300 font-bold mb-2">מצב משחק</div>
+          <div class="grid grid-cols-2 gap-2" id="mode-group">
+            <button type="button" data-mode="standard" class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-950 cursor-pointer">
+              הדלקת 8 נרות
+            </button>
+            <button type="button" data-mode="endless" class="mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800/90 text-slate-200 border border-white/10 cursor-pointer">
+              מרתון אור
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- מקרא קצר של האובייקטים -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-xs">
+        <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+          <div class="text-xl mb-1">🫙</div>
+          <div class="font-bold text-amber-200">כד שמן</div>
+          <div class="text-slate-300 text-[11px]">אור + ניקוד גבוה</div>
+        </div>
+        <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+          <div class="text-xl mb-1">🍩</div>
+          <div class="font-bold text-amber-200">סופגנייה</div>
+          <div class="text-slate-300 text-[11px]">חיזוק מד האור</div>
+        </div>
+        <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+          <div class="text-xl mb-1">🪙</div>
+          <div class="font-bold text-amber-200">מטבע שוקולד</div>
+          <div class="text-slate-300 text-[11px]">בונוס נקודות</div>
+        </div>
+        <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+          <div class="text-xl mb-1">🌪️</div>
+          <div class="font-bold text-sky-300">רוח קרה</div>
+          <div class="text-slate-300 text-[11px]">אל תלחץ! מחלישה אור</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="btn-start-game" type="button" class="gold-btn w-full sm:w-auto px-8 py-3.5 rounded-2xl text-lg font-black cursor-pointer">
+          🕯️ התחל משחק
+        </button>
+      </div>
+
+      <div class="mt-4 text-xs text-slate-300/80">
+        שיא אישי שמור: <span id="start-highscore" class="font-bold text-amber-300">0</span> נקודות
+      </div>
+    </div>
+  </div>
+
+  <!-- מסך השהיה (Pause Overlay) -->
+  <div id="pause-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-6 text-center border-amber-300/35">
+      <div class="text-4xl mb-2">⏸️</div>
+      <h2 class="text-2xl font-black gold-text mb-2">המשחק מושהה</h2>
+      <p class="text-sm text-slate-300 mb-6">הלהבות ממתינות לך. מוכן להמשיך להאיר?</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-resume" type="button" class="gold-btn py-3 rounded-2xl font-extrabold text-base cursor-pointer">
+          ▶️ המשך משחק
+        </button>
+        <button id="btn-pause-restart" type="button" class="secondary-btn py-2.5 rounded-2xl font-bold text-sm cursor-pointer">
+          🔄 התחל מחדש
+        </button>
+        <button id="btn-pause-menu" type="button" class="secondary-btn py-2.5 rounded-2xl font-bold text-sm cursor-pointer">
+          🏠 תפריט ראשי
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- מסך סיום / ניצחון חגיגי -->
+  <div id="end-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8 text-center border-amber-300/45">
+      <div id="end-emoji" class="text-5xl mb-2">🎉🕎✨</div>
+      <h2 id="end-title" class="text-2xl sm:text-4xl font-black gold-text mb-2">חנוכייה מלאה באור!</h2>
+      <p id="end-subtitle" class="text-sm sm:text-base text-slate-200 mb-5">כל שמונת הנרות דולקים ומפיצים אור גדול!</p>
+
+      <div id="new-record-badge" class="hidden mb-4 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300 text-amber-200 text-xs font-extrabold">
+        🏆 שיא אישי חדש!
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6">
+        <div class="bg-slate-900/75 border border-white/10 rounded-2xl p-3">
+          <div class="text-[11px] text-slate-400">ניקוד סופי</div>
+          <div id="end-score" class="text-lg sm:text-xl font-black text-amber-300 tabular-nums">0</div>
+        </div>
+        <div class="bg-slate-900/75 border border-white/10 rounded-2xl p-3">
+          <div class="text-[11px] text-slate-400">נרות שהודלקו</div>
+          <div id="end-candles" class="text-lg sm:text-xl font-black text-orange-300 tabular-nums">8</div>
+        </div>
+        <div class="bg-slate-900/75 border border-white/10 rounded-2xl p-3">
+          <div class="text-[11px] text-slate-400">שיא אישי</div>
+          <div id="end-highscore" class="text-lg sm:text-xl font-black text-yellow-100 tabular-nums">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+        <button id="btn-play-again" type="button" class="gold-btn flex-1 py-3.5 px-5 rounded-2xl font-black text-base cursor-pointer">
+          🔄 שחק שוב מיד
+        </button>
+        <button id="btn-back-menu" type="button" class="secondary-btn py-3.5 px-4 rounded-2xl font-bold text-sm cursor-pointer">
+          תפריט
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * "מרוץ האור של חנוכה" - מנוע משחק אינטראקטיבי מלא
+     * תומך בעכבר ומגע, Web Audio API סינתטי ללא קבצים חיצוניים,
+     * חנוכייה דינמית בת 8 קנים + שמש, חלקיקי אור ואתגרי סביבון.
+     * =========================================================================
+     */
+
+    // --- הגדרות קבועים ורמות קושי ---
+    const STORAGE_KEY_SCORE = 'hanukkah_light_race_highscore_v1';
+
+    const DIFFICULTY_CONFIG = {
+      easy: {
+        label: 'קל',
+        lightDrainPerSec: 4.3,      // קצב היחלשות מד האור באחוזים לשנייה
+        spawnIntervalMs: 820,      // תדירות הופעת אובייקטים
+        fallSpeedMin: 82,          // מהירות נפילה מינימלית (px/sec)
+        fallSpeedMax: 138,         // מהירות נפילה מקסימלית (px/sec)
+        windChance: 0.14,          // הסתברות לרוח קרה / צל
+        chargePerGoodItem: 21,     // כמה אחוזים לקראת הדלקת הנר הבא
+        dreidelIntervalMs: 11500   // תדירות אתגר סביבון
+      },
+      hard: {
+        label: 'מאתגר',
+        lightDrainPerSec: 7.4,
+        spawnIntervalMs: 590,
+        fallSpeedMin: 122,
+        fallSpeedMax: 205,
+        windChance: 0.25,
+        chargePerGoodItem: 16,
+        dreidelIntervalMs: 9000
+      }
+    };
+
+    // חידות סביבון מהירות
+    const DREIDEL_CHALLENGES = [
+      {
+        letter: 'נ',
+        title: 'הסביבון עצר על האות נ׳ (נוּן)!',
+        hint: 'מה מייצגת האות נ׳ ב"נס גדול היה פה"?',
+        options: ['נס גדול', 'היה פה', 'כד שמן', 'סופגנייה'],
+        correct: 'נס גדול'
+      },
+      {
+        letter: 'ג',
+        title: 'הסביבון עצר על האות ג׳ (גִימֶל)!',
+        hint: 'מה המשמעות של ג׳ במשחק הסביבון ובנס?',
+        options: ['גדול (הכול)', 'גבורה', 'גליל', 'גחלים'],
+        correct: 'גדול (הכול)'
+      },
+      {
+        letter: 'ה',
+        title: 'הסביבון עצר על האות ה׳ (הֵא)!',
+        hint: 'מה מייצגת האות ה׳ ב"נס גדול היה פה"?',
+        options: ['היה פה', 'הדלקה', 'הלל', 'הר הבית'],
+        correct: 'היה פה'
+      },
+      {
+        letter: 'פ',
+        title: 'הסביבון עצר על האות פ׳ (פֵּא)!',
+        hint: 'מה מייצגת האות פ׳ ב"נס גדול היה פה"?',
+        options: ['פה (כאן)', 'פתילה', 'פמוט', 'פנס'],
+        correct: 'פה (כאן)'
+      }
+    ];
+
+    // --- מנוע צלילים סינתטי ב-Web Audio API ---
+    class HanukkahAudio {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      playTone(freq, endFreq, duration, type = 'sine', gainPeak = 0.14, delay = 0) {
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+          }
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (_) {
+          // התעלמות בטוחה אם הדפדפן חוסם אודיו
+        }
+      }
+
+      collectGood(combo = 1) {
+        const boost = Math.min(combo - 1, 6) * 35;
+        this.playTone(520 + boost, 840 + boost, 0.16, 'triangle', 0.14);
+        this.playTone(780 + boost, 1040 + boost, 0.12, 'sine', 0.08, 0.05);
+      }
+
+      candleLit(candleIndex) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5];
+        const baseFreq = scale[Math.min(candleIndex, scale.length - 1)];
+        this.playTone(baseFreq, baseFreq * 1.25, 0.28, 'triangle', 0.16);
+        this.playTone(baseFreq * 1.5, baseFreq * 1.5, 0.34, 'sine', 0.1, 0.08);
+      }
+
+      dreidelSpin() {
+        for (let i = 0; i < 6; i++) {
+          this.playTone(300 + i * 75, 420 + i * 75, 0.06, 'sine', 0.07, i * 0.045);
+        }
+      }
+
+      windHit() {
+        this.playTone(230, 95, 0.26, 'sawtooth', 0.11);
+      }
+
+      victoryFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n, 0.28, 'triangle', 0.16, idx * 0.11);
+        });
+        this.playTone(1046.5, 1318.5, 0.55, 'sine', 0.14, 0.46);
+      }
+
+      gameOverSound() {
+        this.playTone(392.0, 349.23, 0.24, 'triangle', 0.13, 0);
+        this.playTone(329.63, 261.63, 0.38, 'triangle', 0.13, 0.18);
+      }
+    }
+
+    // --- מנוע חלקיקים וניצוצות על Canvas ---
+    class ParticleSystem {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.particles = [];
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+      }
+
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = Math.floor(this.width * dpr);
+        this.canvas.height = Math.floor(this.height * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      burst(x, y, count = 18, palette = ['#ffd15c', '#ff9f1c', '#fff7d6', '#ff5900']) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+          const speed = 55 + Math.random() * 190;
+          this.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 35,
+            radius: 2 + Math.random() * 4,
+            color: palette[i % palette.length],
+            alpha: 1,
+            life: 0,
+            maxLife: 0.45 + Math.random() * 0.45
+          });
+        }
+      }
+
+      update(dt) {
+        this.ctx.clearRect(0, 0, this.width, this.height);
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 240 * dt; // כבידה עדינה
+          const progress = p.life / p.maxLife;
+          p.alpha = 1 - progress;
+
+          this.ctx.save();
+          this.ctx.globalAlpha = Math.max(0, p.alpha);
+          this.ctx.fillStyle = p.color;
+          this.ctx.shadowColor = p.color;
+          this.ctx.shadowBlur = 8;
+          this.ctx.beginPath();
+          this.ctx.arc(p.x, p.y, p.radius * (1 - progress * 0.4), 0, Math.PI * 2);
+          this.ctx.fill();
+          this.ctx.restore();
+        }
+      }
+    }
+
+    // --- מחלקת המשחק הראשית ---
+    class HanukkahLightGame {
+      constructor() {
+        this.audio = new HanukkahAudio();
+        this.particles = new ParticleSystem(document.getElementById('fx-canvas'));
+
+        this.difficulty = 'easy';
+        this.mode = 'standard'; // 'standard' (8 נרות) | 'endless' (מרתון אור)
+        this.state = 'menu';    // 'menu' | 'playing' | 'paused' | 'ended'
+
+        this.score = 0;
+        this.highScore = this.loadHighScore();
+        this.lightLevel = 75;       // 0..100
+        this.candleCharge = 0;     // 0..100 לקראת הדלקת הנר הבא
+        this.litCandlesCount = 0;  // 0..8
+        this.candleStates = Array(8).fill(false);
+        this.combo = 0;
+        this.lastGoodCollectTime = 0;
+
+        this.items = [];
+        this.nextItemId = 1;
+        this.spawnAccumulatorMs = 0;
+        this.dreidelAccumulatorMs = 0;
+        this.dreidelActive = false;
+        this.dreidelTimeLeft = 0;
+        this.dreidelDuration = 5.5;
+        this.currentDreidelQuestion = null;
+
+        this.lastFrameTime = 0;
+        this.rafId = null;
+
+        this.cacheDom();
+        this.buildStarfield();
+        this.buildHanukkiyahBranches();
+        this.bindEvents();
+        this.updateHud();
+        this.startLoop();
+      }
+
+      loadHighScore() {
+        try {
+          const val = localStorage.getItem(STORAGE_KEY_SCORE);
+          return val ? Math.max(0, parseInt(val, 10) || 0) : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      saveHighScore(val) {
+        try {
+          localStorage.setItem(STORAGE_KEY_SCORE, String(val));
+        } catch (_) {
+          // התעלמות אם localStorage אינו זמין
+        }
+      }
+
+      cacheDom() {
+        this.playfield = document.getElementById('playfield');
+        this.hudScore = document.getElementById('hud-score');
+        this.hudHighscore = document.getElementById('hud-highscore');
+        this.hudCandles = document.getElementById('hud-candles');
+        this.hudModeLabel = document.getElementById('hud-mode-label');
+
+        this.lightPercent = document.getElementById('light-percent');
+        this.lightBarFill = document.getElementById('light-bar-fill');
+        this.lightStatusBadge = document.getElementById('light-status-badge');
+        this.candleChargeFill = document.getElementById('candle-charge-fill');
+        this.nextCandleProgress = document.getElementById('next-candle-progress');
+        this.warmGlow = document.getElementById('warm-glow');
+        this.hanukkiyahAura = document.getElementById('hanukkiyah-aura');
+        this.hanukkiyahCaption = document.getElementById('hanukkiyah-caption');
+
+        this.comboBanner = document.getElementById('combo-banner');
+        this.comboCount = document.getElementById('combo-count');
+
+        this.dreidelModal = document.getElementById('dreidel-challenge-modal');
+        this.dreidelQuestion = document.getElementById('dreidel-question');
+        this.dreidelHint = document.getElementById('dreidel-hint');
+        this.dreidelOptions = document.getElementById('dreidel-options');
+        this.dreidelTimerBar = document.getElementById('dreidel-timer-bar');
+
+        this.startOverlay = document.getElementById('start-overlay');
+        this.pauseOverlay = document.getElementById('pause-overlay');
+        this.endOverlay = document.getElementById('end-overlay');
+        this.startHighscore = document.getElementById('start-highscore');
+
+        this.endEmoji = document.getElementById('end-emoji');
+        this.endTitle = document.getElementById('end-title');
+        this.endSubtitle = document.getElementById('end-subtitle');
+        this.endScore = document.getElementById('end-score');
+        this.endCandles = document.getElementById('end-candles');
+        this.endHighscore = document.getElementById('end-highscore');
+        this.newRecordBadge = document.getElementById('new-record-badge');
+
+        this.soundIcon = document.getElementById('sound-icon');
+        this.pauseIcon = document.getElementById('pause-icon');
+        this.pauseText = document.getElementById('pause-text');
+      }
+
+      buildStarfield() {
+        const container = document.getElementById('starfield');
+        const count = 48;
+        for (let i = 0; i < count; i++) {
+          const star = document.createElement('div');
+          star.className = 'star';
+          const size = 1.5 + Math.random() * 2.5;
+          star.style.width = `${size}px`;
+          star.style.height = `${size}px`;
+          star.style.left = `${Math.random() * 100}%`;
+          star.style.top = `${Math.random() * 68}%`;
+          star.style.setProperty('--dur', `${2.8 + Math.random() * 4.5}s`);
+          star.style.setProperty('--max-op', `${0.45 + Math.random() * 0.55}`);
+          star.style.animationDelay = `${Math.random() * 4}s`;
+          container.appendChild(star);
+        }
+      }
+
+      /**
+       * בונה 8 קנים סימטריים משני צידי השמש המרכזי ב-SVG
+       */
+      buildHanukkiyahBranches() {
+        const group = document.getElementById('eight-branches-group');
+        group.innerHTML = '';
+
+        // 8 מיקומי X: 4 משמאל לשמש, 4 מימין לשמש (נמנע מ-410 שהוא השמש)
+        const positionsX = [115, 185, 255, 325, 495, 565, 635, 705];
+
+        positionsX.forEach((x, idx) => {
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('data-candle-index', idx);
+
+          // עמוד הקנה
+          const stem = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          stem.setAttribute('x', x - 5);
+          stem.setAttribute('y', 106);
+          stem.setAttribute('width', 10);
+          stem.setAttribute('height', 88);
+          stem.setAttribute('rx', 3);
+          stem.setAttribute('fill', 'url(#brassVertical)');
+          g.appendChild(stem);
+
+          // טבעת עיטור קטנה באמצע הקנה
+          const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('cx', x);
+          ring.setAttribute('cy', 148);
+          ring.setAttribute('r', 7.5);
+          ring.setAttribute('fill', 'url(#brassGrad)');
+          ring.setAttribute('stroke', '#7a4c04');
+          ring.setAttribute('stroke-width', '1.2');
+          g.appendChild(ring);
+
+          // כוסית שמן עליונה
+          const cup = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          cup.setAttribute('d', `M ${x - 12} 98 L ${x + 12} 98 L ${x + 8} 108 L ${x - 8} 108 Z`);
+          cup.setAttribute('fill', 'url(#brassGrad)');
+          g.appendChild(cup);
+
+          // להבה מרצדת (מופעלת כשהנר דולק)
+          const flameGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          flameGroup.id = `candle-flame-${idx}`;
+          flameGroup.setAttribute('class', 'flame-wrap flame-unlit');
+          flameGroup.style.setProperty('--flame-scale', '1');
+          flameGroup.style.setProperty('--flicker-speed', `${0.22 + (idx % 3) * 0.05}s`);
+
+          const halo = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+          halo.setAttribute('cx', x);
+          halo.setAttribute('cy', 76);
+          halo.setAttribute('rx', 16);
+          halo.setAttribute('ry', 24);
+          halo.setAttribute('fill', 'rgba(255, 170, 20, 0.25)');
+          flameGroup.appendChild(halo);
+
+          const outerFlame = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          outerFlame.setAttribute('d', `M ${x} 44 C ${x + 12} 61, ${x + 13} 80, ${x} 93 C ${x - 13} 80, ${x - 12} 61, ${x} 44 Z`);
+          outerFlame.setAttribute('fill', 'url(#flameOuterGrad)');
+          flameGroup.appendChild(outerFlame);
+
+          const innerFlame = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          innerFlame.setAttribute('d', `M ${x} 60 C ${x + 6.5} 69, ${x + 6.5} 81, ${x} 89 C ${x - 6.5} 81, ${x - 6.5} 69, ${x} 60 Z`);
+          innerFlame.setAttribute('fill', 'url(#flameInnerGrad)');
+          flameGroup.appendChild(innerFlame);
+
+          g.appendChild(flameGroup);
+          group.appendChild(g);
+        });
+      }
+
+      bindEvents() {
+        // בחירת רמת קושי
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.audio.ensureContext();
+            this.difficulty = btn.dataset.diff;
+            document.querySelectorAll('.diff-btn').forEach(b => {
+              const active = b.dataset.diff === this.difficulty;
+              b.className = active
+                ? 'diff-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-950 cursor-pointer'
+                : 'diff-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800/90 text-slate-200 border border-white/10 cursor-pointer';
+            });
+            this.updateHud();
+          });
+        });
+
+        // בחירת מצב משחק
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.audio.ensureContext();
+            this.mode = btn.dataset.mode;
+            document.querySelectorAll('.mode-btn').forEach(b => {
+              const active = b.dataset.mode === this.mode;
+              b.className = active
+                ? 'mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-950 cursor-pointer'
+                : 'mode-btn py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-800/90 text-slate-200 border border-white/10 cursor-pointer';
+            });
+            this.updateHud();
+          });
+        });
+
+        // כפתורי מסכי משחק
+        document.getElementById('btn-start-game').addEventListener('click', () => this.startNewGame());
+        document.getElementById('btn-play-again').addEventListener('click', () => this.startNewGame());
+        document.getElementById('btn-restart-top').addEventListener('click', () => this.startNewGame());
+        document.getElementById('btn-pause-restart').addEventListener('click', () => this.startNewGame());
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+          if (this.state === 'playing') this.pauseGame();
+          else if (this.state === 'paused') this.resumeGame();
+        });
+
+        document.getElementById('btn-resume').addEventListener('click', () => this.resumeGame());
+
+        document.getElementById('btn-pause-menu').addEventListener('click', () => this.returnToMenu());
+        document.getElementById('btn-back-menu').addEventListener('click', () => this.returnToMenu());
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          this.audio.enabled = !this.audio.enabled;
+          this.soundIcon.textContent = this.audio.enabled ? '🔊' : '🔇';
+          if (this.audio.enabled) {
+            this.audio.ensureContext();
+            this.audio.playTone(660, 880, 0.12, 'sine', 0.1);
+          }
+        });
+
+        // קיצור מקלדת נוח (רווח / Escape להשהיה)
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (this.state === 'playing') this.pauseGame();
+            else if (this.state === 'paused') this.resumeGame();
+          }
+        });
+      }
+
+      clearAllSpawnedItems() {
+        this.items.forEach(item => {
+          if (item.el && item.el.parentNode) {
+            item.el.parentNode.removeChild(item.el);
+          }
+        });
+        this.items = [];
+      }
+
+      resetCandleFlames() {
+        this.candleStates = Array(8).fill(false);
+        this.litCandlesCount = 0;
+        for (let i = 0; i < 8; i++) {
+          const el = document.getElementById(`candle-flame-${i}`);
+          if (el) {
+            el.classList.remove('flame-lit');
+            el.classList.add('flame-unlit');
+          }
+        }
+      }
+
+      startNewGame() {
+        this.audio.ensureContext();
+        this.clearAllSpawnedItems();
+        this.resetCandleFlames();
+        this.closeDreidelChallenge();
+
+        this.score = 0;
+        this.lightLevel = 78;
+        this.candleCharge = 0;
+        this.combo = 0;
+        this.lastGoodCollectTime = 0;
+        this.spawnAccumulatorMs = 0;
+        this.dreidelAccumulatorMs = 0;
+        this.state = 'playing';
+
+        this.startOverlay.classList.add('hidden');
+        this.pauseOverlay.classList.add('hidden');
+        this.endOverlay.classList.add('hidden');
+        this.comboBanner.classList.add('hidden');
+        this.pauseIcon.textContent = '⏸️';
+        this.pauseText.textContent = 'השהה';
+        this.hanukkiyahCaption.textContent = 'לחץ או גע באובייקטים הטובים כדי לחזק את האור ולהדליק את הנרות!';
+
+        this.updateHud();
+        this.audio.playTone(440, 660, 0.18, 'triangle', 0.12);
+      }
+
+      pauseGame() {
+        if (this.state !== 'playing') return;
+        this.state = 'paused';
+        this.pauseOverlay.classList.remove('hidden');
+        this.pauseIcon.textContent = '▶️';
+        this.pauseText.textContent = 'המשך';
+      }
+
+      resumeGame() {
+        if (this.state !== 'paused') return;
+        this.state = 'playing';
+        this.lastFrameTime = performance.now();
+        this.pauseOverlay.classList.add('hidden');
+        this.pauseIcon.textContent = '⏸️';
+        this.pauseText.textContent = 'השהה';
+      }
+
+      returnToMenu() {
+        this.clearAllSpawnedItems();
+        this.closeDreidelChallenge();
+        this.state = 'menu';
+        this.startHighscore.textContent = this.highScore.toLocaleString('he-IL');
+        this.pauseOverlay.classList.add('hidden');
+        this.endOverlay.classList.add('hidden');
+        this.startOverlay.classList.remove('hidden');
+        this.updateHud();
+      }
+
+      /**
+       * בחירת סדר הדלקת הנרות: כפי שנהוג ביהדות — נר ראשון מימין (אינדקס 7),
+       * ואז מוסיפים משמאל לימין (6, 5, 4, 3, 2, 1, 0).
+       */
+      getNextCandleToLight() {
+        const order = [7, 6, 5, 4, 3, 2, 1, 0];
+        for (const idx of order) {
+          if (!this.candleStates[idx]) {
+            return idx;
+          }
+        }
+        return -1;
+      }
+
+      lightNextCandle() {
+        const idx = this.getNextCandleToLight();
+        if (idx === -1) {
+          // במצב מרתון אור - כל 8 הנרות כבר דולקים, מעניקים בונוס אור וניקוד
+          this.score += 150;
+          this.lightLevel = Math.min(100, this.lightLevel + 18);
+          this.showFloatingCallout(window.innerWidth / 2, window.innerHeight * 0.65, '✨ בונוס חנוכייה מלאה +150!', '#ffe07d');
+          this.audio.candleLit(7);
+          this.checkHighScore();
+          this.updateHud();
+          return;
+        }
+
+        this.candleStates[idx] = true;
+        this.litCandlesCount = this.candleStates.filter(Boolean).length;
+        this.score += 100 * this.litCandlesCount;
+        this.lightLevel = Math.min(100, this.lightLevel + 14);
+
+        const flameEl = document.getElementById(`candle-flame-${idx}`);
+        if (flameEl) {
+          flameEl.classList.remove('flame-unlit');
+          flameEl.classList.add('flame-lit');
+
+          const rect = flameEl.getBoundingClientRect();
+          this.particles.burst(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+            24,
+            ['#fff8cc', '#ffd15c', '#ff9f1c', '#ff4d00']
+          );
+          this.showFloatingCallout(
+            rect.left + rect.width / 2,
+            rect.top - 12,
+            `🕯️ נר ${this.litCandlesCount} דולק! +${100 * this.litCandlesCount}`,
+            '#ffd15c'
+          );
+        }
+
+        this.hanukkiyahCaption.textContent = `הודלקו ${this.litCandlesCount} מתוך 8 נרות! המשך לאסוף אור!`;
+        this.audio.candleLit(this.litCandlesCount - 1);
+        this.checkHighScore();
+        this.updateHud();
+
+        // במצב רגיל: ניצחון חגיגי מיד כשמדליקים את הנר ה-8
+        if (this.mode === 'standard' && this.litCandlesCount >= 8) {
+          setTimeout(() => {
+            if (this.state === 'playing') {
+              this.endGame(true);
+            }
+          }, 650);
+        }
+      }
+
+      /**
+       * יצירת אובייקט חגיגי נופל/צף בתוך אזור המשחק
+       */
+      spawnGameObject() {
+        const cfg = DIFFICULTY_CONFIG[this.difficulty];
+        const rect = this.playfield.getBoundingClientRect();
+        if (rect.width < 60 || rect.height < 80) return;
+
+        const roll = Math.random();
+        let type = 'oil';
+
+        if (roll < cfg.windChance) {
+          type = 'wind';
+        } else if (roll < cfg.windChance + 0.28) {
+          type = 'oil';
+        } else if (roll < cfg.windChance + 0.54) {
+          type = 'sufganiyah';
+        } else if (roll < cfg.windChance + 0.78) {
+          type = 'coin';
+        } else {
+          type = 'dreidel';
+        }
+
+        const margin = 44;
+        const x = margin + Math.random() * Math.max(40, rect.width - margin * 2);
+        const y = -36;
+        const speed = cfg.fallSpeedMin + Math.random() * (cfg.fallSpeedMax - cfg.fallSpeedMin);
+
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'spawn-item flex items-center justify-center rounded-full focus:outline-none';
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.width = '58px';
+        el.style.height = '58px';
+
+        // עיצוב פנימי לאובייקט
+        if (type === 'oil') {
+          el.innerHTML = `<span class="text-4xl drop-shadow-[0_0_12px_rgba(255,204,77,0.75)]" aria-label="כד שמן">🫙</span>`;
+        } else if (type === 'sufganiyah') {
+          el.innerHTML = `<span class="text-4xl drop-shadow-[0_0_12px_rgba(255,160,90,0.7)]" aria-label="סופגנייה">🍩</span>`;
+        } else if (type === 'coin') {
+          el.innerHTML = `<span class="text-4xl drop-shadow-[0_0_12px_rgba(255,215,0,0.8)]" aria-label="מטבע שוקולד">🪙</span>`;
+        } else if (type === 'dreidel') {
+          const letters = ['נ', 'ג', 'ה', 'פ'];
+          const letter = letters[Math.floor(Math.random() * letters.length)];
+          el.innerHTML = `
+            <div class="relative flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400/30 to-indigo-700/60 border border-amber-300/70 shadow-lg">
+              <span class="text-2xl font-black text-amber-200">${letter}</span>
+            </div>
+          `;
+        } else if (type === 'wind') {
+          el.innerHTML = `
+            <div class="wind-wobble relative flex items-center justify-center w-12 h-12 rounded-full bg-sky-950/75 border border-sky-400/50 shadow-inner">
+              <span class="text-3xl" aria-label="רוח קרה">🌪️</span>
+            </div>
+          `;
+        }
+
+        const itemObj = {
+          id: this.nextItemId++,
+          type,
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 28,
+          vy: speed,
+          wobblePhase: Math.random() * Math.PI * 2,
+          el
+        };
+
+        // תמיכה מיידית בלחיצה / מגע ללא השהיית 300ms
+        const handleTap = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (this.state !== 'playing' || this.dreidelActive) return;
+          this.onItemCollected(itemObj);
+        };
+
+        el.addEventListener('pointerdown', handleTap);
+        this.playfield.appendChild(el);
+        this.items.push(itemObj);
+      }
+
+      removeItem(itemObj) {
+        const idx = this.items.findIndex(i => i.id === itemObj.id);
+        if (idx !== -1) {
+          this.items.splice(idx, 1);
+        }
+        if (itemObj.el && itemObj.el.parentNode) {
+          itemObj.el.parentNode.removeChild(itemObj.el);
+        }
+      }
+
+      onItemCollected(item) {
+        const rect = item.el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+
+        this.removeItem(item);
+
+        if (item.type === 'wind') {
+          // רוח קרה פוגעת ומחלישה את מד האור
+          this.combo = 0;
+          this.comboBanner.classList.add('hidden');
+          this.lightLevel = Math.max(0, this.lightLevel - 16);
+          this.score = Math.max(0, this.score - 25);
+          this.audio.windHit();
+          this.particles.burst(cx, cy, 16, ['#7dd3fc', '#38bdf8', '#e0f2fe']);
+          this.showFloatingCallout(cx, cy, '❄️ רוח קרה! -16% אור', '#7dd3fc');
+
+          document.body.classList.remove('shake-hit');
+          void document.body.offsetWidth;
+          document.body.classList.add('shake-hit');
+
+          this.updateHud();
+          if (this.lightLevel <= 0) {
+            this.endGame(false);
+          }
+          return;
+        }
+
+        // אובייקט טוב: עדכון קומבו
+        const now = performance.now();
+        if (now - this.lastGoodCollectTime < 1650) {
+          this.combo = Math.min(this.combo + 1, 8);
+        } else {
+          this.combo = 1;
+        }
+        this.lastGoodCollectTime = now;
+
+        if (this.combo >= 2) {
+          this.comboBanner.classList.remove('hidden');
+          this.comboCount.textContent = this.combo;
+        } else {
+          this.comboBanner.classList.add('hidden');
+        }
+
+        const cfg = DIFFICULTY_CONFIG[this.difficulty];
+        let points = 20;
+        let lightGain = 7;
+        let chargeGain = cfg.chargePerGoodItem;
+        let label = '+20';
+        let color = '#ffe07d';
+        let palette = ['#ffd15c', '#ff9f1c', '#fff7d6'];
+
+        if (item.type === 'oil') {
+          points = 45;
+          lightGain = 13;
+          chargeGain = cfg.chargePerGoodItem + 8;
+          label = `🫙 +${points} | +אור`;
+          color = '#ffd15c';
+          palette = ['#fff3b0', '#ffbe0b', '#fb5607'];
+        } else if (item.type === 'sufganiyah') {
+          points = 30;
+          lightGain = 11;
+          chargeGain = cfg.chargePerGoodItem + 3;
+          label = `🍩 +${points} | +אור`;
+          color = '#fdba74';
+          palette = ['#fed7aa', '#fb923c', '#fde047'];
+        } else if (item.type === 'coin') {
+          points = 55;
+          lightGain = 6;
+          chargeGain = cfg.chargePerGoodItem;
+          label = `🪙 +${points}!`;
+          color = '#fef08a';
+          palette = ['#fef08a', '#facc15', '#eab308'];
+        } else if (item.type === 'dreidel') {
+          points = 35;
+          lightGain = 8;
+          chargeGain = cfg.chargePerGoodItem + 5;
+          label = `🎲 +${points}!`;
+          color = '#93c5fd';
+          palette = ['#93c5fd', '#fde047', '#ffffff'];
+        }
+
+        const comboMultiplier = 1 + (this.combo - 1) * 0.15;
+        const finalPoints = Math.round(points * comboMultiplier);
+
+        this.score += finalPoints;
+        this.lightLevel = Math.min(100, this.lightLevel + lightGain);
+        this.candleCharge += chargeGain;
+
+        this.audio.collectGood(this.combo);
+        this.particles.burst(cx, cy, 18, palette);
+        this.showFloatingCallout(
+          cx,
+          cy,
+          this.combo >= 2 ? `${label} (x${this.combo})` : label,
+          color
+        );
+
+        this.checkHighScore();
+
+        // בדיקה אם התמלאה האנרגיה להדלקת הנר הבא
+        while (this.candleCharge >= 100 && this.state === 'playing') {
+          this.candleCharge -= 100;
+          this.lightNextCandle();
+        }
+
+        this.updateHud();
+      }
+
+      /**
+       * הפעלת אתגר סביבון מהיר על המסך
+       */
+      openDreidelChallenge() {
+        if (this.state !== 'playing' || this.dreidelActive) return;
+
+        const q = DREIDEL_CHALLENGES[Math.floor(Math.random() * DREIDEL_CHALLENGES.length)];
+        this.currentDreidelQuestion = q;
+        this.dreidelActive = true;
+        this.dreidelTimeLeft = this.dreidelDuration;
+
+        this.dreidelQuestion.textContent = q.title;
+        this.dreidelHint.textContent = q.hint;
+        this.dreidelOptions.innerHTML = '';
+
+        // ערבוב אפשרויות
+        const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+        shuffled.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'secondary-btn py-2.5 px-3 rounded-xl font-extrabold text-sm text-amber-100 cursor-pointer';
+          btn.textContent = opt;
+          btn.addEventListener('click', () => this.answerDreidelChallenge(opt === q.correct));
+          this.dreidelOptions.appendChild(btn);
+        });
+
+        this.dreidelTimerBar.style.width = '100%';
+        this.dreidelModal.classList.remove('hidden');
+        this.audio.dreidelSpin();
+      }
+
+      answerDreidelChallenge(isCorrect) {
+        if (!this.dreidelActive) return;
+        this.closeDreidelChallenge();
+
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight * 0.42;
+
+        if (isCorrect) {
+          this.score += 90;
+          this.lightLevel = Math.min(100, this.lightLevel + 18);
+          this.candleCharge += 45;
+          this.audio.collectGood(3);
+          this.particles.burst(cx, cy, 26, ['#ffd15c', '#60a5fa', '#fff7d6']);
+          this.showFloatingCallout(cx, cy, '🎉 סביבון מנצח! +90 נק׳ ואור!', '#ffd15c');
+          this.checkHighScore();
+
+          while (this.candleCharge >= 100 && this.state === 'playing') {
+            this.candleCharge -= 100;
+            this.lightNextCandle();
+          }
+        } else {
+          this.lightLevel = Math.max(0, this.lightLevel - 8);
+          this.audio.windHit();
+          this.showFloatingCallout(cx, cy, 'לא נורא! ממשיכים להאיר', '#fca5a5');
+        }
+
+        this.updateHud();
+        if (this.lightLevel <= 0 && this.state === 'playing') {
+          this.endGame(false);
+        }
+      }
+
+      closeDreidelChallenge() {
+        this.dreidelActive = false;
+        this.dreidelModal.classList.add('hidden');
+      }
+
+      showFloatingCallout(x, y, text, color = '#ffd15c') {
+        const el = document.createElement('div');
+        el.className = 'floating-callout text-sm sm:text-base';
+        el.style.left = `${Math.max(70, Math.min(window.innerWidth - 70, x))}px`;
+        el.style.top = `${Math.max(75, Math.min(window.innerHeight - 130, y))}px`;
+        el.style.color = color;
+        el.textContent = text;
+        document.body.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 860);
+      }
+
+      checkHighScore() {
+        if (this.score > this.highScore) {
+          this.highScore = this.score;
+          this.saveHighScore(this.highScore);
+        }
+      }
+
+      endGame(isVictory) {
+        if (this.state === 'ended') return;
+        this.state = 'ended';
+        this.closeDreidelChallenge();
+        this.comboBanner.classList.add('hidden');
+
+        const isNewRecord = this.score > 0 && this.score >= this.highScore;
+        this.checkHighScore();
+
+        if (isVictory) {
+          this.audio.victoryFanfare();
+          this.endEmoji.textContent = '🎉🕎✨';
+          this.endTitle.textContent = 'כל שמונת הנרות דולקים!';
+          this.endSubtitle.textContent = 'מלאת את החנוכייה באור גדול ושמחת חנוכה!';
+          this.particles.burst(window.innerWidth * 0.5, window.innerHeight * 0.45, 48, ['#fff3b0', '#ffd15c', '#ff9f1c', '#60a5fa']);
+        } else {
+          this.audio.gameOverSound();
+          this.endEmoji.textContent = '🕯️💨';
+          this.endTitle.textContent = 'מד האור נחלש מדי';
+          this.endSubtitle.textContent = `הצלחת להדליק ${this.litCandlesCount} נרות. נסה שוב ותפוס עוד כד שמן וסופגניות!`;
+        }
+
+        this.newRecordBadge.classList.toggle('hidden', !isNewRecord);
+        this.endScore.textContent = this.score.toLocaleString('he-IL');
+        this.endCandles.textContent = `${this.litCandlesCount} / 8`;
+        this.endHighscore.textContent = this.highScore.toLocaleString('he-IL');
+        this.endOverlay.classList.remove('hidden');
+        this.updateHud();
+      }
+
+      updateHud() {
+        const diffLabel = DIFFICULTY_CONFIG[this.difficulty].label;
+        const modeLabel = this.mode === 'standard' ? 'הדלקת 8 נרות' : 'מרתון אור';
+        this.hudModeLabel.textContent = `${modeLabel} • ${diffLabel}`;
+
+        this.hudScore.textContent = this.score.toLocaleString('he-IL');
+        this.hudHighscore.textContent = this.highScore.toLocaleString('he-IL');
+        this.startHighscore.textContent = this.highScore.toLocaleString('he-IL');
+        this.hudCandles.textContent = `${this.litCandlesCount} / 8`;
+
+        const clampedLight = Math.max(0, Math.min(100, Math.round(this.lightLevel)));
+        this.lightPercent.textContent = `${clampedLight}%`;
+        this.lightBarFill.style.width = `${clampedLight}%`;
+
+        const clampedCharge = Math.max(0, Math.min(100, Math.round(this.candleCharge)));
+        this.candleChargeFill.style.width = `${clampedCharge}%`;
+        this.nextCandleProgress.textContent =
+          this.litCandlesCount >= 8 && this.mode === 'standard'
+            ? 'כל הנרות דולקים!'
+            : `אור לנר הבא: ${clampedCharge}%`;
+
+        // עדכון סטטוס והילה חמה לפי מד האור ומספר הנרות
+        if (clampedLight >= 65) {
+          this.lightStatusBadge.textContent = 'הלהבות מאירות בעוצמה';
+          this.lightStatusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/35';
+        } else if (clampedLight >= 30) {
+          this.lightStatusBadge.textContent = 'אסוף עוד שמן וסופגניות';
+          this.lightStatusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-orange-400/20 text-orange-200 border border-orange-300/35';
+        } else {
+          this.lightStatusBadge.textContent = '⚠️ סכנת כיבוי! מהר לאסוף אור';
+          this.lightStatusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/50 animate-pulse';
+        }
+
+        const glowStrength = 0.08 + (this.litCandlesCount / 8) * 0.18 + (clampedLight / 100) * 0.1;
+        this.warmGlow.style.setProperty('--glow-alpha', glowStrength.toFixed(3));
+        if (this.hanukkiyahAura) {
+          this.hanukkiyahAura.setAttribute('fill', `rgba(255, 180, 40, ${(0.05 + (this.litCandlesCount / 8) * 0.16).toFixed(3)})`);
+        }
+      }
+
+      /**
+       * לולאת המשחק הראשית
+       */
+      startLoop() {
+        this.lastFrameTime = performance.now();
+        const tick = (now) => {
+          const rawDt = (now - this.lastFrameTime) / 1000;
+          this.lastFrameTime = now;
+          const dt = Math.min(rawDt, 0.08); // מניעת קפיצה חדה לאחר מעבר טאב
+
+          this.particles.update(dt);
+
+          if (this.state === 'playing') {
+            this.updatePlaying(dt, now);
+          }
+
+          this.rafId = requestAnimationFrame(tick);
+        };
+        this.rafId = requestAnimationFrame(tick);
+      }
+
+      updatePlaying(dt, now) {
+        const cfg = DIFFICULTY_CONFIG[this.difficulty];
+
+        // דעיכת קומבו אם חלף זמן
+        if (this.combo > 0 && now - this.lastGoodCollectTime > 1750) {
+          this.combo = 0;
+          this.comboBanner.classList.add('hidden');
+        }
+
+        // ניהול אתגר סביבון פעיל
+        if (this.dreidelActive) {
+          this.dreidelTimeLeft -= dt;
+          const ratio = Math.max(0, (this.dreidelTimeLeft / this.dreidelDuration) * 100);
+          this.dreidelTimerBar.style.width = `${ratio}%`;
+          if (this.dreidelTimeLeft <= 0) {
+            this.answerDreidelChallenge(false);
+          }
+          return;
+        }
+
+        // היחלשות הדרגתית של מד האור
+        this.lightLevel = Math.max(0, this.lightLevel - cfg.lightDrainPerSec * dt);
+        this.updateHud();
+
+        if (this.lightLevel <= 0) {
+          this.endGame(false);
+          return;
+        }
+
+        // טיימר להופעת אתגר סביבון
+        this.dreidelAccumulatorMs += dt * 1000;
+        if (this.dreidelAccumulatorMs >= cfg.dreidelIntervalMs) {
+          this.dreidelAccumulatorMs = 0;
+          this.openDreidelChallenge();
+          return;
+        }
+
+        // טיימר ליצירת אובייקטים
+        this.spawnAccumulatorMs += dt * 1000;
+        if (this.spawnAccumulatorMs >= cfg.spawnIntervalMs) {
+          this.spawnAccumulatorMs = 0;
+          this.spawnGameObject();
+        }
+
+        // עדכון מיקום אובייקטים נופלים
+        const fieldHeight = this.playfield.clientHeight;
+        const fieldWidth = this.playfield.clientWidth;
+
+        for (let i = this.items.length - 1; i >= 0; i--) {
+          const item = this.items[i];
+          item.wobblePhase += dt * 3.4;
+          item.y += item.vy * dt;
+          item.x += (item.vx + Math.sin(item.wobblePhase) * 26) * dt;
+
+          // שמירה בתוך גבולות הרוחב
+          if (item.x < 36) item.x = 36;
+          if (item.x > fieldWidth - 36) item.x = fieldWidth - 36;
+
+          item.el.style.left = `${item.x}px`;
+          item.el.style.top = `${item.y}px`;
+
+          // אם אובייקט חלף מתחת לתחתית אזור המשחק
+          if (item.y > fieldHeight + 36) {
+            if (item.type !== 'wind') {
+              // החמצת אובייקט טוב מחלישה קלות את מד האור
+              this.lightLevel = Math.max(0, this.lightLevel - 2.2);
+            }
+            this.removeItem(item);
+            if (this.lightLevel <= 0 && this.state === 'playing') {
+              this.endGame(false);
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    // אתחול המשחק לאחר טעינת העמוד
+    window.addEventListener('DOMContentLoaded', () => {
+      window.hanukkahGame = new HanukkahLightGame();
+    });
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

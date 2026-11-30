@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מערבולת הטיטאניק</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Rubik', sans-serif;
+      background-color: #020b18;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .glass-panel {
+      background: rgba(6, 20, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .ready-glow {
+      animation: pulseGold 1.4s infinite ease-in-out;
+      border-color: rgba(251, 191, 36, 0.85) !important;
+    }
+
+    @keyframes pulseGold {
+      0%, 100% {
+        box-shadow: 0 0 14px rgba(251, 191, 36, 0.35), inset 0 0 8px rgba(251, 191, 36, 0.2);
+      }
+      50% {
+        box-shadow: 0 0 28px rgba(251, 191, 36, 0.75), inset 0 0 14px rgba(251, 191, 36, 0.35);
+      }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .float-slow {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="relative w-full h-full overflow-hidden">
+    <!-- קנבס המשחק -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- ממשק עליון (HUD) -->
+    <div id="hudLayer" class="pointer-events-none absolute top-0 inset-x-0 z-20 p-3 sm:p-4 flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- נתוני מערבולת וניקוד -->
+        <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 glass-panel rounded-2xl px-3 py-2">
+          <div class="flex flex-col">
+            <span class="text-[11px] text-sky-300 font-semibold leading-tight">ניקוד</span>
+            <span id="scoreValue" class="text-base sm:text-xl font-extrabold text-white leading-tight">0</span>
+          </div>
+          <div class="h-7 w-px bg-sky-400/20"></div>
+          <div class="flex flex-col">
+            <span class="text-[11px] text-cyan-300 font-semibold leading-tight">גודל מערבולת</span>
+            <span id="sizeValue" class="text-base sm:text-xl font-extrabold text-cyan-300 leading-tight">1.0x</span>
+          </div>
+          <div class="h-7 w-px bg-sky-400/20"></div>
+          <div class="flex flex-col">
+            <span class="text-[11px] text-amber-300 font-semibold leading-tight">נבלעו</span>
+            <span id="eatenValue" class="text-base sm:text-xl font-extrabold text-amber-300 leading-tight">0</span>
+          </div>
+        </div>
+
+        <!-- מד התקדמות לבליעת הטיטאניק -->
+        <div id="progressCard" class="glass-panel rounded-2xl px-3.5 py-2 flex-1 min-w-[190px] max-w-md transition-all">
+          <div class="flex items-center justify-between text-xs font-bold mb-1">
+            <span id="progressTitle" class="text-sky-100">מוכנות לבליעת הטיטאניק</span>
+            <span id="progressPercent" class="text-amber-300">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900/90 rounded-full overflow-hidden border border-sky-400/20">
+            <div id="progressBar" class="h-full w-0 rounded-full bg-gradient-to-l from-amber-400 via-cyan-400 to-sky-500 transition-all duration-150"></div>
+          </div>
+        </div>
+
+        <!-- שעון וכפתורי שליטה מהירים -->
+        <div class="pointer-events-auto flex items-center gap-2">
+          <div class="glass-panel rounded-2xl px-3 py-2 flex flex-col items-center min-w-[74px]">
+            <span class="text-[10px] text-sky-300 font-semibold leading-tight">זמן שנותר</span>
+            <span id="timerValue" class="text-base sm:text-lg font-black text-white leading-tight">02:00</span>
+          </div>
+
+          <button id="soundBtn" type="button" aria-label="השתק או הפעל סאונד" class="pointer-events-auto glass-panel hover:bg-sky-900/60 active:scale-95 transition rounded-2xl p-2.5 text-sky-200">
+            <svg id="soundOnSvg" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+            </svg>
+            <svg id="soundOffSvg" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+            </svg>
+          </button>
+
+          <button id="restartBtn" type="button" aria-label="התחל מחדש" class="pointer-events-auto glass-panel hover:bg-sky-900/60 active:scale-95 transition rounded-2xl p-2.5 text-sky-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.49 9A9 9 0 005.64 5.64L4 4m16 16l-1.64-1.64A9 9 0 013.51 15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- מצפן מיקום הטיטאניק והודעות סטטוס -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="compassBox" class="hidden glass-panel rounded-full px-3.5 py-1.5 flex items-center gap-2 text-xs sm:text-sm font-bold">
+          <span id="compassArrow" class="inline-block text-amber-400 text-base transition-transform duration-75">➤</span>
+          <span id="compassLabel" class="text-sky-100">מאתר את הטיטאניק...</span>
+        </div>
+
+        <div id="toastBanner" class="opacity-0 transition-opacity duration-300 glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold text-amber-200 mx-auto">
+          הודעת מערכת
+        </div>
+      </div>
+    </div>
+
+    <!-- מדד כוח שאיבה ייעודי כשקרובים לטיטאניק -->
+    <div id="pullMeterWrap" class="hidden pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-20 w-[min(90vw,380px)] glass-panel rounded-2xl p-3 border border-amber-400/50">
+      <div class="flex items-center justify-between text-xs font-extrabold mb-1.5">
+        <span class="text-amber-300">כוח שאיבת הטיטאניק</span>
+        <span id="pullPercentText" class="text-white">0%</span>
+      </div>
+      <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-amber-300/30">
+        <div id="pullBarFill" class="h-full w-0 rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-rose-500 transition-all duration-75"></div>
+      </div>
+      <p id="pullHintText" class="text-[11px] text-sky-200 mt-1 text-center">הישאר קרוב לטיטאניק כדי לגרור אותה אל המערבולת!</p>
+    </div>
+
+    <!-- מסך פתיחה -->
+    <div id="startOverlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center border border-sky-400/30">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-amber-500/20 border border-cyan-300/30 mb-4 float-slow">
+          <svg class="w-9 h-9 text-cyan-300" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M32 10c14 0 22 9 22 20 0 11-10 24-22 24S10 43 10 32c0-9 7-16 16-16 7 0 12 5 12 11 0 5-4 9-9 9-4 0-7-3-7-6" stroke-linecap="round" />
+          </svg>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight mb-2">
+          מערבולת <span class="text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-cyan-300 to-sky-400">הטיטאניק</span>
+        </h1>
+        <p class="text-sky-200/90 text-sm sm:text-base leading-relaxed mb-5">
+          הפוך למערבולת אוקיינוס אדירה, שאב חביות, סירות, קרחונים ואוניות כדי לגדול, ובסופו של דבר משוך ובלע את הטיטאניק הענקית אל המעמקים!
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-right mb-6">
+          <div class="bg-slate-900/70 border border-sky-400/15 rounded-2xl p-3">
+            <div class="text-xs font-extrabold text-cyan-300 mb-0.5">שליטה חופשית</div>
+            <div class="text-xs text-slate-300">הזז עם העכבר, מגע או מקשי החצים / WASD</div>
+          </div>
+          <div class="bg-slate-900/70 border border-sky-400/15 rounded-2xl p-3">
+            <div class="text-xs font-extrabold text-amber-300 mb-0.5">גדל וצבור כוח</div>
+            <div class="text-xs text-slate-300">כל עצם שנבלע מגדיל את הרדיוס ועוצמת השאיבה</div>
+          </div>
+          <div class="bg-slate-900/70 border border-sky-400/15 rounded-2xl p-3">
+            <div class="text-xs font-extrabold text-rose-300 mb-0.5">היעד הסופי</div>
+            <div class="text-xs text-slate-300">הגע ל-100% ושקע את הטיטאניק לפני שייגמר הזמן</div>
+          </div>
+        </div>
+
+        <button id="startBtn" type="button" class="w-full py-3.5 px-6 rounded-2xl font-black text-lg text-slate-950 bg-gradient-to-r from-amber-300 via-cyan-300 to-sky-400 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-cyan-500/25 cursor-pointer">
+          התחל לשאוב את האוקיינוס
+        </button>
+      </div>
+    </div>
+
+    <!-- מסך סיום (ניצחון / הפסד) -->
+    <div id="endOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-7 text-center border border-sky-400/30">
+        <div id="endBadge" class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold mb-3 bg-amber-400/20 text-amber-300 border border-amber-400/30">
+          הישג ימי
+        </div>
+        <h2 id="endTitle" class="text-2xl sm:text-3xl font-black text-white mb-2">הטיטאניק נבלעה!</h2>
+        <p id="endSubtitle" class="text-sm text-sky-200 mb-5">המערבולת שלך שלטה באוקיינוס כולו.</p>
+
+        <div class="grid grid-cols-3 gap-2.5 mb-6">
+          <div class="bg-slate-900/75 rounded-2xl p-3 border border-sky-400/15">
+            <div class="text-[11px] text-sky-300 font-semibold">ניקוד סופי</div>
+            <div id="finalScore" class="text-lg font-black text-white mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900/75 rounded-2xl p-3 border border-sky-400/15">
+            <div class="text-[11px] text-cyan-300 font-semibold">גודל שיא</div>
+            <div id="finalSize" class="text-lg font-black text-cyan-300 mt-0.5">1.0x</div>
+          </div>
+          <div class="bg-slate-900/75 rounded-2xl p-3 border border-sky-400/15">
+            <div class="text-[11px] text-amber-300 font-semibold">עצמים נבלעו</div>
+            <div id="finalEaten" class="text-lg font-black text-amber-300 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <button id="playAgainBtn" type="button" class="w-full py-3.5 px-6 rounded-2xl font-black text-base text-slate-950 bg-gradient-to-r from-amber-300 via-cyan-300 to-sky-400 hover:brightness-110 active:scale-[0.99] transition cursor-pointer">
+          שחק שוב
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- קונפיגורציית עולם ומשחק ---
+      const WORLD_SIZE = 3400;
+      const INITIAL_RADIUS = 38;
+      const TARGET_RADIUS = 138; // רדיוס מערבולת מלא (100%) המאפשר בליעה מלאה ומהירה של הטיטאניק
+      const ROUND_DURATION = 120; // שניות
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        scoreValue: document.getElementById('scoreValue'),
+        sizeValue: document.getElementById('sizeValue'),
+        eatenValue: document.getElementById('eatenValue'),
+        progressCard: document.getElementById('progressCard'),
+        progressTitle: document.getElementById('progressTitle'),
+        progressPercent: document.getElementById('progressPercent'),
+        progressBar: document.getElementById('progressBar'),
+        timerValue: document.getElementById('timerValue'),
+        compassBox: document.getElementById('compassBox'),
+        compassArrow: document.getElementById('compassArrow'),
+        compassLabel: document.getElementById('compassLabel'),
+        toastBanner: document.getElementById('toastBanner'),
+        pullMeterWrap: document.getElementById('pullMeterWrap'),
+        pullPercentText: document.getElementById('pullPercentText'),
+        pullBarFill: document.getElementById('pullBarFill'),
+        pullHintText: document.getElementById('pullHintText'),
+        startOverlay: document.getElementById('startOverlay'),
+        endOverlay: document.getElementById('endOverlay'),
+        startBtn: document.getElementById('startBtn'),
+        playAgainBtn: document.getElementById('playAgainBtn'),
+        restartBtn: document.getElementById('restartBtn'),
+        soundBtn: document.getElementById('soundBtn'),
+        soundOnSvg: document.getElementById('soundOnSvg'),
+        soundOffSvg: document.getElementById('soundOffSvg'),
+        endBadge: document.getElementById('endBadge'),
+        endTitle: document.getElementById('endTitle'),
+        endSubtitle: document.getElementById('endSubtitle'),
+        finalScore: document.getElementById('finalScore'),
+        finalSize: document.getElementById('finalSize'),
+        finalEaten: document.getElementById('finalEaten')
+      };
+
+      // --- מערכת סאונד Web Audio API (ללא קבצים חיצוניים) ---
+      const audioCtxHolder = { ctx: null, muted: false };
+
+      function ensureAudio() {
+        if (audioCtxHolder.muted) return null;
+        try {
+          if (!audioCtxHolder.ctx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtxHolder.ctx = new AudioContextClass();
+            }
+          }
+          if (audioCtxHolder.ctx && audioCtxHolder.ctx.state === 'suspended') {
+            audioCtxHolder.ctx.resume();
+          }
+          return audioCtxHolder.ctx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playSwallowTone(pitchMultiplier = 1) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        try {
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          const baseFreq = 190 * Math.min(2.2, Math.max(0.6, pitchMultiplier));
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.9, now + 0.14);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        } catch (err) {
+          // התעלמות משגיאת אודיו בדפדפנים מגבילים
+        }
+      }
+
+      function playVictoryFanfare() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        try {
+          const notes = [261.63, 329.63, 392.0, 523.25];
+          notes.forEach((freq, idx) => {
+            const now = ac.currentTime + idx * 0.12;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now);
+            osc.stop(now + 0.38);
+          });
+        } catch (err) {}
+      }
+
+      // --- מצב המשחק ---
+      const state = {
+        phase: 'menu', // 'menu' | 'playing' | 'won' | 'lost'
+        score: 0,
+        eatenCount: 0,
+        timeLeft: ROUND_DURATION,
+        elapsed: 0,
+        camera: { x: WORLD_SIZE * 0.5, y: WORLD_SIZE * 0.5, shake: 0 },
+        pointer: { active: false, screenX: 0, screenY: 0 },
+        keys: new Set(),
+        player: {
+          x: WORLD_SIZE * 0.5,
+          y: WORLD_SIZE * 0.5,
+          vx: 0,
+          vy: 0,
+          radius: INITIAL_RADIUS,
+          spinAngle: 0
+        },
+        items: [],
+        particles: [],
+        ripples: [],
+        titanic: null,
+        toastTimer: null,
+        announcedFullPower: false,
+        announcedNearTitanic: false
+      };
+
+      // --- הגדרות סוגי עצמים לשאיבה ---
+      const ITEM_TYPES = [
+        {
+          kind: 'buoy',
+          name: 'מצוף',
+          radius: 13,
+          requiredRadius: 38,
+          growth: 1.5,
+          points: 35,
+          color: '#f97316'
+        },
+        {
+          kind: 'barrel',
+          name: 'חבית צפה',
+          radius: 15,
+          requiredRadius: 38,
+          growth: 1.8,
+          points: 45,
+          color: '#b45309'
+        },
+        {
+          kind: 'rowboat',
+          name: 'סירת משוטים',
+          radius: 23,
+          requiredRadius: 44,
+          growth: 3.1,
+          points: 90,
+          color: '#eab308'
+        },
+        {
+          kind: 'iceberg',
+          name: 'קרחון צף',
+          radius: 32,
+          requiredRadius: 56,
+          growth: 4.8,
+          points: 160,
+          color: '#67e8f9'
+        },
+        {
+          kind: 'yacht',
+          name: 'יאכטה',
+          radius: 38,
+          requiredRadius: 72,
+          growth: 6.8,
+          points: 260,
+          color: '#f8fafc'
+        },
+        {
+          kind: 'cargo',
+          name: 'ספינת משא',
+          radius: 52,
+          requiredRadius: 94,
+          growth: 10.2,
+          points: 450,
+          color: '#dc2626'
+        }
+      ];
+
+      function showToast(msg, duration = 2600) {
+        if (!ui.toastBanner) return;
+        ui.toastBanner.textContent = msg;
+        ui.toastBanner.classList.remove('opacity-0');
+        ui.toastBanner.classList.add('opacity-100');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          ui.toastBanner.classList.remove('opacity-100');
+          ui.toastBanner.classList.add('opacity-0');
+        }, duration);
+      }
+
+      function createItem(typeDef, nearCenterAvoid = true) {
+        let x = 220 + Math.random() * (WORLD_SIZE - 440);
+        let y = 220 + Math.random() * (WORLD_SIZE - 440);
+
+        if (nearCenterAvoid) {
+          const distFromCenter = Math.hypot(x - WORLD_SIZE * 0.5, y - WORLD_SIZE * 0.5);
+          if (distFromCenter < 240) {
+            const angle = Math.random() * Math.PI * 2;
+            x = WORLD_SIZE * 0.5 + Math.cos(angle) * (260 + Math.random() * 500);
+            y = WORLD_SIZE * 0.5 + Math.sin(angle) * (260 + Math.random() * 500);
+          }
+        }
+
+        return {
+          ...typeDef,
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 14,
+          vy: (Math.random() - 0.5) * 14,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.8,
+          suckedScale: 1,
+          suckedAlpha: 1,
+          beingSwallowed: false,
+          swallowProgress: 0
+        };
+      }
+
+      function createTitanic() {
+        // מיקום הטיטאניק בחלק העליון-מזרחי של האוקיינוס כדי לעודד חקירה ושאיבת עצמים בדרך
+        return {
+          x: WORLD_SIZE * 0.72,
+          y: WORLD_SIZE * 0.3,
+          vx: 0,
+          vy: 0,
+          angle: -0.22,
+          length: 250,
+          width: 68,
+          pullProgress: 0, // 0 עד 1
+          swallowed: false,
+          sinkScale: 1,
+          sinkAlpha: 1,
+          tilt: 0
+        };
+      }
+
+      function populateWorld() {
+        state.items = [];
+        state.particles = [];
+        state.ripples = [];
+
+        const counts = {
+          buoy: 42,
+          barrel: 34,
+          rowboat: 26,
+          iceberg: 22,
+          yacht: 16,
+          cargo: 12
+        };
+
+        ITEM_TYPES.forEach((t) => {
+          const total = counts[t.kind] || 15;
+          for (let i = 0; i < total; i++) {
+            state.items.push(createItem(t, i < 12));
+          }
+        });
+
+        state.titanic = createTitanic();
+      }
+
+      function resetGame() {
+        state.score = 0;
+        state.eatenCount = 0;
+        state.timeLeft = ROUND_DURATION;
+        state.elapsed = 0;
+        state.announcedFullPower = false;
+        state.announcedNearTitanic = false;
+
+        state.player.x = WORLD_SIZE * 0.5;
+        state.player.y = WORLD_SIZE * 0.5;
+        state.player.vx = 0;
+        state.player.vy = 0;
+        state.player.radius = INITIAL_RADIUS;
+        state.player.spinAngle = 0;
+
+        state.camera.x = state.player.x;
+        state.camera.y = state.player.y;
+        state.camera.shake = 0;
+
+        populateWorld();
+        updateHUD();
+      }
+
+      function startGame() {
+        ensureAudio();
+        resetGame();
+        state.phase = 'playing';
+        if (ui.startOverlay) ui.startOverlay.classList.add('hidden');
+        if (ui.endOverlay) ui.endOverlay.classList.add('hidden');
+        showToast('הזז את המערבולת ושאב עצמים קטנים כדי לגדול!', 3200);
+      }
+
+      function endGame(won) {
+        if (state.phase === 'won' || state.phase === 'lost') return;
+        state.phase = won ? 'won' : 'lost';
+        if (ui.pullMeterWrap) ui.pullMeterWrap.classList.add('hidden');
+
+        if (won) {
+          playVictoryFanfare();
+          if (ui.endBadge) {
+            ui.endBadge.textContent = 'ניצחון מוחץ!';
+            ui.endBadge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold mb-3 bg-amber-400/20 text-amber-300 border border-amber-400/40';
+          }
+          if (ui.endTitle) ui.endTitle.textContent = 'הטיטאניק נבלעה במעמקים!';
+          if (ui.endSubtitle) ui.endSubtitle.textContent = 'המערבולת הענקית שלך הכניעה את הספינה האגדית ושאבה אותה פנימה.';
+        } else {
+          if (ui.endBadge) {
+            ui.endBadge.textContent = 'הזמן אזל';
+            ui.endBadge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold mb-3 bg-rose-500/20 text-rose-300 border border-rose-500/40';
+          }
+          if (ui.endTitle) ui.endTitle.textContent = 'הטיטאניק נותרה על פני המים';
+          if (ui.endSubtitle) ui.endSubtitle.textContent = 'נסה לשאוב יותר עצמים במהירות כדי להגדיל את המערבולת ולבלוע את הטיטאניק.';
+        }
+
+        if (ui.finalScore) ui.finalScore.textContent = Math.floor(state.score).toLocaleString('he-IL');
+        if (ui.finalSize) ui.finalSize.textContent = `${(state.player.radius / INITIAL_RADIUS).toFixed(1)}x`;
+        if (ui.finalEaten) ui.finalEaten.textContent = state.eatenCount.toLocaleString('he-IL');
+
+        if (ui.endOverlay) ui.endOverlay.classList.remove('hidden');
+      }
+
+      // --- התאמת גודל קנבס ---
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // --- קלט עכבר, מגע ומקלדת ---
+      window.addEventListener('resize', resizeCanvas);
+
+      canvas.addEventListener('pointerdown', (e) => {
+        ensureAudio();
+        state.pointer.active = true;
+        state.pointer.screenX = e.clientX;
+        state.pointer.screenY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!state.pointer.active) {
+          // אפשר לעקוב אחרי העכבר גם כשהכפתור לא לחוץ בדסקטופ אם רוצים, אך נפעיל מעקב עדין כשהוא זז בתוך הקנבס
+          if (e.pointerType === 'mouse' && state.phase === 'playing') {
+            state.pointer.active = true;
+            state.pointer.screenX = e.clientX;
+            state.pointer.screenY = e.clientY;
+          }
+          return;
+        }
+        state.pointer.screenX = e.clientX;
+        state.pointer.screenY = e.clientY;
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (e.pointerType !== 'mouse') {
+          state.pointer.active = false;
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
+          e.preventDefault();
+          state.keys.add(key);
+          state.pointer.active = false; // מקלדת מקבלת עדיפות כשלוחצים עליה
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        state.keys.delete(e.key.toLowerCase());
+      });
+
+      if (ui.startBtn) ui.startBtn.addEventListener('click', startGame);
+      if (ui.playAgainBtn) ui.playAgainBtn.addEventListener('click', startGame);
+
+      if (ui.restartBtn) {
+        ui.restartBtn.addEventListener('click', () => {
+          ensureAudio();
+          if (state.phase === 'playing' || state.phase === 'won' || state.phase === 'lost') {
+            startGame();
+          } else if (ui.startOverlay) {
+            ui.startOverlay.classList.remove('hidden');
+          }
+        });
+      }
+
+      if (ui.soundBtn) {
+        ui.soundBtn.addEventListener('click', () => {
+          audioCtxHolder.muted = !audioCtxHolder.muted;
+          if (ui.soundOnSvg) ui.soundOnSvg.classList.toggle('hidden', audioCtxHolder.muted);
+          if (ui.soundOffSvg) ui.soundOffSvg.classList.toggle('hidden', !audioCtxHolder.muted);
+          if (!audioCtxHolder.muted) ensureAudio();
+        });
+      }
+
+      // --- יצירת חלקיקי מים וקצף ---
+      function spawnSplash(x, y, count = 10, color = '#bae6fd') {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 35 + Math.random() * 140;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.45,
+            maxLife: 0.9,
+            size: 2 + Math.random() * 4,
+            color
+          });
+        }
+      }
+
+      // --- עדכון פיזיקה ומשחק ---
+      function updatePlayer(dt) {
+        const p = state.player;
+        let moveX = 0;
+        let moveY = 0;
+
+        if (state.keys.has('arrowleft') || state.keys.has('a')) moveX -= 1;
+        if (state.keys.has('arrowright') || state.keys.has('d')) moveX += 1;
+        if (state.keys.has('arrowup') || state.keys.has('w')) moveY -= 1;
+        if (state.keys.has('arrowdown') || state.keys.has('s')) moveY += 1;
+
+        if (moveX !== 0 || moveY !== 0) {
+          const len = Math.hypot(moveX, moveY);
+          moveX /= len;
+          moveY /= len;
+        } else if (state.pointer.active) {
+          const viewW = window.innerWidth;
+          const viewH = window.innerHeight;
+          const worldTargetX = state.camera.x - viewW * 0.5 + state.pointer.screenX;
+          const worldTargetY = state.camera.y - viewH * 0.5 + state.pointer.screenY;
+          const dx = worldTargetX - p.x;
+          const dy = worldTargetY - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 10) {
+            const factor = Math.min(1, dist / 140);
+            moveX = (dx / dist) * factor;
+            moveY = (dy / dist) * factor;
+          }
+        }
+
+        // מהירות מתואמת לגודל המערבולת
+        const sizeRatio = (p.radius - INITIAL_RADIUS) / (TARGET_RADIUS - INITIAL_RADIUS);
+        const maxSpeed = 350 - sizeRatio * 95;
+        const accel = 1450;
+
+        p.vx += moveX * accel * dt;
+        p.vy += moveY * accel * dt;
+
+        // חיכוך מים חלק
+        const damping = Math.exp(-5.2 * dt);
+        p.vx *= damping;
+        p.vy *= damping;
+
+        const curSpeed = Math.hypot(p.vx, p.vy);
+        if (curSpeed > maxSpeed) {
+          p.vx = (p.vx / curSpeed) * maxSpeed;
+          p.vy = (p.vy / curSpeed) * maxSpeed;
+        }
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // שמירה בתוך גבולות האוקיינוס
+        const margin = p.radius + 40;
+        p.x = Math.max(margin, Math.min(WORLD_SIZE - margin, p.x));
+        p.y = Math.max(margin, Math.min(WORLD_SIZE - margin, p.y));
+
+        // מהירות סיבוב המערבולת
+        p.spinAngle += (5.2 + sizeRatio * 3.5) * dt;
+
+        // טבעות גלים אקראיות סביב המערבולת
+        if (Math.random() < dt * 7) {
+          state.ripples.push({
+            x: p.x,
+            y: p.y,
+            r: p.radius * 0.65,
+            maxR: p.radius * 2.2,
+            alpha: 0.35
+          });
+        }
+      }
+
+      function updateItems(dt) {
+        const p = state.player;
+        const pullRange = p.radius * 3.3;
+
+        for (let i = state.items.length - 1; i >= 0; i--) {
+          const item = state.items[i];
+
+          if (item.beingSwallowed) {
+            item.swallowProgress += dt * 3.4;
+            const toCenterX = p.x - item.x;
+            const toCenterY = p.y - item.y;
+            item.x += toCenterX * Math.min(1, dt * 11);
+            item.y += toCenterY * Math.min(1, dt * 11);
+            item.angle += 11 * dt;
+            item.suckedScale = Math.max(0.05, 1 - item.swallowProgress);
+            item.suckedAlpha = Math.max(0, 1 - item.swallowProgress);
+
+            if (item.swallowProgress >= 1) {
+              // השלמת בליעה
+              const oldRadius = p.radius;
+              p.radius = Math.min(TARGET_RADIUS, p.radius + item.growth);
+              const actualGrowth = p.radius - oldRadius;
+
+              state.eatenCount += 1;
+              state.score += Math.round(item.points * (1 + actualGrowth * 0.08));
+              state.camera.shake = Math.min(14, state.camera.shake + item.radius * 0.14);
+              spawnSplash(p.x, p.y, 12, item.color);
+              playSwallowTone(1.45 - item.radius / 95);
+
+              if (p.radius >= TARGET_RADIUS && !state.announcedFullPower) {
+                state.announcedFullPower = true;
+                showToast('המערבולת הגיעה לעוצמה מקסימלית! מצא את הטיטאניק ובלע אותה!', 4200);
+              }
+
+              // החלפת העצם בעצם חדש באוקיינוס
+              const baseType = ITEM_TYPES.find((t) => t.kind === item.kind) || ITEM_TYPES[0];
+              state.items[i] = createItem(baseType, true);
+              updateHUD();
+            }
+            continue;
+          }
+
+          // תנועה עדינה במים
+          item.x += item.vx * dt;
+          item.y += item.vy * dt;
+          item.angle += item.spin * dt;
+
+          if (item.x < 120 || item.x > WORLD_SIZE - 120) item.vx *= -1;
+          if (item.y < 120 || item.y > WORLD_SIZE - 120) item.vy *= -1;
+
+          // בדיקת יכולת בליעה לפי רדיוס המערבולת
+          const canEat = p.radius >= item.requiredRadius;
+          const dx = p.x - item.x;
+          const dy = p.y - item.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (canEat && dist < pullRange) {
+            // משיכה ספירלית אל לב המערבולת
+            const strength = (1 - dist / pullRange) * (360 + p.radius * 2.2);
+            const nx = dx / Math.max(1, dist);
+            const ny = dy / Math.max(1, dist);
+            // רכיב משיקי לסיבוב ספירלי
+            const tx = -ny;
+            const ty = nx;
+
+            item.x += (nx * strength + tx * strength * 0.45) * dt;
+            item.y += (ny * strength + ty * strength * 0.45) * dt;
+            item.angle += 5.5 * dt;
+
+            if (dist < p.radius * 0.72) {
+              item.beingSwallowed = true;
+              item.swallowProgress = 0;
+            }
+          }
+        }
+      }
+
+      function updateTitanic(dt) {
+        const t = state.titanic;
+        const p = state.player;
+        if (!t || t.swallowed) return;
+
+        // תנועה איטית ואצילית של הטיטאניק באוקיינוס
+        t.x += Math.cos(t.angle) * 14 * dt;
+        t.y += Math.sin(t.angle) * 14 * dt;
+
+        // שמירה על הטיטאניק בתוך האוקיינוס
+        const pad = 340;
+        if (t.x < pad || t.x > WORLD_SIZE - pad || t.y < pad || t.y > WORLD_SIZE - pad) {
+          const toCenterAngle = Math.atan2(WORLD_SIZE * 0.5 - t.y, WORLD_SIZE * 0.5 - t.x);
+          t.angle = toCenterAngle;
+        }
+
+        const dx = p.x - t.x;
+        const dy = p.y - t.y;
+        const dist = Math.hypot(dx, dy);
+
+        const readyToSwallowTitanic = p.radius >= TARGET_RADIUS * 0.92; // מאפשר להתחיל לשאוב כשהמערבולת גדולה מספיק
+        const influenceRadius = p.radius * 3.4 + 130;
+
+        if (dist < influenceRadius && !state.announcedNearTitanic) {
+          state.announcedNearTitanic = true;
+          if (readyToSwallowTitanic) {
+            showToast('הטיטאניק בטווח שאיבה! הישאר לידה כדי לגרור אותה פנימה!', 3400);
+          } else {
+            showToast('הטיטאניק קרובה! הגדל עוד את המערבולת כדי למשוך אותה בעוצמה!', 3400);
+          }
+        }
+
+        const showMeter = dist < influenceRadius + 180;
+        if (ui.pullMeterWrap) {
+          ui.pullMeterWrap.classList.toggle('hidden', !showMeter);
+        }
+
+        if (dist < influenceRadius && readyToSwallowTitanic) {
+          const closeness = Math.max(0.25, 1 - dist / influenceRadius);
+          const sizeBonus = Math.max(0.65, p.radius / TARGET_RADIUS);
+          const pullRate = 0.24 * closeness * sizeBonus;
+
+          t.pullProgress = Math.min(1, t.pullProgress + pullRate * dt);
+
+          // משיכת הספינה אל עבר המערבולת וסיבוב הדרגתי
+          const nx = dx / Math.max(1, dist);
+          const ny = dy / Math.max(1, dist);
+          const pullSpeed = 45 + t.pullProgress * 155;
+          t.x += nx * pullSpeed * dt;
+          t.y += ny * pullSpeed * dt;
+          t.angle += (0.4 + t.pullProgress * 2.8) * dt;
+          t.tilt = t.pullProgress * 0.45;
+          t.sinkScale = Math.max(0.18, 1 - t.pullProgress * 0.78);
+          t.sinkAlpha = Math.max(0.25, 1 - t.pullProgress * 0.65);
+
+          state.camera.shake = Math.max(state.camera.shake, 3 + t.pullProgress * 9);
+
+          if (Math.random() < dt * 22) {
+            spawnSplash(t.x + (Math.random() - 0.5) * 110, t.y + (Math.random() - 0.5) * 40, 2, '#f8fafc');
+          }
+
+          if (ui.pullPercentText) ui.pullPercentText.textContent = `${Math.round(t.pullProgress * 100)}%`;
+          if (ui.pullBarFill) ui.pullBarFill.style.width = `${Math.round(t.pullProgress * 100)}%`;
+          if (ui.pullHintText) ui.pullHintText.textContent = 'המערבולת גוררת את הטיטאניק אל המעמקים!';
+
+          // בליעה מלאה!
+          if (t.pullProgress >= 1 || dist < p.radius * 0.65) {
+            t.swallowed = true;
+            state.eatenCount += 1;
+            state.score += 5000 + Math.round(state.timeLeft * 25);
+            state.camera.shake = 18;
+            spawnSplash(p.x, p.y, 45, '#fde68a');
+            updateHUD();
+            setTimeout(() => endGame(true), 550);
+          }
+        } else {
+          // התאוששות איטית אם מתרחקים או אם המערבולת עדיין קטנה מדי
+          t.pullProgress = Math.max(0, t.pullProgress - dt * 0.14);
+          t.tilt = t.pullProgress * 0.45;
+          t.sinkScale = Math.max(0.18, 1 - t.pullProgress * 0.78);
+          t.sinkAlpha = Math.max(0.25, 1 - t.pullProgress * 0.65);
+
+          if (ui.pullPercentText) ui.pullPercentText.textContent = `${Math.round(t.pullProgress * 100)}%`;
+          if (ui.pullBarFill) ui.pullBarFill.style.width = `${Math.round(t.pullProgress * 100)}%`;
+          if (ui.pullHintText) {
+            ui.pullHintText.textContent = readyToSwallowTitanic
+              ? 'התקרב לטיטאניק כדי להפעיל שאיבה מלאה!'
+              : 'הגדל עוד את המערבולת כדי להשיג כוח שאיבה מספיק!';
+          }
+        }
+      }
+
+      function updateParticlesAndRipples(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= Math.exp(-3 * dt);
+          pt.vy *= Math.exp(-3 * dt);
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          const rp = state.ripples[i];
+          rp.r += 58 * dt;
+          rp.alpha -= 0.26 * dt;
+          if (rp.alpha <= 0 || rp.r >= rp.maxR) {
+            state.ripples.splice(i, 1);
+          }
+        }
+
+        if (state.camera.shake > 0) {
+          state.camera.shake = Math.max(0, state.camera.shake - 28 * dt);
+        }
+      }
+
+      function updateCamera(dt) {
+        const lerp = 1 - Math.exp(-7.5 * dt);
+        state.camera.x += (state.player.x - state.camera.x) * lerp;
+        state.camera.y += (state.player.y - state.camera.y) * lerp;
+      }
+
+      function updateHUD() {
+        if (ui.scoreValue) {
+          ui.scoreValue.textContent = Math.floor(state.score).toLocaleString('he-IL');
+        }
+        if (ui.sizeValue) {
+          ui.sizeValue.textContent = `${(state.player.radius / INITIAL_RADIUS).toFixed(1)}x`;
+        }
+        if (ui.eatenValue) {
+          ui.eatenValue.textContent = state.eatenCount.toLocaleString('he-IL');
+        }
+
+        const span = Math.max(1, TARGET_RADIUS - INITIAL_RADIUS);
+        const pct = Math.max(0, Math.min(100, ((state.player.radius - INITIAL_RADIUS) / span) * 100));
+
+        if (ui.progressPercent) {
+          ui.progressPercent.textContent = `${Math.floor(pct)}%`;
+        }
+        if (ui.progressBar) {
+          ui.progressBar.style.width = `${pct}%`;
+        }
+
+        const isReady = pct >= 92;
+        if (ui.progressCard) {
+          ui.progressCard.classList.toggle('ready-glow', isReady);
+        }
+        if (ui.progressTitle) {
+          ui.progressTitle.textContent = isReady
+            ? 'כוח מלא! שאב את הטיטאניק עכשיו!'
+            : 'מוכנות לבליעת הטיטאניק';
+          ui.progressTitle.className = isReady ? 'text-amber-300 font-extrabold' : 'text-sky-100';
+        }
+
+        const secTotal = Math.max(0, Math.ceil(state.timeLeft));
+        const mins = Math.floor(secTotal / 60);
+        const secs = secTotal % 60;
+        if (ui.timerValue) {
+          ui.timerValue.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          ui.timerValue.classList.toggle('text-rose-400', secTotal <= 20 && state.phase === 'playing');
+          ui.timerValue.classList.toggle('text-white', !(secTotal <= 20 && state.phase === 'playing'));
+        }
+
+        // מצפן הטיטאניק
+        if (ui.compassBox && ui.compassArrow && ui.compassLabel) {
+          if (state.phase === 'playing' && state.titanic && !state.titanic.swallowed) {
+            ui.compassBox.classList.remove('hidden');
+            const dx = state.titanic.x - state.player.x;
+            const dy = state.titanic.y - state.player.y;
+            const dist = Math.hypot(dx, dy);
+            const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+            ui.compassArrow.style.transform = `rotate(${deg}deg)`;
+            const approxM = Math.max(15, Math.round(dist / 7));
+            ui.compassLabel.textContent = isReady
+              ? `הטיטאניק במרחק ~${approxM} מ' — מוכן לשאיבה!`
+              : `הטיטאניק במרחק ~${approxM} מ'`;
+          } else {
+            ui.compassBox.classList.add('hidden');
+          }
+        }
+      }
+
+      // --- ציור האוקיינוס, העצמים, הטיטאניק והמערבולת ---
+      function drawOcean(viewW, viewH) {
+        const grad = ctx.createRadialGradient(
+          viewW * 0.5,
+          viewH * 0.5,
+          40,
+          viewW * 0.5,
+          viewH * 0.5,
+          Math.max(viewW, viewH) * 0.78
+        );
+        grad.addColorStop(0, '#0c4a6e');
+        grad.addColorStop(0.55, '#072f49');
+        grad.addColorStop(1, '#021324');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // גלי מים וקווים עדינים במרחב העולם
+        const gridStep = 180;
+        const startX = Math.floor((state.camera.x - viewW * 0.5) / gridStep) * gridStep;
+        const startY = Math.floor((state.camera.y - viewH * 0.5) / gridStep) * gridStep;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.06)';
+        ctx.lineWidth = 1.5;
+
+        for (let wx = startX; wx < state.camera.x + viewW * 0.5 + gridStep; wx += gridStep) {
+          for (let wy = startY; wy < state.camera.y + viewH * 0.5 + gridStep; wy += gridStep) {
+            const sx = wx - state.camera.x + viewW * 0.5;
+            const sy = wy - state.camera.y + viewH * 0.5;
+            const waveOffset = Math.sin(state.elapsed * 1.6 + wx * 0.01 + wy * 0.01) * 8;
+
+            ctx.beginPath();
+            ctx.arc(sx + waveOffset, sy, 28, 0.2, Math.PI * 0.85);
+            ctx.stroke();
+          }
+        }
+
+        // סימון גבולות האוקיינוס
+        const leftBorder = 60 - state.camera.x + viewW * 0.5;
+        const topBorder = 60 - state.camera.y + viewH * 0.5;
+        const worldSpan = WORLD_SIZE - 120;
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([14, 10]);
+        ctx.strokeRect(leftBorder, topBorder, worldSpan, worldSpan);
+        ctx.restore();
+      }
+
+      function drawItem(item, viewW, viewH) {
+        const sx = item.x - state.camera.x + viewW * 0.5;
+        const sy = item.y - state.camera.y + viewH * 0.5;
+
+        if (sx < -140 || sx > viewW + 140 || sy < -140 || sy > viewH + 140) return;
+
+        const canEat = state.player.radius >= item.requiredRadius;
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.scale(item.suckedScale, item.suckedScale);
+        ctx.globalAlpha = item.suckedAlpha;
+
+        // צל מים רך
+        ctx.fillStyle = 'rgba(1, 10, 22, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(4, 7, item.radius * 1.05, item.radius * 0.72, item.angle, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.rotate(item.angle);
+
+        if (item.kind === 'buoy') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(0, 0, item.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff7ed';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(0, 0, item.radius * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (item.kind === 'barrel') {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(-item.radius * 0.75, -item.radius * 0.95, item.radius * 1.5, item.radius * 1.9);
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-item.radius * 0.75, -item.radius * 0.95, item.radius * 1.5, item.radius * 1.9);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-item.radius * 0.75, -item.radius * 0.25, item.radius * 1.5, 4);
+        } else if (item.kind === 'rowboat') {
+          ctx.fillStyle = '#eab308';
+          ctx.beginPath();
+          ctx.moveTo(item.radius * 1.2, 0);
+          ctx.quadraticCurveTo(0, item.radius * 0.75, -item.radius * 1.1, item.radius * 0.45);
+          ctx.lineTo(-item.radius * 1.1, -item.radius * 0.45);
+          ctx.quadraticCurveTo(0, -item.radius * 0.75, item.radius * 1.2, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#713f12';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (item.kind === 'iceberg') {
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath();
+          ctx.moveTo(0, -item.radius * 1.1);
+          ctx.lineTo(item.radius * 0.95, -item.radius * 0.25);
+          ctx.lineTo(item.radius * 0.65, item.radius * 0.95);
+          ctx.lineTo(-item.radius * 0.75, item.radius * 0.85);
+          ctx.lineTo(-item.radius * 1.0, -item.radius * 0.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (item.kind === 'yacht') {
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(item.radius * 1.35, 0);
+          ctx.quadraticCurveTo(item.radius * 0.2, item.radius * 0.65, -item.radius * 1.2, item.radius * 0.48);
+          ctx.lineTo(-item.radius * 1.2, -item.radius * 0.48);
+          ctx.quadraticCurveTo(item.radius * 0.2, -item.radius * 0.65, item.radius * 1.35, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(-item.radius * 0.5, -item.radius * 0.26, item.radius * 0.9, item.radius * 0.52);
+        } else if (item.kind === 'cargo') {
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(item.radius * 1.4, 0);
+          ctx.lineTo(item.radius * 0.7, item.radius * 0.62);
+          ctx.lineTo(-item.radius * 1.3, item.radius * 0.62);
+          ctx.lineTo(-item.radius * 1.3, -item.radius * 0.62);
+          ctx.lineTo(item.radius * 0.7, -item.radius * 0.62);
+          ctx.closePath();
+          ctx.fill();
+          // מכולות צבעוניות
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-item.radius * 0.95, -item.radius * 0.38, item.radius * 0.65, item.radius * 0.76);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(-item.radius * 0.2, -item.radius * 0.38, item.radius * 0.65, item.radius * 0.76);
+        }
+
+        // סימון עדין אם העצם עדיין גדול מדי לשאיבה
+        if (!canEat && !item.beingSwallowed) {
+          ctx.rotate(-item.angle);
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, item.radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawTitanic(viewW, viewH) {
+        const t = state.titanic;
+        if (!t || t.swallowed) return;
+
+        const sx = t.x - state.camera.x + viewW * 0.5;
+        const sy = t.y - state.camera.y + viewH * 0.5;
+
+        if (sx < -320 || sx > viewW + 320 || sy < -320 || sy > viewH + 320) return;
+
+        const canPullNow = state.player.radius >= TARGET_RADIUS * 0.92;
+
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        // הילה סביב הטיטאניק המעידה אם ניתן לשאוב אותה או שצריך עוד גודל
+        ctx.save();
+        ctx.strokeStyle = canPullNow ? 'rgba(251, 191, 36, 0.6)' : 'rgba(125, 211, 252, 0.22)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, t.length * 0.65, t.width * 1.15, t.angle, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.scale(t.sinkScale, t.sinkScale);
+        ctx.globalAlpha = t.sinkAlpha;
+        ctx.rotate(t.angle + t.tilt);
+
+        const halfL = t.length * 0.5;
+        const halfW = t.width * 0.5;
+
+        // צל עמוק מתחת לספינה
+        ctx.fillStyle = 'rgba(1, 8, 20, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(halfL + 14, 8);
+        ctx.quadraticCurveTo(halfL * 0.3, halfW + 14, -halfL + 8, halfW + 10);
+        ctx.lineTo(-halfL + 8, -halfW + 6);
+        ctx.quadraticCurveTo(halfL * 0.3, -halfW + 2, halfL + 14, 8);
+        ctx.fill();
+
+        // גוף הטיטאניק האייקוני (שחור למעלה, אדום בתחתית)
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(halfL, 0);
+        ctx.quadraticCurveTo(halfL * 0.35, halfW, -halfL * 0.85, halfW * 0.88);
+        ctx.lineTo(-halfL, halfW * 0.65);
+        ctx.lineTo(-halfL, -halfW * 0.65);
+        ctx.lineTo(-halfL * 0.85, -halfW * 0.88);
+        ctx.quadraticCurveTo(halfL * 0.35, -halfW, halfL, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // פס אדום לכל אורך הדופן
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-halfL * 0.85, -halfW * 0.52, t.length * 0.72, 6);
+        ctx.fillRect(-halfL * 0.85, halfW * 0.52 - 6, t.length * 0.72, 6);
+
+        // סיפון לבן מרכזי
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-halfL * 0.68, -halfW * 0.38, t.length * 0.56, halfW * 0.76);
+
+        // 4 הארובות המפורסמות של הטיטאניק
+        const funnelOffsets = [-halfL * 0.48, -halfL * 0.16, halfL * 0.14, halfL * 0.42];
+        funnelOffsets.forEach((fx) => {
+          // ארובה צהובה/כתומה
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(fx - 10, -halfW * 0.24, 20, halfW * 0.48);
+          // כתר שחור בראש הארובה
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(fx - 10, -halfW * 0.24, 20, 6);
+          ctx.fillRect(fx - 10, halfW * 0.24 - 6, 20, 6);
+        });
+
+        // כיתוב עדין על הסיפון
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 10px Rubik, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('TITANIC', -halfL * 0.04, 0);
+
+        ctx.restore();
+      }
+
+      function drawWhirlpool(viewW, viewH) {
+        const p = state.player;
+        const sx = p.x - state.camera.x + viewW * 0.5;
+        const sy = p.y - state.camera.y + viewH * 0.5;
+
+        // טבעות גלים מתפשטות
+        for (const rp of state.ripples) {
+          const rx = rp.x - state.camera.x + viewW * 0.5;
+          const ry = rp.y - state.camera.y + viewH * 0.5;
+          ctx.save();
+          ctx.strokeStyle = `rgba(186, 230, 253, ${Math.max(0, rp.alpha)})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(rx, ry, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        // הילה חיצונית של המערבולת
+        const outerGlow = ctx.createRadialGradient(0, 0, p.radius * 0.15, 0, 0, p.radius * 1.35);
+        outerGlow.addColorStop(0, '#020617');
+        outerGlow.addColorStop(0.35, '#0369a1');
+        outerGlow.addColorStop(0.75, 'rgba(56, 189, 248, 0.35)');
+        outerGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+        ctx.fillStyle = outerGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // זרועות ספירלה מסתובבות
+        const arms = 6;
+        for (let a = 0; a < arms; a++) {
+          const baseAngle = p.spinAngle + (a * Math.PI * 2) / arms;
+          ctx.save();
+          ctx.rotate(baseAngle);
+
+          ctx.strokeStyle = a % 2 === 0 ? 'rgba(224, 242, 254, 0.72)' : 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = Math.max(2.5, p.radius * 0.055);
+          ctx.lineCap = 'round';
+
+          ctx.beginPath();
+          const steps = 18;
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const r = p.radius * (0.14 + t * 0.92);
+            const theta = t * 2.5;
+            const px = Math.cos(theta) * r;
+            const py = Math.sin(theta) * r;
+            if (s === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // לוע המערבולת האפל במרכז
+        const abyssGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, p.radius * 0.38);
+        abyssGrad.addColorStop(0, '#000000');
+        abyssGrad.addColorStop(0.75, '#020b18');
+        abyssGrad.addColorStop(1, '#0c4a6e');
+
+        ctx.fillStyle = abyssGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawParticles(viewW, viewH) {
+        for (const pt of state.particles) {
+          const sx = pt.x - state.camera.x + viewW * 0.5;
+          const sy = pt.y - state.camera.y + viewH * 0.5;
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(sx, sy, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        const viewW = window.innerWidth;
+        const viewH = window.innerHeight;
+
+        const shakeX = state.camera.shake > 0 ? (Math.random() - 0.5) * state.camera.shake : 0;
+        const shakeY = state.camera.shake > 0 ? (Math.random() - 0.5) * state.camera.shake : 0;
+
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+
+        drawOcean(viewW, viewH);
+
+        for (const item of state.items) {
+          drawItem(item, viewW, viewH);
+        }
+
+        drawTitanic(viewW, viewH);
+        drawWhirlpool(viewW, viewH);
+        drawParticles(viewW, viewH);
+
+        ctx.restore();
+      }
+
+      // --- לולאת המשחק הראשית ---
+      let lastTime = performance.now();
+
+      function tick(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        state.elapsed += dt;
+
+        if (state.phase === 'playing') {
+          state.timeLeft -= dt;
+          if (state.timeLeft <= 0) {
+            state.timeLeft = 0;
+            updateHUD();
+            endGame(false);
+          } else {
+            updatePlayer(dt);
+            updateItems(dt);
+            updateTitanic(dt);
+            updateHUD();
+          }
+        } else {
+          // סיבוב עדין ברקע בתפריט או במסך סיום
+          state.player.spinAngle += 2.2 * dt;
+        }
+
+        updateParticlesAndRipples(dt);
+        updateCamera(dt);
+        render();
+
+        requestAnimationFrame(tick);
+      }
+
+      // אתחול ראשוני
+      resizeCanvas();
+      resetGame();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מרוץ ניאון - משחק מכוניות</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #070312;
+            font-family: 'Rubik', sans-serif;
+            color: #ffffff;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.8), 0 0 25px rgba(0, 243, 255, 0.5);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 10px rgba(255, 0, 127, 0.8), 0 0 25px rgba(255, 0, 127, 0.5);
+        }
+        .neon-box {
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2), inset 0 0 15px rgba(255, 0, 127, 0.12);
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            backdrop-filter: blur(10px);
+        }
+        .btn-glow {
+            background: linear-gradient(135deg, #ff007f 0%, #7928ca 50%, #00d2ff 100%);
+            box-shadow: 0 6px 25px rgba(255, 0, 127, 0.45);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-glow:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 10px 30px rgba(0, 243, 255, 0.65);
+        }
+        .btn-glow:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        .control-btn {
+            background: rgba(15, 23, 42, 0.72);
+            border: 2px solid rgba(0, 243, 255, 0.45);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(6px);
+            transition: background 0.1s, transform 0.1s;
+        }
+        .control-btn:active, .control-btn.pressed {
+            background: rgba(0, 243, 255, 0.35);
+            border-color: #00f3ff;
+            transform: scale(0.94);
+        }
+        .nitro-btn {
+            border-color: rgba(255, 0, 127, 0.7);
+            box-shadow: 0 0 18px rgba(255, 0, 127, 0.4);
+        }
+        .nitro-btn:active, .nitro-btn.pressed {
+            background: rgba(255, 0, 127, 0.45);
+            border-color: #ff007f;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top-left Sound Toggle -->
+    <button id="muteBtn" class="fixed top-4 left-4 z-50 p-3 rounded-full neon-box bg-slate-900/80 text-cyan-300 hover:text-white transition cursor-pointer" title="השתק / הפעל צלילים">
+        <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+    </button>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-4 sm:p-6">
+        <!-- Top Stats Bar -->
+        <div class="flex flex-wrap items-start justify-between gap-3 pr-2 pl-14">
+            <div class="flex flex-wrap gap-3 sm:gap-4">
+                <div class="neon-box bg-slate-950/75 px-4 py-2 rounded-2xl">
+                    <div class="text-xs text-purple-300 font-semibold">נהג</div>
+                    <div id="hudPlayerName" class="text-lg sm:text-xl font-black text-white truncate max-w-[120px] sm:max-w-[160px]">נהג מרוצים</div>
+                </div>
+                <div class="neon-box bg-slate-950/75 px-4 py-2 rounded-2xl">
+                    <div class="text-xs text-pink-400 font-semibold">דרגה <span id="hudLevel">1</span></div>
+                    <div id="hudLocation" class="text-lg sm:text-xl font-black text-cyan-300 truncate max-w-[160px] sm:max-w-[220px]">אילת, ישראל</div>
+                </div>
+                <div class="neon-box bg-slate-950/75 px-4 py-2 rounded-2xl">
+                    <div class="text-xs text-cyan-300 font-semibold">ניקוד</div>
+                    <div id="hudScore" class="text-xl sm:text-2xl font-black tracking-wider text-white">0</div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 sm:gap-4">
+                <div class="neon-box bg-slate-950/75 px-4 py-2 rounded-2xl text-left">
+                    <div class="text-xs text-emerald-300 font-semibold">כסף</div>
+                    <div id="hudMoney" class="text-xl sm:text-2xl font-extrabold text-emerald-400">₪0</div>
+                </div>
+                <div class="neon-box bg-slate-950/75 px-4 py-2 rounded-2xl text-left hidden sm:block">
+                    <div class="text-xs text-amber-300 font-semibold">שיא אישי</div>
+                    <div id="hudHighScore" class="text-xl sm:text-2xl font-extrabold text-amber-400">0</div>
+                </div>
+            </div>
+
+            <!-- Top Stage Progress Bar to Finish Line -->
+            <div class="w-full max-w-md mx-auto neon-box bg-slate-950/80 px-4 py-2 rounded-2xl order-last lg:order-none">
+                <div class="flex justify-between items-center text-xs font-bold mb-1">
+                    <span class="text-cyan-300">התקדמות לקו הסיום 🏁</span>
+                    <span id="hudProgressPercent" class="text-amber-300">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700 p-0.5">
+                    <div id="hudProgressBar" class="h-full rounded-full bg-gradient-to-l from-emerald-400 via-cyan-400 to-amber-300 transition-all duration-75" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Speedometer & Nitro Gauge -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 mb-20 md:mb-2">
+            <div class="neon-box bg-slate-950/80 px-4 py-2.5 rounded-2xl w-full sm:w-64">
+                <div class="flex justify-between items-center text-xs font-bold mb-1">
+                    <span class="text-pink-400">ניטרו (רווח)</span>
+                    <span id="nitroPercentText" class="text-cyan-300">100%</span>
+                </div>
+                <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700 p-0.5">
+                    <div id="nitroBar" class="h-full rounded-full bg-gradient-to-l from-pink-500 via-purple-500 to-cyan-400 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <div class="neon-box bg-slate-950/80 px-5 py-2 rounded-2xl flex items-baseline gap-2">
+                <span id="hudSpeed" class="text-3xl sm:text-4xl font-black text-cyan-300 tabular-nums">0</span>
+                <span class="text-xs font-bold text-slate-400">קמ״ש</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MOBILE / TOUCH CONTROLS -->
+    <div id="touchControls" class="hidden fixed bottom-4 inset-x-4 z-30 flex justify-between items-end pointer-events-none md:hidden">
+        <div class="flex gap-3 pointer-events-auto">
+            <button id="btnRight" class="control-btn w-16 h-16 rounded-2xl flex items-center justify-center text-cyan-300 active:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                </svg>
+            </button>
+            <button id="btnLeft" class="control-btn w-16 h-16 rounded-2xl flex items-center justify-center text-cyan-300 active:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="flex gap-2.5 pointer-events-auto">
+            <button id="btnBrake" class="control-btn w-14 h-16 rounded-2xl flex flex-col items-center justify-center text-amber-400 text-xs font-bold">
+                <span>בלם</span>
+            </button>
+            <button id="btnNitro" class="control-btn nitro-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center text-pink-400 text-xs font-black">
+                <span>🔥</span>
+                <span>ניטרו</span>
+            </button>
+            <button id="btnGas" class="control-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center text-emerald-400 text-xs font-black">
+                <span>⬆️</span>
+                <span>גז</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- START / GARAGE MENU -->
+    <div id="startScreen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
+        <div class="max-w-3xl w-full neon-box bg-slate-950/90 rounded-3xl p-5 sm:p-8 text-center my-auto">
+            <!-- Top Wallet & Highscore Bar -->
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-4 bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-slate-300 font-semibold">הארנק שלך:</span>
+                    <span id="menuMoneyDisplay" class="text-xl font-black text-emerald-400">₪0</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-slate-300 font-semibold">שיא אישי:</span>
+                    <span id="menuHighScore" class="text-lg font-extrabold text-amber-400">0</span>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="mb-4">
+                <h1 class="text-4xl sm:text-5xl font-black italic tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-pink-400 neon-text-cyan">
+                    מרוץ ניאון
+                </h1>
+            </div>
+
+            <!-- Current World Stage & Rank Banner -->
+            <div class="mb-5 bg-gradient-to-l from-cyan-950/80 via-slate-900/90 to-pink-950/80 border border-cyan-400/50 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-right">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span id="menuRankBadge" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-400/20 text-amber-300 border border-amber-400/50">דרגה 1 • נהג מתחיל</span>
+                        <span id="menuStageLength" class="text-xs text-slate-400 font-bold">אורך מסלול: 3.5 ק״מ</span>
+                    </div>
+                    <div id="menuLocationTitle" class="text-xl sm:text-2xl font-black text-white">🇮🇱 אילת — טיילת הים האדום</div>
+                    <div id="menuLocationDesc" class="text-xs text-cyan-200 mt-0.5">כביש החוף הדרומי עם פניות רחבות ושקיעה מדברית</div>
+                </div>
+                <div class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-emerald-400/40 text-center shrink-0">
+                    <div class="text-[11px] text-emerald-300 font-bold">פרס ניצחון</div>
+                    <div id="menuStageReward" class="text-lg font-black text-emerald-400">+₪500</div>
+                </div>
+            </div>
+
+            <!-- Player Name Input -->
+            <div class="mb-5 max-w-md mx-auto">
+                <label for="playerNameInput" class="block text-xs font-bold text-cyan-300 mb-1.5 text-right">שם הנהג שלך:</label>
+                <input
+                    id="playerNameInput"
+                    type="text"
+                    maxlength="18"
+                    placeholder="הקלד את השם שלך כאן..."
+                    class="w-full px-4 py-2.5 rounded-xl bg-slate-900/95 border border-cyan-400/50 focus:border-pink-400 focus:outline-none text-white font-bold text-base text-right placeholder-slate-500 transition"
+                />
+            </div>
+
+            <!-- Car Selection Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-5" id="carSelector"></div>
+
+            <!-- Garage Upgrades Section -->
+            <div class="mb-6 bg-slate-900/75 border border-slate-800 rounded-2xl p-4 text-right">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm sm:text-base font-extrabold text-cyan-300">🛠️ שדרוגי ביצועים (חלים על כל הרכבים)</h3>
+                    <span id="garageFeedback" class="text-xs font-bold text-amber-300"></span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="upgradesContainer"></div>
+            </div>
+
+            <!-- Controls Hint -->
+            <div class="hidden md:flex justify-center gap-6 text-xs text-slate-400 mb-5 bg-slate-900/70 py-2.5 px-4 rounded-xl border border-slate-800">
+                <span><strong class="text-cyan-300">⬆️ / W</strong> האצה</span>
+                <span><strong class="text-cyan-300">⬇️ / S</strong> בלימה</span>
+                <span><strong class="text-cyan-300">⬅️ ➡️ / A D</strong> היגוי</span>
+                <span><strong class="text-pink-400">רווח</strong> ניטרו (בזמן נסיעה)</span>
+            </div>
+
+            <!-- Start Button -->
+            <button id="startBtn" class="btn-glow w-full sm:w-auto px-12 py-4 rounded-2xl text-xl font-black text-white tracking-wide cursor-pointer">
+                צא לדרך! 🏁
+            </button>
+        </div>
+    </div>
+
+    <!-- GAME OVER / STAGE VICTORY OVERLAY -->
+    <div id="gameOverScreen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div id="endModalBox" class="max-w-md w-full neon-box bg-slate-950/95 rounded-3xl p-6 sm:p-8 text-center border-pink-500/50">
+            <div id="endModalIcon" class="text-5xl mb-2">💥</div>
+            <h2 id="endModalTitle" class="text-3xl sm:text-4xl font-black text-pink-500 neon-text-pink mb-1">התנגשות!</h2>
+            <p id="finalPlayerGreeting" class="text-base font-bold text-cyan-300 mb-2">כל הכבוד, נהג מרוצים!</p>
+            <p id="rankUpBadge" class="hidden inline-block px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold mb-2">
+                🎖️ עלית דרגה! נפתח יעד חדש בעולם
+            </p>
+            <p id="newRecordBadge" class="hidden inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-amber-300 text-xs font-extrabold mb-3">
+                🏆 שיא אישי חדש!
+            </p>
+
+            <div class="bg-slate-900/90 rounded-2xl p-4 my-5 border border-slate-800 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">יעד המרוץ</span>
+                    <span id="finalLocation" class="text-base font-black text-cyan-300">אילת, ישראל</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">ניקוד סופי</span>
+                    <span id="finalScore" class="text-2xl font-black text-white">0</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">כסף שהרווחת במרוץ</span>
+                    <span id="finalEarnedMoney" class="text-xl font-black text-emerald-400">+₪0</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">יתרה כוללת בארנק</span>
+                    <span id="finalTotalMoney" class="text-lg font-bold text-emerald-300">₪0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-sm">התקדמות במסלול</span>
+                    <span id="finalDistance" class="text-lg font-bold text-pink-400">0%</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="restartBtn" class="btn-glow flex-1 py-3.5 px-6 rounded-2xl text-lg font-black text-white cursor-pointer">
+                    מרוץ נוסף 🔄
+                </button>
+                <button id="garageBtn" class="py-3.5 px-5 rounded-2xl text-base font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition cursor-pointer">
+                    מוסך ושדרוגים 🛠️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SYNTHESIZED SOUND ENGINE (Web Audio API)
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.engineOsc = null;
+                this.engineGain = null;
+                this.initialized = false;
+            }
+
+            init() {
+                if (this.initialized) return;
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                    this.initialized = true;
+                    this.setupEngineSound();
+                } catch (e) {
+                    console.warn('Web Audio API not supported:', e);
+                }
+            }
+
+            setupEngineSound() {
+                if (!this.ctx) return;
+                this.engineOsc = this.ctx.createOscillator();
+                this.engineGain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+
+                this.engineOsc.type = 'sawtooth';
+                this.engineOsc.frequency.value = 55;
+                filter.type = 'lowpass';
+                filter.frequency.value = 180;
+                this.engineGain.gain.value = 0.0;
+
+                this.engineOsc.connect(filter);
+                filter.connect(this.engineGain);
+                this.engineGain.connect(this.ctx.destination);
+                this.engineOsc.start();
+            }
+
+            updateEngine(speedRatio, isNitro, active) {
+                if (!this.initialized || !this.ctx || !this.engineGain) return;
+                if (this.muted || !active || speedRatio < 0.01) {
+                    this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+                    return;
+                }
+                const baseFreq = 45 + speedRatio * 95 + (isNitro ? 35 : 0);
+                this.engineOsc.frequency.setTargetAtTime(baseFreq, this.ctx.currentTime, 0.05);
+                this.engineGain.gain.setTargetAtTime(0.04 + speedRatio * 0.04, this.ctx.currentTime, 0.05);
+            }
+
+            playCoin() {
+                if (!this.initialized || this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.setValueAtTime(1318.5, now + 0.07);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playNearMiss() {
+                if (!this.initialized || this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(750, now + 0.12);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.28);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playVictory() {
+                if (!this.initialized || this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.11;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                });
+            }
+
+            playCrash() {
+                if (!this.initialized || this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.5;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.15));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(600, now);
+                filter.frequency.linearRampToValueAtTime(80, now + 0.45);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.muted && this.engineGain && this.ctx) {
+                    this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
+                }
+                return this.muted;
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        /**
+         * WORLD STAGES & RANKS CONFIGURATION
+         */
+        const WORLD_STAGES = [
+            {
+                rank: 1,
+                rankTitle: 'נהג מתחיל',
+                locationShort: 'אילת, ישראל',
+                locationTitle: '🇮🇱 אילת — טיילת הים האדום',
+                desc: 'כביש החוף הדרומי עם פניות רחבות ושקיעה מדברית',
+                lengthSegments: 320,
+                displayKm: '7.0 ק״מ',
+                reward: 500,
+                trafficDensity: 0.24,
+                curveIntensity: 0.7,
+                skyTop: '#0b0c2a',
+                skyMid: '#3b1559',
+                skyBottom: '#ff6b4a',
+                sunTop: '#fff3a1',
+                sunBottom: '#ff3d68',
+                groundColor: '#1a0b24',
+                roadColor: '#151226',
+                rumbleColor: '#00f3ff'
+            },
+            {
+                rank: 2,
+                rankTitle: 'נהג חובב',
+                locationShort: 'תל אביב, ישראל',
+                locationTitle: '🇮🇱 תל אביב — נתיבי איילון בלילה',
+                desc: 'עומס תנועה עירוני מהיר בין גורדי שחקים מוארים',
+                lengthSegments: 420,
+                displayKm: '9.0 ק״מ',
+                reward: 850,
+                trafficDensity: 0.30,
+                curveIntensity: 0.9,
+                skyTop: '#050414',
+                skyMid: '#190b3b',
+                skyBottom: '#7e1b78',
+                sunTop: '#fde047',
+                sunBottom: '#ff007f',
+                groundColor: '#090418',
+                roadColor: '#121024',
+                rumbleColor: '#ff007f'
+            },
+            {
+                rank: 3,
+                rankTitle: 'נהג מקצועי',
+                locationShort: 'מדבר סהרה, מרוקו',
+                locationTitle: '🇲🇦 מדבר סהרה — דיונות הזהב',
+                desc: 'ישורות מדבריות ארוכות במהירויות קיצוניות תחת שמש לוהטת',
+                lengthSegments: 520,
+                displayKm: '11.0 ק״מ',
+                reward: 1300,
+                trafficDensity: 0.34,
+                curveIntensity: 1.0,
+                skyTop: '#1f0c18',
+                skyMid: '#7c2d12',
+                skyBottom: '#f59e0b',
+                sunTop: '#fef08a',
+                sunBottom: '#ea580c',
+                groundColor: '#291208',
+                roadColor: '#1c1518',
+                rumbleColor: '#f59e0b'
+            },
+            {
+                rank: 4,
+                rankTitle: 'אלוף רחוב',
+                locationShort: 'טוקיו, יפן',
+                locationTitle: '🇯🇵 טוקיו — כביש הטבעת וואנגן',
+                desc: 'עיקולים טכניים מהירים בלב מטרופולין הסייברפאנק',
+                lengthSegments: 620,
+                displayKm: '13.0 ק״מ',
+                reward: 1850,
+                trafficDensity: 0.38,
+                curveIntensity: 1.25,
+                skyTop: '#03071e',
+                skyMid: '#1e1b4b',
+                skyBottom: '#0284c7',
+                sunTop: '#e0f2fe',
+                sunBottom: '#06b6d4',
+                groundColor: '#05081c',
+                roadColor: '#0f172a',
+                rumbleColor: '#38bdf8'
+            },
+            {
+                rank: 5,
+                rankTitle: 'מאסטר הרים',
+                locationShort: 'הרי האלפים, שווייץ',
+                locationTitle: '🇨🇭 הרי האלפים — מעבר סן גוטהארד',
+                desc: 'פיתולים חדים בגובה רב ועליות תלולות מול פסגות מושלגות',
+                lengthSegments: 720,
+                displayKm: '15.0 ק״מ',
+                reward: 2500,
+                trafficDensity: 0.42,
+                curveIntensity: 1.45,
+                skyTop: '#090d24',
+                skyMid: '#312e81',
+                skyBottom: '#a855f7',
+                sunTop: '#f3e8ff',
+                sunBottom: '#c084fc',
+                groundColor: '#111029',
+                roadColor: '#16142e',
+                rumbleColor: '#c084fc'
+            },
+            {
+                rank: 6,
+                rankTitle: 'אגדת עולם',
+                locationShort: 'לאס וגאס, ארה״ב',
+                locationTitle: '🇺🇸 לאס וגאס — שדרת הסטריפ האולטימטיבית',
+                desc: 'האתגר העולמי העליון: תנועה צפופה ומהירות שיא ללא פשרות',
+                lengthSegments: 840,
+                displayKm: '18.0 ק״מ',
+                reward: 3500,
+                trafficDensity: 0.46,
+                curveIntensity: 1.5,
+                skyTop: '#090212',
+                skyMid: '#4c0519',
+                skyBottom: '#e11d48',
+                sunTop: '#fef08a',
+                sunBottom: '#f43f5e',
+                groundColor: '#140514',
+                roadColor: '#180c1c',
+                rumbleColor: '#fbbf24'
+            }
+        ];
+
+        /**
+         * GAME CONFIGURATION & CARS
+         */
+        const CARS = [
+            {
+                id: 'viper',
+                name: 'צפע ניאון',
+                tagline: 'מהירות ואיזון מושלם למתחילים',
+                price: 0,
+                maxSpeed: 240,
+                handling: 1.0,
+                nitroEfficiency: 1.0,
+                primaryColor: '#00f3ff',
+                accentColor: '#ff007f',
+                speedStat: 75,
+                handlingStat: 80,
+                nitroStat: 75
+            },
+            {
+                id: 'phantom',
+                name: 'פאנטום סייבר',
+                tagline: 'אחיזת כביש חדה בפניות מסוכנות',
+                price: 1200,
+                maxSpeed: 265,
+                handling: 1.22,
+                nitroEfficiency: 1.15,
+                primaryColor: '#a855f7',
+                accentColor: '#38bdf8',
+                speedStat: 85,
+                handlingStat: 96,
+                nitroStat: 85
+            },
+            {
+                id: 'solar',
+                name: 'טורבו סולארי',
+                tagline: 'מנוע על עם מבערי ניטרו אדירים',
+                price: 2500,
+                maxSpeed: 295,
+                handling: 1.08,
+                nitroEfficiency: 1.35,
+                primaryColor: '#f59e0b',
+                accentColor: '#ef4444',
+                speedStat: 98,
+                handlingStat: 84,
+                nitroStat: 98
+            }
+        ];
+
+        const UPGRADE_CONFIG = [
+            { id: 'speed', name: 'מנוע טורבו', desc: '+8 קמ״ש למהירות המרבית', baseCost: 400, maxLevel: 5 },
+            { id: 'handling', name: 'צמיגי מרוץ', desc: '+6% לאחיזה והיגוי חד', baseCost: 350, maxLevel: 5 },
+            { id: 'nitro', name: 'מכל ניטרו', desc: '+8% קיבולת וטעינת ניטרו', baseCost: 350, maxLevel: 5 }
+        ];
+
+        // Load persistent player profile & progress
+        let playerName = localStorage.getItem('neonRacerPlayerName') || 'נהג מרוצים';
+        let currentStageIndex = parseInt(localStorage.getItem('neonRacerStageIndex') || '0', 10);
+        if (isNaN(currentStageIndex) || currentStageIndex < 0) currentStageIndex = 0;
+
+        let selectedCar = CARS[0];
+        let highScore = parseInt(localStorage.getItem('neonRacerHighScore') || '0', 10);
+        let money = parseInt(localStorage.getItem('neonRacerMoney') || '0', 10);
+        let unlockedCars = JSON.parse(localStorage.getItem('neonRacerUnlockedCars') || '["viper"]');
+        let upgrades = JSON.parse(localStorage.getItem('neonRacerUpgrades') || '{"speed":0,"handling":0,"nitro":0}');
+
+        function saveProgress() {
+            localStorage.setItem('neonRacerPlayerName', playerName);
+            localStorage.setItem('neonRacerStageIndex', currentStageIndex.toString());
+            localStorage.setItem('neonRacerMoney', money.toString());
+            localStorage.setItem('neonRacerUnlockedCars', JSON.stringify(unlockedCars));
+            localStorage.setItem('neonRacerUpgrades', JSON.stringify(upgrades));
+            localStorage.setItem('neonRacerHighScore', highScore.toString());
+        }
+
+        function getCurrentStage() {
+            const base = WORLD_STAGES[currentStageIndex % WORLD_STAGES.length];
+            const cycle = Math.floor(currentStageIndex / WORLD_STAGES.length);
+            if (cycle === 0) return base;
+            return {
+                ...base,
+                rank: currentStageIndex + 1,
+                rankTitle: `${base.rankTitle} +${cycle}`,
+                locationTitle: `${base.locationTitle} (סיבוב ${cycle + 1})`,
+                lengthSegments: base.lengthSegments + cycle * 60,
+                displayKm: `${(parseFloat(base.displayKm) + cycle * 1.5).toFixed(1)} ק״מ`,
+                reward: base.reward + cycle * 500,
+                trafficDensity: Math.min(0.55, base.trafficDensity + cycle * 0.04)
+            };
+        }
+
+        // DOM Elements
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hud = document.getElementById('hud');
+        const hudPlayerName = document.getElementById('hudPlayerName');
+        const hudLevel = document.getElementById('hudLevel');
+        const hudLocation = document.getElementById('hudLocation');
+        const hudProgressPercent = document.getElementById('hudProgressPercent');
+        const hudProgressBar = document.getElementById('hudProgressBar');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const touchControls = document.getElementById('touchControls');
+        const playerNameInput = document.getElementById('playerNameInput');
+
+        playerNameInput.value = playerName === 'נהג מרוצים' ? '' : playerName;
+        playerNameInput.addEventListener('input', (e) => {
+            const val = e.target.value.trim();
+            playerName = val.length > 0 ? val : 'נהג מרוצים';
+            saveProgress();
+        });
+
+        function updateWorldStageBanner() {
+            const stage = getCurrentStage();
+            document.getElementById('menuRankBadge').textContent = `דרגה ${stage.rank} • ${stage.rankTitle}`;
+            document.getElementById('menuStageLength').textContent = `אורך מסלול: ${stage.displayKm}`;
+            document.getElementById('menuLocationTitle').textContent = stage.locationTitle;
+            document.getElementById('menuLocationDesc').textContent = stage.desc;
+            document.getElementById('menuStageReward').textContent = `+₪${stage.reward.toLocaleString()}`;
+        }
+
+        function updateWalletUI() {
+            document.getElementById('menuMoneyDisplay').textContent = `₪${money.toLocaleString()}`;
+            document.getElementById('menuHighScore').textContent = highScore.toLocaleString();
+            document.getElementById('hudHighScore').textContent = highScore.toLocaleString();
+            document.getElementById('hudMoney').textContent = `₪${money.toLocaleString()}`;
+        }
+        updateWorldStageBanner();
+        updateWalletUI();
+
+        // Populate Car Selector
+        function renderCarCards() {
+            const carSelectorEl = document.getElementById('carSelector');
+            carSelectorEl.innerHTML = '';
+            CARS.forEach((car) => {
+                const isUnlocked = unlockedCars.includes(car.id);
+                const isSelected = selectedCar.id === car.id;
+                const card = document.createElement('div');
+
+                let borderStyle = 'border-slate-800 bg-slate-900/70 hover:border-slate-600';
+                if (isSelected) {
+                    borderStyle = 'border-cyan-400 bg-slate-900 shadow-[0_0_20px_rgba(0,243,255,0.25)]';
+                } else if (!isUnlocked) {
+                    borderStyle = 'border-amber-500/30 bg-slate-900/50 hover:border-amber-400/70';
+                }
+
+                card.className = `car-card cursor-pointer rounded-2xl p-4 border-2 transition-all text-right flex flex-col justify-between ${borderStyle}`;
+
+                let actionBadge = '';
+                if (isSelected) {
+                    actionBadge = `<span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-300 border border-cyan-400/50">נבחר</span>`;
+                } else if (isUnlocked) {
+                    actionBadge = `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">בבעלותך</span>`;
+                } else {
+                    actionBadge = `<span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/50">🔒 ₪${car.price.toLocaleString()}</span>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-bold text-lg text-white">${car.name}</span>
+                            <span class="w-4 h-4 rounded-full inline-block" style="background:${car.primaryColor}; box-shadow: 0 0 10px ${car.primaryColor};"></span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-3">${car.tagline}</p>
+                        <div class="space-y-1.5 text-xs mb-3">
+                            <div>
+                                <div class="flex justify-between text-slate-300 mb-0.5"><span>מהירות</span><span>${car.maxSpeed} קמ״ש</span></div>
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full"><div class="h-full rounded-full" style="width:${car.speedStat}%; background:${car.primaryColor}"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-slate-300 mb-0.5"><span>אחיזת כביש</span><span>${car.handlingStat}%</span></div>
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full"><div class="h-full rounded-full" style="width:${car.handlingStat}%; background:${car.accentColor}"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-slate-300 mb-0.5"><span>ניטרו</span><span>${car.nitroStat}%</span></div>
+                                <div class="w-full h-1.5 bg-slate-800 rounded-full"><div class="h-full rounded-full bg-pink-500" style="width:${car.nitroStat}%"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-800/80 flex justify-between items-center">
+                        ${actionBadge}
+                        ${!isUnlocked ? `<span class="text-[11px] font-bold ${money >= car.price ? 'text-emerald-400' : 'text-slate-500'}">${money >= car.price ? 'לחץ לרכישה' : 'חסר כסף'}</span>` : ''}
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    const feedbackEl = document.getElementById('garageFeedback');
+                    if (isUnlocked) {
+                        selectedCar = car;
+                        feedbackEl.textContent = '';
+                        renderCarCards();
+                    } else if (money >= car.price) {
+                        money -= car.price;
+                        unlockedCars.push(car.id);
+                        selectedCar = car;
+                        saveProgress();
+                        updateWalletUI();
+                        sound.playCoin();
+                        feedbackEl.textContent = `רכשת את ${car.name}!`;
+                        renderCarCards();
+                        renderUpgrades();
+                    } else {
+                        feedbackEl.textContent = `נדרשים ₪${(car.price - money).toLocaleString()} נוספים לרכישת ${car.name}`;
+                    }
+                });
+
+                carSelectorEl.appendChild(card);
+            });
+        }
+
+        function renderUpgrades() {
+            const container = document.getElementById('upgradesContainer');
+            container.innerHTML = '';
+            UPGRADE_CONFIG.forEach((upg) => {
+                const currentLvl = upgrades[upg.id] || 0;
+                const isMax = currentLvl >= upg.maxLevel;
+                const cost = upg.baseCost * (currentLvl + 1);
+                const canAfford = !isMax && money >= cost;
+
+                const box = document.createElement('div');
+                box.className = 'bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between';
+                box.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="font-bold text-sm text-white">${upg.name}</span>
+                            <span class="text-xs font-extrabold text-cyan-300">רמה ${currentLvl}/${upg.maxLevel}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mb-2.5">${upg.desc}</p>
+                        <div class="flex gap-1 mb-3">
+                            ${Array.from({ length: upg.maxLevel }).map((_, i) =>
+                                `<div class="h-1.5 flex-1 rounded-full ${i < currentLvl ? 'bg-emerald-400' : 'bg-slate-800'}"></div>`
+                            ).join('')}
+                        </div>
+                    </div>
+                    <button class="w-full py-1.5 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                        isMax
+                            ? 'bg-slate-800 text-emerald-400 cursor-default'
+                            : canAfford
+                                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50'
+                                : 'bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed'
+                    }">
+                        ${isMax ? 'מקסימום ✓' : `שדרג (₪${cost.toLocaleString()})`}
+                    </button>
+                `;
+
+                const btn = box.querySelector('button');
+                btn.addEventListener('click', () => {
+                    const feedbackEl = document.getElementById('garageFeedback');
+                    if (isMax) return;
+                    if (money >= cost) {
+                        money -= cost;
+                        upgrades[upg.id] = currentLvl + 1;
+                        saveProgress();
+                        updateWalletUI();
+                        sound.playCoin();
+                        feedbackEl.textContent = `${upg.name} שודרג לרמה ${upgrades[upg.id]}!`;
+                        renderUpgrades();
+                    } else {
+                        feedbackEl.textContent = `חסרים ₪${(cost - money).toLocaleString()} לשדרוג`;
+                    }
+                });
+
+                container.appendChild(box);
+            });
+        }
+
+        renderCarCards();
+        renderUpgrades();
+
+        /**
+         * INPUT HANDLING
+         */
+        const keys = {
+            ArrowUp: false,
+            ArrowDown: false,
+            ArrowLeft: false,
+            ArrowRight: false,
+            KeyW: false,
+            KeyS: false,
+            KeyA: false,
+            KeyD: false,
+            Space: false
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement === playerNameInput) return;
+            if (e.code in keys) {
+                keys[e.code] = true;
+                if (e.code === 'Space') e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = false;
+            }
+        });
+
+        function bindTouchButton(btnId, keyName) {
+            const btn = document.getElementById(btnId);
+            const press = (e) => {
+                e.preventDefault();
+                keys[keyName] = true;
+                btn.classList.add('pressed');
+            };
+            const release = (e) => {
+                e.preventDefault();
+                keys[keyName] = false;
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        }
+
+        bindTouchButton('btnLeft', 'ArrowLeft');
+        bindTouchButton('btnRight', 'ArrowRight');
+        bindTouchButton('btnGas', 'ArrowUp');
+        bindTouchButton('btnBrake', 'ArrowDown');
+        bindTouchButton('btnNitro', 'Space');
+
+        document.getElementById('muteBtn').addEventListener('click', () => {
+            sound.init();
+            const isMuted = sound.toggleMute();
+            document.getElementById('soundOnIcon').classList.toggle('hidden', isMuted);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', !isMuted);
+        });
+
+        /**
+         * PSEUDO-3D ROAD ENGINE STATE
+         */
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const SEGMENT_LENGTH = 260;
+        const ROAD_WIDTH = 2000;
+        const DRAW_DISTANCE = 150;
+        const CAMERA_HEIGHT = 1050;
+        const CAMERA_DEPTH = 0.84;
+
+        let segments = [];
+        let trafficCars = [];
+        let collectibles = [];
+        let activeStage = getCurrentStage();
+
+        let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER, VICTORY
+        let score = 0;
+        let sessionMoney = 0;
+        let distance = 0;
+        let speed = 0;
+        let playerX = 0;
+        let playerZ = 0;
+        let nitro = 100;
+        let isNitroActive = false;
+        let steerAngle = 0;
+        let lastTime = 0;
+        let distanceMoneyBucket = 0;
+
+        function buildTrack() {
+            segments = [];
+            activeStage = getCurrentStage();
+            const totalSegments = activeStage.lengthSegments + DRAW_DISTANCE + 30;
+            const finishSegmentIndex = activeStage.lengthSegments;
+            const curveMult = activeStage.curveIntensity;
+
+            for (let i = 0; i < totalSegments; i++) {
+                let curve = 0;
+                let y = 0;
+
+                if (i > 12 && i < finishSegmentIndex - 12) {
+                    const block = Math.floor(i / 45);
+                    if (block % 4 === 1) curve = 2.0 * curveMult;
+                    else if (block % 4 === 3) curve = -2.2 * curveMult;
+
+                    if (i > 25) {
+                        y = Math.sin(i * 0.045) * 420;
+                    }
+                }
+
+                const isFinishLine = (i >= finishSegmentIndex && i <= finishSegmentIndex + 2);
+                const isDark = Math.floor(i / 4) % 2 === 0;
+                segments.push({
+                    index: i,
+                    p1: { world: { x: 0, y: y, z: i * SEGMENT_LENGTH }, screen: {} },
+                    p2: { world: { x: 0, y: y, z: (i + 1) * SEGMENT_LENGTH }, screen: {} },
+                    curve: curve,
+                    color: isFinishLine
+                        ? {
+                              road: '#ffffff',
+                              grass: activeStage.groundColor,
+                              rumble: '#fbbf24',
+                              lane: '#0f172a',
+                              isFinish: true
+                          }
+                        : isDark
+                        ? {
+                              road: activeStage.roadColor,
+                              grass: activeStage.groundColor,
+                              rumble: activeStage.rumbleColor,
+                              lane: 'rgba(255,255,255,0.6)',
+                              isFinish: false
+                          }
+                        : {
+                              road: activeStage.roadColor,
+                              grass: activeStage.groundColor,
+                              rumble: '#1e1b4b',
+                              lane: 'rgba(255,255,255,0.6)',
+                              isFinish: false
+                          }
+                });
+            }
+        }
+
+        function spawnInitialEntities() {
+            trafficCars = [];
+            collectibles = [];
+            const lanes = [-0.62, 0, 0.62];
+            const enemyColors = [
+                { body: '#ff2a85', glow: '#ff007f', type: 'sports' },
+                { body: '#38bdf8', glow: '#0284c7', type: 'coupe' },
+                { body: '#facc15', glow: '#eab308', type: 'muscle' },
+                { body: '#a855f7', glow: '#9333ea', type: 'cyber' },
+                { body: '#f97316', glow: '#ea580c', type: 'truck' }
+            ];
+
+            const finishZ = activeStage.lengthSegments * SEGMENT_LENGTH;
+            const density = activeStage.trafficDensity || 0.28;
+
+            for (let i = 20; i < activeStage.lengthSegments - 8; i += 6) {
+                if (Math.random() < density) {
+                    const lane = lanes[Math.floor(Math.random() * lanes.length)];
+                    const style = enemyColors[Math.floor(Math.random() * enemyColors.length)];
+                    trafficCars.push({
+                        id: Math.random(),
+                        x: lane,
+                        z: i * SEGMENT_LENGTH,
+                        speed: (45 + Math.random() * 55) * 45,
+                        color: style.body,
+                        glow: style.glow,
+                        type: style.type,
+                        passed: false
+                    });
+                }
+
+                if (Math.random() < 0.25) {
+                    const lane = lanes[Math.floor(Math.random() * lanes.length)];
+                    const isNitroOrb = Math.random() < 0.35;
+                    const zPos = (i + 3) * SEGMENT_LENGTH;
+                    if (zPos < finishZ - SEGMENT_LENGTH * 4) {
+                        collectibles.push({
+                            x: lane,
+                            z: zPos,
+                            type: isNitroOrb ? 'nitro' : 'coin',
+                            collected: false
+                        });
+                    }
+                }
+            }
+        }
+
+        function startGame() {
+            sound.init();
+            const rawName = playerNameInput.value.trim();
+            playerName = rawName.length > 0 ? rawName : 'נהג מרוצים';
+            saveProgress();
+
+            activeStage = getCurrentStage();
+            buildTrack();
+            spawnInitialEntities();
+
+            score = 0;
+            sessionMoney = 0;
+            distance = 0;
+            distanceMoneyBucket = 0;
+            speed = 0;
+            playerX = 0;
+            playerZ = 0;
+            nitro = 100;
+            isNitroActive = false;
+            steerAngle = 0;
+
+            hudPlayerName.textContent = playerName;
+            hudLevel.textContent = activeStage.rank;
+            hudLocation.textContent = activeStage.locationShort;
+            hudProgressPercent.textContent = '0%';
+            hudProgressBar.style.width = '0%';
+
+            gameState = 'PLAYING';
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            touchControls.classList.remove('hidden');
+            updateWalletUI();
+
+            lastTime = performance.now();
+        }
+
+        function triggerStageVictory() {
+            gameState = 'VICTORY';
+            speed = 0;
+            sound.updateEngine(0, false, false);
+            sound.playVictory();
+
+            const stageReward = activeStage.reward;
+            sessionMoney += stageReward;
+            money += stageReward;
+            score += stageReward;
+
+            currentStageIndex += 1;
+
+            const finalScoreInt = Math.floor(score);
+            let isNewRecord = false;
+            if (finalScoreInt > highScore) {
+                highScore = finalScoreInt;
+                isNewRecord = true;
+            }
+            saveProgress();
+            updateWorldStageBanner();
+            updateWalletUI();
+
+            const nextStage = getCurrentStage();
+
+            document.getElementById('endModalIcon').textContent = '🏆';
+            const titleEl = document.getElementById('endModalTitle');
+            titleEl.textContent = 'ניצחון בשלב!';
+            titleEl.className = 'text-3xl sm:text-4xl font-black text-emerald-400 neon-text-cyan mb-1';
+            document.getElementById('endModalBox').style.borderColor = 'rgba(52, 211, 153, 0.6)';
+
+            document.getElementById('finalPlayerGreeting').textContent = `כל הכבוד ${playerName}! סיימת את ${activeStage.locationShort}`;
+            const rankBadge = document.getElementById('rankUpBadge');
+            rankBadge.textContent = `🎖️ עלית לדרגה ${nextStage.rank} • היעד הבא: ${nextStage.locationShort}`;
+            rankBadge.classList.remove('hidden');
+
+            document.getElementById('newRecordBadge').classList.toggle('hidden', !isNewRecord);
+            document.getElementById('finalLocation').textContent = activeStage.locationShort;
+            document.getElementById('finalScore').textContent = finalScoreInt.toLocaleString();
+            document.getElementById('finalEarnedMoney').textContent = `+₪${sessionMoney.toLocaleString()} (כולל ₪${stageReward} פרס)`;
+            document.getElementById('finalTotalMoney').textContent = `₪${money.toLocaleString()}`;
+            document.getElementById('finalDistance').textContent = '100% — הושלם!';
+
+            document.getElementById('restartBtn').textContent = `לשלב הבא: ${nextStage.locationShort} 🚀`;
+
+            hud.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            speed = 0;
+            sound.updateEngine(0, false, false);
+            sound.playCrash();
+
+            const finalScoreInt = Math.floor(score);
+            let isNewRecord = false;
+            if (finalScoreInt > highScore) {
+                highScore = finalScoreInt;
+                isNewRecord = true;
+            }
+            saveProgress();
+            updateWorldStageBanner();
+            updateWalletUI();
+
+            const finishZ = activeStage.lengthSegments * SEGMENT_LENGTH;
+            const pctComplete = Math.min(99, Math.floor((playerZ / finishZ) * 100));
+
+            document.getElementById('endModalIcon').textContent = '💥';
+            const titleEl = document.getElementById('endModalTitle');
+            titleEl.textContent = 'התנגשות!';
+            titleEl.className = 'text-3xl sm:text-4xl font-black text-pink-500 neon-text-pink mb-1';
+            document.getElementById('endModalBox').style.borderColor = 'rgba(236, 72, 153, 0.5)';
+
+            document.getElementById('finalPlayerGreeting').textContent = `לא נורא ${playerName}, נסה שוב!`;
+            document.getElementById('rankUpBadge').classList.add('hidden');
+            document.getElementById('newRecordBadge').classList.toggle('hidden', !isNewRecord);
+            document.getElementById('finalLocation').textContent = activeStage.locationShort;
+            document.getElementById('finalScore').textContent = finalScoreInt.toLocaleString();
+            document.getElementById('finalEarnedMoney').textContent = `+₪${sessionMoney.toLocaleString()}`;
+            document.getElementById('finalTotalMoney').textContent = `₪${money.toLocaleString()}`;
+            document.getElementById('finalDistance').textContent = `${pctComplete}%`;
+            document.getElementById('restartBtn').textContent = 'נסה שוב 🔄';
+
+            hud.classList.add('hidden');
+            touchControls.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+        document.getElementById('garageBtn').addEventListener('click', () => {
+            gameOverScreen.classList.add('hidden');
+            updateWorldStageBanner();
+            updateWalletUI();
+            renderCarCards();
+            renderUpgrades();
+            startScreen.classList.remove('hidden');
+        });
+
+        /**
+         * PROJECTION HELPER
+         */
+        function project(p, cameraX, cameraY, cameraZ) {
+            const dx = p.world.x - cameraX;
+            const dy = p.world.y - cameraY;
+            const dz = Math.max(1, p.world.z - cameraZ);
+            p.screen.scale = CAMERA_DEPTH / dz;
+            p.screen.x = Math.round((width / 2) + (p.screen.scale * dx * width / 2));
+            p.screen.y = Math.round((height / 2) - (p.screen.scale * dy * height / 2));
+            p.screen.w = Math.round(p.screen.scale * ROAD_WIDTH * width / 2);
+        }
+
+        function findSegment(z) {
+            if (!segments.length) buildTrack();
+            const safeZ = Number.isFinite(z) ? z : 0;
+            const idx = Math.floor(safeZ / SEGMENT_LENGTH);
+            return segments[Math.max(0, Math.min(segments.length - 1, idx))];
+        }
+
+        /**
+         * MAIN UPDATE LOOP
+         */
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            const speedBonus = (upgrades.speed || 0) * 8;
+            const handlingBonus = 1 + (upgrades.handling || 0) * 0.06;
+            const nitroBonus = 1 + (upgrades.nitro || 0) * 0.08;
+
+            const effectiveMaxKmh = selectedCar.maxSpeed + speedBonus;
+            const maxWorldSpeed = effectiveMaxKmh * 55;
+            const accel = maxWorldSpeed * 0.55;
+            const braking = maxWorldSpeed * 1.1;
+            const decel = maxWorldSpeed * 0.35;
+
+            const gasPressed = keys.ArrowUp || keys.KeyW;
+            const brakePressed = keys.ArrowDown || keys.KeyS;
+            const leftPressed = keys.ArrowLeft || keys.KeyA;
+            const rightPressed = keys.ArrowRight || keys.KeyD;
+
+            // Nitro only boosts when actively accelerating
+            if (keys.Space && gasPressed && nitro > 2 && speed > maxWorldSpeed * 0.1) {
+                isNitroActive = true;
+                nitro = Math.max(0, nitro - (28 / (selectedCar.nitroEfficiency * nitroBonus)) * dt);
+            } else {
+                isNitroActive = false;
+                nitro = Math.min(100, nitro + 4 * nitroBonus * dt);
+            }
+
+            const currentTopSpeed = isNitroActive ? maxWorldSpeed * 1.32 : maxWorldSpeed;
+
+            if (gasPressed) {
+                speed += (isNitroActive ? accel * 1.7 : accel) * dt;
+            } else if (brakePressed) {
+                speed -= braking * dt;
+            } else {
+                speed -= decel * dt;
+            }
+
+            // Off-road drag
+            if (Math.abs(playerX) > 1.05) {
+                speed -= maxWorldSpeed * 0.65 * dt;
+            }
+
+            speed = Math.max(0, Math.min(speed, currentTopSpeed));
+
+            // Advance position
+            const dz = speed * dt;
+            playerZ += dz;
+            distance += dz;
+
+            // Check stage finish line
+            const finishZ = activeStage.lengthSegments * SEGMENT_LENGTH;
+            const progressRatio = Math.min(1, Math.max(0, playerZ / finishZ));
+            const progressPercent = Math.floor(progressRatio * 100);
+            hudProgressPercent.textContent = `${progressPercent}%`;
+            hudProgressBar.style.width = `${progressPercent}%`;
+
+            if (playerZ >= finishZ) {
+                triggerStageVictory();
+                return;
+            }
+
+            // Steering & Centrifugal force
+            const currentSegment = findSegment(playerZ);
+            const speedPercent = speed / maxWorldSpeed;
+            const steerSpeed = 2.1 * selectedCar.handling * handlingBonus * Math.min(1, speedPercent * 1.5);
+
+            if (leftPressed && speed > 5) {
+                playerX -= steerSpeed * dt;
+                steerAngle = -1;
+            } else if (rightPressed && speed > 5) {
+                playerX += steerSpeed * dt;
+                steerAngle = 1;
+            } else {
+                steerAngle = 0;
+            }
+
+            // Only apply centrifugal curve drift on actual curves
+            if (Math.abs(currentSegment.curve) > 0.01 && speed > 10) {
+                playerX -= (currentSegment.curve * 0.42 * speedPercent * speedPercent) * dt;
+            }
+
+            // Hard road shoulder boundary so the car cannot cross past the road edges
+            const maxShoulderX = 0.92;
+            if (playerX < -maxShoulderX) {
+                playerX = -maxShoulderX;
+                if (steerAngle < 0) steerAngle = 0;
+            } else if (playerX > maxShoulderX) {
+                playerX = maxShoulderX;
+                if (steerAngle > 0) steerAngle = 0;
+            }
+
+            // Update Score & Money
+            if (speed > 10) {
+                score += (speed / 120) * dt * (isNitroActive ? 2 : 1);
+                distanceMoneyBucket += (dz / SEGMENT_LENGTH) * 2.5;
+                if (distanceMoneyBucket >= 10) {
+                    const earned = Math.floor(distanceMoneyBucket);
+                    money += earned;
+                    sessionMoney += earned;
+                    distanceMoneyBucket -= earned;
+                }
+            }
+
+            // Update Traffic Cars & Check Collisions / Near Misses
+            const playerWorldZ = playerZ + CAMERA_HEIGHT * CAMERA_DEPTH;
+            for (let i = 0; i < trafficCars.length; i++) {
+                const car = trafficCars[i];
+                car.z += car.speed * dt;
+
+                // Respawn ahead if still well before finish line
+                if (car.z < playerZ - SEGMENT_LENGTH * 2) {
+                    const nextZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * (0.85 + Math.random() * 0.25);
+                    if (nextZ < finishZ - SEGMENT_LENGTH * 8) {
+                        car.z = nextZ;
+                        const lanes = [-0.62, 0, 0.62];
+                        car.x = lanes[Math.floor(Math.random() * lanes.length)];
+                        car.passed = false;
+                    }
+                }
+
+                const zDiff = Math.abs(car.z - playerWorldZ);
+                const xDiff = Math.abs(car.x - playerX);
+
+                // Near miss bonus
+                if (!car.passed && car.z < playerWorldZ && zDiff < SEGMENT_LENGTH * 1.2) {
+                    car.passed = true;
+                    if (xDiff >= 0.34 && xDiff < 0.72 && speedPercent > 0.55) {
+                        const nearMissCash = 35;
+                        score += 250;
+                        money += nearMissCash;
+                        sessionMoney += nearMissCash;
+                        nitro = Math.min(100, nitro + 15);
+                        sound.playNearMiss();
+                    }
+                }
+
+                // Collision detection
+                if (zDiff < SEGMENT_LENGTH * 0.52 && xDiff < 0.33 && speed > 10) {
+                    triggerGameOver();
+                    return;
+                }
+            }
+
+            // Update Collectibles
+            for (let i = 0; i < collectibles.length; i++) {
+                const item = collectibles[i];
+                if (item.collected) continue;
+
+                const zDiff = Math.abs(item.z - playerWorldZ);
+                const xDiff = Math.abs(item.x - playerX);
+
+                if (zDiff < SEGMENT_LENGTH * 0.65 && xDiff < 0.38) {
+                    item.collected = true;
+                    sound.playCoin();
+                    if (item.type === 'coin') {
+                        const coinValue = 50;
+                        score += 150;
+                        money += coinValue;
+                        sessionMoney += coinValue;
+                    } else {
+                        const orbCash = 25;
+                        nitro = Math.min(100, nitro + 35);
+                        score += 100;
+                        money += orbCash;
+                        sessionMoney += orbCash;
+                    }
+                }
+            }
+
+            // Update HUD
+            const displayKmh = Math.round((speed / maxWorldSpeed) * effectiveMaxKmh);
+            document.getElementById('hudSpeed').textContent = displayKmh;
+            document.getElementById('hudScore').textContent = Math.floor(score).toLocaleString();
+            document.getElementById('hudMoney').textContent = `₪${money.toLocaleString()}`;
+            document.getElementById('nitroBar').style.width = `${nitro}%`;
+            document.getElementById('nitroPercentText').textContent = `${Math.round(nitro)}%`;
+
+            sound.updateEngine(speedPercent, isNitroActive, true);
+        }
+
+        /**
+         * RENDERING ENGINE
+         */
+        function drawPolygon(x1, y1, x2, y2, x3, y3, x4, y4, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.lineTo(x4, y4);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawSkyAndBackdrop(baseSegment) {
+            const horizonY = height * 0.48;
+            const st = activeStage;
+
+            // Stage Sky Gradient
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+            skyGrad.addColorStop(0, st.skyTop);
+            skyGrad.addColorStop(0.55, st.skyMid);
+            skyGrad.addColorStop(1, st.skyBottom);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, horizonY + 5);
+
+            // Retro Synthwave Sun
+            const sunRadius = Math.min(width, height) * 0.16;
+            const sunX = width * 0.5 - (baseSegment ? baseSegment.curve * 18 : 0);
+            const sunY = horizonY - sunRadius * 0.35;
+
+            const sunGrad = ctx.createLinearGradient(sunX, sunY - sunRadius, sunX, sunY + sunRadius);
+            sunGrad.addColorStop(0, st.sunTop);
+            sunGrad.addColorStop(0.5, st.sunBottom);
+            sunGrad.addColorStop(1, '#ff007f');
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+            ctx.fillStyle = sunGrad;
+            ctx.shadowColor = st.sunBottom;
+            ctx.shadowBlur = 35;
+            ctx.fill();
+            ctx.restore();
+
+            // Sun horizontal scanline cutouts
+            ctx.fillStyle = st.skyBottom;
+            for (let i = 0; i < 6; i++) {
+                const sliceY = sunY + (i * sunRadius * 0.16);
+                const sliceH = 2 + i * 1.4;
+                ctx.fillRect(sunX - sunRadius, sliceY, sunRadius * 2, sliceH);
+            }
+
+            // Distant Mountains Silhouette
+            ctx.fillStyle = st.groundColor;
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY);
+            const peaks = [0, 0.12, 0.25, 0.38, 0.5, 0.65, 0.78, 0.9, 1.0];
+            const heights = [45, 95, 55, 115, 65, 110, 50, 85, 40];
+            for (let i = 0; i < peaks.length; i++) {
+                ctx.lineTo(peaks[i] * width, horizonY - heights[i]);
+            }
+            ctx.lineTo(width, horizonY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Ground Base
+            ctx.fillStyle = st.groundColor;
+            ctx.fillRect(0, horizonY, width, height - horizonY);
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+
+            if (segments.length === 0) {
+                buildTrack();
+            }
+
+            if (!Number.isFinite(playerZ) || playerZ < 0) {
+                playerZ = 0;
+            }
+
+            const baseIndex = Math.max(0, Math.min(segments.length - 1, Math.floor(playerZ / SEGMENT_LENGTH)));
+            const baseSegment = segments[baseIndex];
+            if (!baseSegment) return;
+            const basePercent = (playerZ % SEGMENT_LENGTH) / SEGMENT_LENGTH;
+            const playerY = baseSegment.p1.world.y + (baseSegment.p2.world.y - baseSegment.p1.world.y) * basePercent;
+
+            drawSkyAndBackdrop(baseSegment);
+
+            let maxy = height;
+            let x = 0;
+            let dx = -(baseSegment.curve * basePercent);
+
+            const spriteQueue = [];
+
+            // 1. Project & Draw Road Segments
+            for (let n = 0; n < DRAW_DISTANCE; n++) {
+                const segIdx = baseIndex + n;
+                if (segIdx >= segments.length) break;
+
+                const segment = segments[segIdx];
+                const camZ = playerZ;
+
+                project(segment.p1, (playerX * ROAD_WIDTH) - x, playerY + CAMERA_HEIGHT, camZ);
+                project(segment.p2, (playerX * ROAD_WIDTH) - x - dx, playerY + CAMERA_HEIGHT, camZ);
+
+                x += dx;
+                dx += segment.curve;
+
+                segment.clip = maxy;
+
+                if (segment.p1.world.z <= camZ || segment.p2.screen.y >= maxy || segment.p2.screen.y >= segment.p1.screen.y) {
+                    continue;
+                }
+
+                const x1 = segment.p1.screen.x;
+                const y1 = segment.p1.screen.y;
+                const w1 = segment.p1.screen.w;
+                const x2 = segment.p2.screen.x;
+                const y2 = segment.p2.screen.y;
+                const w2 = segment.p2.screen.w;
+
+                const r1 = w1 * 0.14;
+                const r2 = w2 * 0.14;
+                const l1 = w1 * 0.025;
+                const l2 = w2 * 0.025;
+
+                // Grass / Terrain
+                ctx.fillStyle = segment.color.grass;
+                ctx.fillRect(0, y2, width, y1 - y2);
+
+                // Rumble strips
+                drawPolygon(x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2, segment.color.rumble);
+                drawPolygon(x1 + w1, y1, x1 + w1 + r1, y1, x2 + w2 + r2, y2, x2 + w2, y2, segment.color.rumble);
+
+                // Road surface
+                drawPolygon(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, segment.color.road);
+
+                // Finish Line Checkered Pattern & Arch
+                if (segment.color.isFinish) {
+                    const numChecks = 10;
+                    for (let c = 0; c < numChecks; c++) {
+                        if (c % 2 === 0) {
+                            const cx1 = x1 - w1 + (c / numChecks) * (w1 * 2);
+                            const cx2 = x1 - w1 + ((c + 1) / numChecks) * (w1 * 2);
+                            const cx3 = x2 - w2 + ((c + 1) / numChecks) * (w2 * 2);
+                            const cx4 = x2 - w2 + (c / numChecks) * (w2 * 2);
+                            drawPolygon(cx1, y1, cx2, y1, cx3, y2, cx4, y2, '#0f172a');
+                        }
+                    }
+
+                    if (segment.index === activeStage.lengthSegments) {
+                        const poleW = Math.max(4, w1 * 0.04);
+                        const archH = w1 * 0.72;
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.fillRect(x1 - w1 - poleW, y1 - archH, poleW, archH);
+                        ctx.fillRect(x1 + w1, y1 - archH, poleW, archH);
+
+                        const bannerH = Math.max(12, archH * 0.24);
+                        ctx.fillStyle = '#090d16';
+                        ctx.fillRect(x1 - w1 - poleW, y1 - archH, (w1 + poleW) * 2, bannerH);
+                        ctx.strokeStyle = '#00f3ff';
+                        ctx.lineWidth = Math.max(2, w1 * 0.015);
+                        ctx.strokeRect(x1 - w1 - poleW, y1 - archH, (w1 + poleW) * 2, bannerH);
+
+                        if (w1 > 55) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.font = `900 ${Math.max(11, Math.round(bannerH * 0.62))}px Rubik, sans-serif`;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText('FINISH • קו סיום', x1, y1 - archH + bannerH / 2);
+                        }
+                    }
+                } else if (Math.floor(segment.index / 4) % 2 === 0) {
+                    const laneOffset1 = w1 * 0.34;
+                    const laneOffset2 = w2 * 0.34;
+                    drawPolygon(x1 - laneOffset1 - l1, y1, x1 - laneOffset1 + l1, y1, x2 - laneOffset2 + l2, y2, x2 - laneOffset2 - l2, y2, segment.color.lane);
+                    drawPolygon(x1 + laneOffset1 - l1, y1, x1 + laneOffset1 + l1, y1, x2 + laneOffset2 + l2, y2, x2 + laneOffset2 - l2, y2, segment.color.lane);
+                }
+
+                // Roadside Neon Light Poles every 18 segments
+                if (segment.index % 18 === 0 && !segment.color.isFinish) {
+                    const poleW = Math.max(3, w1 * 0.025);
+                    const poleH = w1 * 0.52;
+                    ctx.fillStyle = activeStage.rumbleColor;
+                    ctx.fillRect(x1 - w1 - r1 * 1.9, y1 - poleH, poleW, poleH);
+                    ctx.fillRect(x1 + w1 + r1 * 1.9 - poleW, y1 - poleH, poleW, poleH);
+                }
+
+                maxy = y2;
+            }
+
+            // Helper to interpolate screen coordinates for any world Z
+            function projectEntityAtZ(worldX, worldZ) {
+                const segIdx = Math.floor(worldZ / SEGMENT_LENGTH);
+                const relIdx = segIdx - baseIndex;
+                if (relIdx < 0 || relIdx >= DRAW_DISTANCE || segIdx >= segments.length) return null;
+
+                const seg = segments[segIdx];
+                const t = Math.max(0, Math.min(1, (worldZ % SEGMENT_LENGTH) / SEGMENT_LENGTH));
+                const roadCenterX = seg.p1.screen.x + (seg.p2.screen.x - seg.p1.screen.x) * t;
+                const roadY = seg.p1.screen.y + (seg.p2.screen.y - seg.p1.screen.y) * t;
+                const roadW = seg.p1.screen.w + (seg.p2.screen.w - seg.p1.screen.w) * t;
+
+                if (roadY > seg.clip + 24) return null;
+
+                return {
+                    x: roadCenterX + worldX * roadW,
+                    y: roadY,
+                    w: roadW
+                };
+            }
+
+            // Queue traffic cars
+            for (let i = 0; i < trafficCars.length; i++) {
+                const car = trafficCars[i];
+                const pos = projectEntityAtZ(car.x, car.z);
+                if (pos) {
+                    spriteQueue.push({
+                        z: car.z,
+                        kind: 'car',
+                        data: car,
+                        x: pos.x,
+                        y: pos.y,
+                        w: pos.w
+                    });
+                }
+            }
+
+            // Queue collectibles
+            for (let i = 0; i < collectibles.length; i++) {
+                const item = collectibles[i];
+                if (item.collected) continue;
+                const pos = projectEntityAtZ(item.x, item.z);
+                if (pos) {
+                    spriteQueue.push({
+                        z: item.z,
+                        kind: 'item',
+                        data: item,
+                        x: pos.x,
+                        y: pos.y,
+                        w: pos.w
+                    });
+                }
+            }
+
+            // Sort sprites back-to-front by continuous Z
+            spriteQueue.sort((a, b) => b.z - a.z);
+
+            for (let i = 0; i < spriteQueue.length; i++) {
+                const sp = spriteQueue[i];
+                if (sp.kind === 'car') {
+                    drawTrafficCar(sp.x, sp.y, sp.w, sp.data);
+                } else {
+                    drawCollectible(sp.x, sp.y, sp.w, sp.data);
+                }
+            }
+
+            // Draw Player Car
+            drawPlayerCar();
+        }
+
+        function drawTrafficCar(cx, bottomY, roadW, car) {
+            const carW = Math.round(roadW * 0.25);
+            const carH = Math.round(carW * (car.type === 'truck' ? 0.85 : 0.58));
+            if (carW < 6) return;
+
+            const left = Math.round(cx - carW / 2);
+            const top = Math.round(bottomY - carH);
+
+            // Ground shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(cx, bottomY, carW * 0.54, Math.max(2, carH * 0.14), 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Tires
+            const tireW = Math.max(2, carW * 0.16);
+            const tireH = Math.max(2, carH * 0.22);
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(left + carW * 0.06, bottomY - tireH * 0.8, tireW, tireH);
+            ctx.fillRect(left + carW * 0.94 - tireW, bottomY - tireH * 0.8, tireW, tireH);
+
+            // Main Chassis
+            ctx.fillStyle = car.color;
+            ctx.beginPath();
+            ctx.roundRect(left, top + carH * 0.32, carW, carH * 0.62, Math.max(2, carW * 0.08));
+            ctx.fill();
+
+            // Cabin / Roof
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(left + carW * 0.14, top + carH * 0.04, carW * 0.72, carH * 0.36, Math.max(2, carW * 0.08));
+            ctx.fill();
+
+            // Rear Window
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(left + carW * 0.2, top + carH * 0.1, carW * 0.6, carH * 0.22);
+
+            // Taillights
+            ctx.fillStyle = '#ff1e56';
+            const lightW = carW * 0.22;
+            const lightH = Math.max(2, carH * 0.13);
+            ctx.fillRect(left + carW * 0.08, top + carH * 0.52, lightW, lightH);
+            ctx.fillRect(left + carW * 0.7, top + carH * 0.52, lightW, lightH);
+        }
+
+        function drawCollectible(cx, bottomY, roadW, item) {
+            const radius = roadW * 0.075;
+            if (radius < 3) return;
+            const cy = bottomY - radius * 1.4;
+
+            ctx.save();
+            if (item.type === 'coin') {
+                ctx.fillStyle = '#fbbf24';
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = Math.max(1.5, radius * 0.2);
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius * 0.65, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = '#00f3ff';
+                ctx.shadowColor = '#ff007f';
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - radius * 1.2);
+                ctx.lineTo(cx + radius, cy);
+                ctx.lineTo(cx, cy + radius * 1.2);
+                ctx.lineTo(cx - radius, cy);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawPlayerCar() {
+            const carW = Math.min(220, width * 0.24);
+            const carH = carW * 0.54;
+            const cx = width * 0.5 + steerAngle * 14;
+            const bottomY = height - (width < 768 ? 105 : 42);
+            const left = cx - carW / 2;
+            const top = bottomY - carH;
+
+            ctx.save();
+
+            // Underglow shadow
+            ctx.fillStyle = isNitroActive ? 'rgba(255, 0, 127, 0.45)' : 'rgba(0, 243, 255, 0.3)';
+            ctx.beginPath();
+            ctx.ellipse(cx, bottomY + 2, carW * 0.58, carH * 0.18, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rear Wide Tires
+            const tireW = carW * 0.17;
+            const tireH = carH * 0.28;
+            ctx.fillStyle = '#070a12';
+            ctx.beginPath();
+            ctx.roundRect(left + carW * 0.03, bottomY - tireH * 0.85, tireW, tireH, 4);
+            ctx.roundRect(left + carW * 0.97 - tireW, bottomY - tireH * 0.85, tireW, tireH, 4);
+            ctx.fill();
+
+            // Lower Diffuser & Bumper
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(left + carW * 0.05, top + carH * 0.42, carW * 0.9, carH * 0.5, 10);
+            ctx.fill();
+
+            // Main Aerodynamic Body
+            const bodyGrad = ctx.createLinearGradient(left, top, left + carW, bottomY);
+            bodyGrad.addColorStop(0, selectedCar.primaryColor);
+            bodyGrad.addColorStop(0.5, '#1e293b');
+            bodyGrad.addColorStop(1, selectedCar.accentColor);
+
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.moveTo(left + carW * 0.08, top + carH * 0.45);
+            ctx.lineTo(left + carW * 0.22, top + carH * 0.12);
+            ctx.lineTo(left + carW * 0.78, top + carH * 0.12);
+            ctx.lineTo(left + carW * 0.92, top + carH * 0.45);
+            ctx.lineTo(left + carW * 0.96, top + carH * 0.78);
+            ctx.lineTo(left + carW * 0.04, top + carH * 0.78);
+            ctx.closePath();
+            ctx.fill();
+
+            // Tinted Cockpit Glass
+            ctx.fillStyle = '#060913';
+            ctx.beginPath();
+            ctx.moveTo(left + carW * 0.25, top + carH * 0.15);
+            ctx.lineTo(left + carW * 0.75, top + carH * 0.15);
+            ctx.lineTo(left + carW * 0.82, top + carH * 0.4);
+            ctx.lineTo(left + carW * 0.18, top + carH * 0.4);
+            ctx.closePath();
+            ctx.fill();
+
+            // Rear Spoiler Wing
+            ctx.fillStyle = selectedCar.primaryColor;
+            ctx.fillRect(left + carW * 0.16, top + carH * 0.22, 6, carH * 0.22);
+            ctx.fillRect(left + carW * 0.84 - 6, top + carH * 0.22, 6, carH * 0.22);
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(left + carW * 0.06, top + carH * 0.18, carW * 0.88, carH * 0.08, 4);
+            ctx.fill();
+            ctx.strokeStyle = selectedCar.accentColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Neon Taillight Bar
+            ctx.shadowColor = '#ff007f';
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = '#ff007f';
+            ctx.fillRect(left + carW * 0.12, top + carH * 0.56, carW * 0.76, carH * 0.09);
+            ctx.shadowBlur = 0;
+
+            // Twin Exhausts & Steady Nitro Flames
+            const ex1X = left + carW * 0.28;
+            const ex2X = left + carW * 0.72;
+            const exY = top + carH * 0.82;
+
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.arc(ex1X, exY, carW * 0.04, 0, Math.PI * 2);
+            ctx.arc(ex2X, exY, carW * 0.04, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (isNitroActive || speed > 50) {
+                const flameLen = isNitroActive ? carH * 0.55 : carH * 0.16;
+                const flameColor = isNitroActive ? '#00f3ff' : '#ff6b00';
+                ctx.fillStyle = flameColor;
+                ctx.shadowColor = flameColor;
+                ctx.shadowBlur = 15;
+
+                [ex1X, ex2X].forEach((fx) => {
+                    ctx.beginPath();
+                    ctx.moveTo(fx - carW * 0.03, exY);
+                    ctx.lineTo(fx + carW * 0.03, exY);
+                    ctx.lineTo(fx, exY + flameLen);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        /**
+         * MAIN ANIMATION LOOP
+         */
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            if (gameState === 'PLAYING') {
+                update(dt);
+            } else if (gameState === 'MENU') {
+                playerZ += 900 * dt;
+                if (playerZ > (activeStage.lengthSegments - 10) * SEGMENT_LENGTH) {
+                    playerZ = 0;
+                }
+            }
+
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.__start = function () {
+            buildTrack();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>
