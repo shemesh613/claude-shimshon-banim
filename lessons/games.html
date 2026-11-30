@@ -122,7 +122,8 @@
     {"title": "מגני הגלקסיה", "img": "img/game-galaxy-guards.jpg", "world": "galaxy-guards", "prompt": "צור בקוד משחק חלל", "more": "ואחר כך: הוסף כפתור הקפאה"},
     {"title": "מגיני הגלקסיה (ארקייד)", "img": "img/game-galaxy-arcade.jpg", "world": "galaxy-arcade", "prompt": "צור משחק בקוד"},
     {"title": "מכבי תל אביב 3D: פנדלים", "img": "img/game-maccabi.jpg", "world": "maccabi", "prompt": "תצור לי את מכבי תל אביב"},
-    {"title": "עולם של גיימינג (Neon Cyber Hub)", "img": "img/game-gaming-hub.jpg", "world": "gaming-hub", "prompt": "תיצור בקוד עולם של גיימינג"}
+    {"title": "עולם של גיימינג (Neon Cyber Hub)", "img": "img/game-gaming-hub.jpg", "world": "gaming-hub", "prompt": "תיצור בקוד עולם של גיימינג"},
+    {"title": "סטודיו הקריקטורות: עיוות פרצופים", "img": "img/game-caricature-studio.jpg", "world": "caricature-studio", "prompt": "תיצור בקוד משחק שיש בו תמונות של מפורסמים, ואפשר לצייר עליהם ולשנות להם את הפנים"}
   ];
   const host = document.getElementById("examples");
   host.innerHTML = EX.map((e, i) => `<div class="ex"><h3>${e.title}</h3><div class="live" data-world="${e.world}"><img src="${e.img}" alt="${e.title}, משחק שנבנה בגמיני" loading="lazy" width="1019" height="361"><button class="live-play" type="button"><span aria-hidden="true">▶</span><b>לשחק במשחק</b></button></div><a class="open-full" href="../games/${e.world}.html" target="_blank" rel="noopener">⛶ לפתוח במסך מלא</a><p class="prompt" id="p${i}">${e.prompt}</p>${e.more ? `<p class="more">${e.more}</p>` : ""}<button class="btn ghost copy" type="button" data-i="${i}">העתקה</button></div>`).join("");

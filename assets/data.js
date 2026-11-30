@@ -292,6 +292,11 @@ window.SITE = {
       "title": "עולם של גיימינג (Neon Cyber Hub)",
       "cover": "lessons/img/game-gaming-hub.jpg",
       "href": "games/gaming-hub.html"
+    },
+    {
+      "title": "סטודיו הקריקטורות: עיוות פרצופים",
+      "cover": "lessons/img/game-caricature-studio.jpg",
+      "href": "games/caricature-studio.html"
     }
   ]
 };

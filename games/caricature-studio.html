@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>סטודיו הקריקטורות - עיוות וציור על מפורסמים</title>
+    <!-- טעינת Tailwind CSS לעיצוב מודרני ורספונסיבי -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- טעינת פונטים עבריים ידידותיים ומודרניים -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- אייקונים של FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- ספריית קונפטי לחגיגת סיום אתגרים -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Heebo', sans-serif;
+            background: radial-gradient(circle at top right, #2e1065, #0f172a 60%, #1e1b4b);
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        h1, h2, h3, .arcade-font {
+            font-family: 'Fredoka', 'Heebo', sans-serif;
+        }
+
+        /* אפקט כפתורי ארקייד תלת-ממדיים */
+        .btn-arcade {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+        }
+        .btn-arcade:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
+        }
+        .btn-arcade:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+        }
+        .btn-arcade:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* כלי פעיל */
+        .tool-active {
+            background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+            color: white !important;
+            border-color: #fde047 !important;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.5), 0 4px 0 #9a3412 !important;
+        }
+
+        /* מסגרת הקנבס */
+        .canvas-stage {
+            background-image: 
+                linear-gradient(45deg, #1e293b 25%, transparent 25%), 
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+                linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 24px 24px;
+            background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+            background-color: #0f172a;
+            touch-action: none;
+        }
+
+        /* סליידרים מותאמים */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.15);
+            height: 8px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 2px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+
+        /* פס גלילה מעוצב לגלריה */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #6366f1;
+            border-radius: 10px;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(236, 72, 153, 0.5); }
+            50% { box-shadow: 0 0 24px rgba(236, 72, 153, 0.9); }
+        }
+        .challenge-banner {
+            animation: pulseGlow 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- סרגל עליון (Header) -->
+    <header class="bg-slate-900/80 backdrop-blur-md border-b border-indigo-500/30 sticky top-0 z-30 px-3 py-2.5 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- לוגו ושם המשחק -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-500 to-indigo-600 flex items-center justify-center text-2xl shadow-lg border-2 border-white/20">
+                    🎭
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-bold bg-gradient-to-l from-amber-300 via-pink-300 to-indigo-300 bg-clip-text text-transparent leading-tight">
+                        סטודיו הקריקטורות
+                    </h1>
+                    <p class="text-xs text-indigo-200/80 hidden sm:block">עוותו פרצופים, ציירו על מפורסמים וצרו יצירות מטורפות!</p>
+                </div>
+            </div>
+
+            <!-- כפתורי מצב משחק ופעולות מערכת -->
+            <div class="flex items-center gap-2">
+                <button id="toggleChallengeBtn" class="btn-arcade bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-bold px-3 py-2 sm:px-4 rounded-xl text-xs sm:text-sm flex items-center gap-2 border border-pink-300/30">
+                    <i class="fas fa-trophy text-amber-300"></i>
+                    <span>אתגר הקריקטורה</span>
+                </button>
+
+                <button id="undoBtn" disabled title="בטל פעולה אחרונה" class="btn-arcade bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs sm:text-sm border border-slate-600 flex items-center gap-1.5">
+                    <i class="fas fa-undo"></i>
+                    <span class="hidden md:inline">בטל</span>
+                </button>
+
+                <button id="resetBtn" title="אפס תמונה" class="btn-arcade bg-rose-900/80 hover:bg-rose-800 text-rose-100 px-3 py-2 rounded-xl text-xs sm:text-sm border border-rose-500/40 flex items-center gap-1.5">
+                    <i class="fas fa-rotate-right"></i>
+                    <span class="hidden md:inline">אפס</span>
+                </button>
+
+                <button id="downloadBtn" title="שמור יצירה למכשיר" class="btn-arcade bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-2 sm:px-4 rounded-xl text-xs sm:text-sm border border-emerald-300/40 flex items-center gap-1.5">
+                    <i class="fas fa-download"></i>
+                    <span>שמור</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- באנר אתגר הקריקטורה (מוסתר כברירת מחדל עד ללחיצה) -->
+    <div id="challengePanel" class="hidden bg-gradient-to-r from-purple-900/95 via-pink-900/95 to-indigo-900/95 border-b border-pink-400/40 px-4 py-3 z-20 challenge-banner">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-center sm:text-right">
+                <div class="text-3xl bg-white/10 p-2 rounded-xl">🎯</div>
+                <div>
+                    <div class="flex items-center justify-center sm:justify-start gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full">משימת ארקייד</span>
+                        <span id="challengeTimer" class="text-sm font-mono font-bold text-amber-300 bg-black/40 px-2.5 py-0.5 rounded-lg">00:45</span>
+                        <span class="text-xs text-pink-200">ניקוד: <strong id="userScore" class="text-amber-300">0</strong></span>
+                    </div>
+                    <p id="challengePromptText" class="text-base sm:text-lg font-bold text-white mt-1">
+                        הפוך את הדמות לכוכב רוק חייזרי עם אף ענק!
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="newChallengeBtn" class="btn-arcade bg-white/15 hover:bg-white/25 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-white/20">
+                    <i class="fas fa-dice ml-1"></i> אתגר אחר
+                </button>
+                <button id="completeChallengeBtn" class="btn-arcade bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs sm:text-sm shadow-lg">
+                    <i class="fas fa-check-circle ml-1"></i> סיימתי! בדוק אותי
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- גוף האפליקציה הראשי -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        <!-- עמודה ימנית (ב-RTL): בחירת מפורסם / העלאת תמונה -->
+        <section class="lg:col-span-3 bg-slate-900/75 backdrop-blur-md rounded-2xl border border-indigo-500/30 p-3.5 shadow-xl order-2 lg:order-1">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
+                    <i class="fas fa-star"></i> בחרו מפורסם
+                </h2>
+                <!-- כפתור העלאת תמונה משלך -->
+                <label for="uploadPhotoInput" class="btn-arcade cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 border border-indigo-300/30">
+                    <i class="fas fa-camera"></i>
+                    <span>העלה תמונה</span>
+                </label>
+                <input type="file" id="uploadPhotoInput" accept="image/*" class="hidden">
+            </div>
+
+            <p class="text-xs text-slate-400 mb-3">בחרו קריקטורה מוכנה או העלו תמונה של מפורסם / חבר מהגלריה שלכם:</p>
+
+            <!-- גלריית דמויות מאוירות -->
+            <div id="celebrityGallery" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+                <!-- כרטיסי הדמויות יוזרקו כאן דינמית באמצעות JS -->
+            </div>
+        </section>
+
+        <!-- עמודה מרכזית: במת הציור ועיוות הפנים -->
+        <section class="lg:col-span-6 flex flex-col items-center order-1 lg:order-2">
+            <!-- חיווי מצב נוכחי מעל הקנבס -->
+            <div class="w-full flex items-center justify-between bg-slate-900/80 border border-slate-700/80 rounded-t-2xl px-4 py-2 text-xs sm:text-sm">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span id="activeToolHint" class="text-slate-200 font-medium">מצב פעיל: <strong>מכחול ציור</strong> - ציירו בחופשיות על הפנים!</span>
+                </div>
+                <span id="currentCelebBadge" class="bg-indigo-950 text-indigo-300 border border-indigo-500/30 px-2.5 py-0.5 rounded-full text-xs font-bold">
+                    פרופ' איינשטיין
+                </span>
+            </div>
+
+            <!-- מיכל הקנבס הרספונסיבי -->
+            <div id="canvasWrapper" class="relative w-full aspect-square max-w-[540px] canvas-stage rounded-b-2xl border-2 border-indigo-500/40 shadow-2xl overflow-hidden flex items-center justify-center">
+                <canvas id="mainCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                
+                <!-- סמן תצוגה מקדימה לגודל המברשת / אזור העיוות -->
+                <div id="brushCursor" class="pointer-events-none hidden fixed rounded-full border-2 border-amber-400 bg-amber-400/15 -translate-x-1/2 -translate-y-1/2 z-50"></div>
+            </div>
+
+            <!-- טיפים מהירים מתחת לקנבס -->
+            <div class="mt-2.5 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
+                <span><i class="fas fa-hand-pointer text-amber-400 ml-1"></i>גררו עם העכבר או האצבע לעיוות וציור</span>
+                <span>•</span>
+                <span><i class="fas fa-magic text-pink-400 ml-1"></i>שלבו בין עיוותים, מדבקות ופילטרים</span>
+            </div>
+        </section>
+
+        <!-- עמודה שמאלית (ב-RTL): ארגז הכלים המטורף -->
+        <section class="lg:col-span-3 bg-slate-900/75 backdrop-blur-md rounded-2xl border border-indigo-500/30 p-3.5 shadow-xl order-3 space-y-4">
+            <h2 class="text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
+                <i class="fas fa-wand-magic-sparkles"></i> ארגז הכלים
+            </h2>
+
+            <!-- בחירת סוג הכלי הראשי -->
+            <div class="grid grid-cols-2 gap-2">
+                <button data-tool="brush" class="tool-btn tool-active btn-arcade bg-slate-800 text-slate-200 border border-slate-600 p-2.5 rounded-xl flex flex-col items-center gap-1 text-xs font-bold">
+                    <i class="fas fa-paintbrush text-lg"></i>
+                    <span>מכחול ציור</span>
+                </button>
+
+                <button data-tool="warp" class="tool-btn btn-arcade bg-slate-800 text-slate-200 border border-slate-600 p-2.5 rounded-xl flex flex-col items-center gap-1 text-xs font-bold">
+                    <i class="fas fa-face-grin-squint-tears text-lg text-pink-400"></i>
+                    <span>עיוות פנים</span>
+                </button>
+
+                <button data-tool="sticker" class="tool-btn btn-arcade bg-slate-800 text-slate-200 border border-slate-600 p-2.5 rounded-xl flex flex-col items-center gap-1 text-xs font-bold">
+                    <i class="fas fa-glasses text-lg text-cyan-400"></i>
+                    <span>מדבקות</span>
+                </button>
+
+                <button data-tool="filters" class="tool-btn btn-arcade bg-slate-800 text-slate-200 border border-slate-600 p-2.5 rounded-xl flex flex-col items-center gap-1 text-xs font-bold">
+                    <i class="fas fa-bolt text-lg text-amber-400"></i>
+                    <span>פילטרים</span>
+                </button>
+            </div>
+
+            <!-- הגדרות דינמיות לפי הכלי הנבחר -->
+            <div class="bg-slate-950/60 rounded-xl p-3 border border-slate-800">
+                
+                <!-- 1. הגדרות מכחול ציור -->
+                <div id="panel-brush" class="tool-panel space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-300 mb-1">
+                            <span>עובי מכחול</span>
+                            <span id="brushSizeVal" class="font-bold text-amber-400">10px</span>
+                        </div>
+                        <input type="range" id="brushSize" min="2" max="45" value="10" class="w-full">
+                    </div>
+
+                    <div>
+                        <span class="block text-xs text-slate-300 mb-1.5">סגנון קו</span>
+                        <div class="grid grid-cols-3 gap-1.5 text-xs">
+                            <button data-brush-style="normal" class="brush-style-btn bg-indigo-600 text-white py-1.5 rounded-lg font-bold border border-indigo-400">רגיל</button>
+                            <button data-brush-style="neon" class="brush-style-btn bg-slate-800 text-slate-300 py-1.5 rounded-lg border border-slate-700">ניאון ✨</button>
+                            <button data-brush-style="spray" class="brush-style-btn bg-slate-800 text-slate-300 py-1.5 rounded-lg border border-slate-700">ספריי 🎨</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-xs text-slate-300 mb-1.5">בחירת צבע</span>
+                        <div class="flex flex-wrap gap-1.5 items-center" id="colorPalette">
+                            <!-- צבעים מהירים -->
+                            <button data-color="#ef4444" class="color-swatch w-7 h-7 rounded-full bg-red-500 border-2 border-white scale-110 shadow"></button>
+                            <button data-color="#f59e0b" class="color-swatch w-7 h-7 rounded-full bg-amber-500 border-2 border-transparent"></button>
+                            <button data-color="#10b981" class="color-swatch w-7 h-7 rounded-full bg-emerald-500 border-2 border-transparent"></button>
+                            <button data-color="#3b82f6" class="color-swatch w-7 h-7 rounded-full bg-blue-500 border-2 border-transparent"></button>
+                            <button data-color="#a855f7" class="color-swatch w-7 h-7 rounded-full bg-purple-500 border-2 border-transparent"></button>
+                            <button data-color="#ec4899" class="color-swatch w-7 h-7 rounded-full bg-pink-500 border-2 border-transparent"></button>
+                            <button data-color="#ffffff" class="color-swatch w-7 h-7 rounded-full bg-white border-2 border-transparent"></button>
+                            <button data-color="#000000" class="color-swatch w-7 h-7 rounded-full bg-black border-2 border-slate-500"></button>
+                            <input type="color" id="customColorPicker" value="#ef4444" title="צבע מותאם אישית" class="w-7 h-7 rounded-full overflow-hidden cursor-pointer border-0 bg-transparent">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. הגדרות כלי עיוות פנים (Liquify / Warp) -->
+                <div id="panel-warp" class="tool-panel hidden space-y-3">
+                    <p class="text-xs text-pink-300 bg-pink-950/50 p-2 rounded-lg border border-pink-500/30">
+                        <i class="fas fa-info-circle ml-1"></i> לחצו וגררו על האף, העיניים או הפה כדי למתוח, לנפח או לכווץ אותם!
+                    </p>
+
+                    <div>
+                        <span class="block text-xs text-slate-300 mb-1.5">סוג העיוות</span>
+                        <div class="grid grid-cols-3 gap-1.5 text-xs">
+                            <button data-warp-mode="smudge" class="warp-mode-btn bg-pink-600 text-white py-1.5 rounded-lg font-bold border border-pink-300">מריחה 👆</button>
+                            <button data-warp-mode="bloat" class="warp-mode-btn bg-slate-800 text-slate-300 py-1.5 rounded-lg border border-slate-700">ניפוח 🔍</button>
+                            <button data-warp-mode="pinch" class="warp-mode-btn bg-slate-800 text-slate-300 py-1.5 rounded-lg border border-slate-700">כיווץ 🤏</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-300 mb-1">
+                            <span>גודל אזור עיוות</span>
+                            <span id="warpRadiusVal" class="font-bold text-pink-400">65px</span>
+                        </div>
+                        <input type="range" id="warpRadius" min="25" max="130" value="65" class="w-full">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-300 mb-1">
+                            <span>עוצמת עיוות</span>
+                            <span id="warpStrengthVal" class="font-bold text-pink-400">60%</span>
+                        </div>
+                        <input type="range" id="warpStrength" min="20" max="100" value="60" class="w-full">
+                    </div>
+                </div>
+
+                <!-- 3. הגדרות מדבקות ואביזרים -->
+                <div id="panel-sticker" class="tool-panel hidden space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-300 mb-1">
+                            <span>גודל מדבקה</span>
+                            <span id="stickerSizeVal" class="font-bold text-cyan-400">75px</span>
+                        </div>
+                        <input type="range" id="stickerSize" min="35" max="160" value="75" class="w-full">
+                    </div>
+
+                    <p class="text-xs text-slate-400">בחרו אביזר ולחצו על הפנים להדבקה:</p>
+                    <div id="stickerGrid" class="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto custom-scrollbar p-1">
+                        <!-- מדבקות יוזרקו כאן דינמית -->
+                    </div>
+                </div>
+
+                <!-- 4. פילטרים מטורפים בלחיצה אחת -->
+                <div id="panel-filters" class="tool-panel hidden space-y-2">
+                    <p class="text-xs text-slate-400 mb-2">החילו אפקט מיידי על כל התמונה:</p>
+                    <button data-filter="fisheye" class="filter-btn btn-arcade w-full bg-slate-800 hover:bg-indigo-900/60 text-right px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold flex items-center justify-between">
+                        <span>🐟 עין דג (אף ענק!)</span>
+                        <i class="fas fa-chevron-left text-slate-500"></i>
+                    </button>
+                    <button data-filter="swirl" class="filter-btn btn-arcade w-full bg-slate-800 hover:bg-indigo-900/60 text-right px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold flex items-center justify-between">
+                        <span>🌀 מערבולת פנים</span>
+                        <i class="fas fa-chevron-left text-slate-500"></i>
+                    </button>
+                    <button data-filter="wave" class="filter-btn btn-arcade w-full bg-slate-800 hover:bg-indigo-900/60 text-right px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold flex items-center justify-between">
+                        <span>〰️ מראה גלית משוגעת</span>
+                        <i class="fas fa-chevron-left text-slate-500"></i>
+                    </button>
+                    <button data-filter="pixelate" class="filter-btn btn-arcade w-full bg-slate-800 hover:bg-indigo-900/60 text-right px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold flex items-center justify-between">
+                        <span>👾 פיקסל ארט רטרו</span>
+                        <i class="fas fa-chevron-left text-slate-500"></i>
+                    </button>
+                    <button data-filter="popart" class="filter-btn btn-arcade w-full bg-slate-800 hover:bg-indigo-900/60 text-right px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold flex items-center justify-between">
+                        <span>🌈 צבעי פופ-ארט</span>
+                        <i class="fas fa-chevron-left text-slate-500"></i>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- חלון מודאלי להודעות, סיכום אתגר ואישורים (ללא alert/confirm) -->
+    <div id="modalOverlay" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-900 border-2 border-indigo-500/50 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl transform transition-all">
+            <div id="modalIcon" class="text-5xl mb-3">🏆</div>
+            <h3 id="modalTitle" class="text-2xl font-bold text-amber-300 mb-2">כל הכבוד!</h3>
+            <p id="modalBody" class="text-slate-200 text-sm sm:text-base mb-5 leading-relaxed">
+                היצירה שלך מוכנה!
+            </p>
+            <div id="modalStars" class="text-3xl mb-5 hidden">⭐⭐⭐</div>
+            <div class="flex justify-center gap-3">
+                <button id="modalSecondaryBtn" class="hidden btn-arcade bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm">
+                    ביטול
+                </button>
+                <button id="modalPrimaryBtn" class="btn-arcade bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold px-6 py-2.5 rounded-xl text-sm">
+                    מעולה!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- הודעת Toast צפה קצרה -->
+    <div id="toastNotification" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white border border-amber-400/50 px-4 py-2.5 rounded-full shadow-2xl text-xs sm:text-sm font-bold flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        <i class="fas fa-sparkles text-amber-400"></i>
+        <span id="toastText">הפעולה בוצעה בהצלחה</span>
+    </div>
+
+    <script>
+        /**
+         * סטודיו הקריקטורות - מנוע ציור, עיוות פנים בזמן אמת (Liquify) ומשחק אתגרים
+         * כל הגרפיקה של המפורסמים מצוירת וקטורית על קנבס כדי להבטיח אפס קישורים שבורים ואיכות חדה.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- הפניות לאלמנטים ב-DOM ---
+            const canvas = document.getElementById('mainCanvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const canvasWrapper = document.getElementById('canvasWrapper');
+            const brushCursor = document.getElementById('brushCursor');
+
+            // גודל עבודה פנימי קבוע לקנבס (רזולוציה גבוהה לעיוותי פיקסלים חלקים)
+            const CANVAS_SIZE = 600;
+            canvas.width = CANVAS_SIZE;
+            canvas.height = CANVAS_SIZE;
+
+            // --- מצב האפליקציה (State) ---
+            const state = {
+                currentCelebId: 'einstein',
+                uploadedImage: null,
+                activeTool: 'brush', // 'brush' | 'warp' | 'sticker' | 'filters'
+                // הגדרות מכחול
+                brushColor: '#ef4444',
+                brushSize: 10,
+                brushStyle: 'normal', // 'normal' | 'neon' | 'spray'
+                // הגדרות עיוות פנים
+                warpMode: 'smudge', // 'smudge' | 'bloat' | 'pinch'
+                warpRadius: 65,
+                warpStrength: 0.6,
+                // הגדרות מדבקות
+                selectedSticker: '🕶️',
+                stickerSize: 75,
+                // היסטוריית ביטול פעולות (Undo Stack)
+                history: [],
+                maxHistory: 15,
+                // מצב אינטראקציה בעכבר/מגע
+                isDrawing: false,
+                lastX: 0,
+                lastY: 0,
+                // מצב אתגר ארקייד
+                challengeActive: false,
+                score: 0,
+                timerInterval: null,
+                timeLeft: 45,
+                strokesInChallenge: 0
+            };
+
+            // --- רשימת המדבקות והאביזרים ---
+            const STICKERS = [
+                '🕶️', '👓', '👑', '🎩', '🧢', '🤡', '🥸', '👽',
+                '😈', '😇', '🦄', '🎀', '🎸', '🎤', '🍕', '💩',
+                '🔥', '⚡', '💖', '💬', '🦷', '👅', '👀', '👃'
+            ];
+
+            // --- רשימת אתגרי הקריקטורה ---
+            const CHALLENGES = [
+                "הפכו את הדמות לכוכב רוק חייזרי עם שיער מחושמל!",
+                "תנו לדמות אף ענקי, שפם מלכותי ומשקפי שמש!",
+                "עוותו את הפנים כאילו הדמות אכלה לימון חמוץ במיוחד!",
+                "הפכו את הדמות למלך או מלכת הפופ של הגלקסיה!",
+                "ציירו קרניים מצחיקות והגדילו את העיניים פי שתיים!",
+                "צרו קריקטורה מטורפת עם פילטר מערבולת וכתר!"
+            ];
+
+            // --- מאגר דמויות המפורסמים (מאוירות בקוד קנבס עשיר ומלא הבעה) ---
+            const CELEBRITIES = [
+                {
+                    id: 'einstein',
+                    name: "פרופ' איינשטיין",
+                    tag: 'מדען גאון',
+                    bgGradient: ['#1e3a8a', '#3b82f6'],
+                    draw: (c, w, h) => {
+                        drawBackdrop(c, w, h, '#1e3a8a', '#60a5fa', 'E = mc²');
+                        // שיער פרוע לבן
+                        c.fillStyle = '#f1f5f9';
+                        const hairPuffs = [
+                            [170, 210, 65], [430, 210, 65], [150, 270, 60], [450, 270, 60],
+                            [180, 155, 60], [420, 155, 60], [240, 130, 65], [360, 130, 65], [300, 120, 70]
+                        ];
+                        hairPuffs.forEach(([x, y, r]) => {
+                            c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+                        });
+                        // חליפה ועניבה
+                        drawTorso(c, w, h, '#334155', '#e2e8f0', '#ef4444');
+                        // ראש וצוואר
+                        drawHeadBase(c, 300, 310, 115, 140, '#fed7aa');
+                        // קמטים במצח
+                        c.strokeStyle = '#d97706'; c.lineWidth = 3;
+                        c.beginPath(); c.moveTo(255, 225); c.quadraticCurveTo(300, 218, 345, 225); c.stroke();
+                        c.beginPath(); c.moveTo(265, 240); c.quadraticCurveTo(300, 234, 335, 240); c.stroke();
+                        // גבות עבות לבנות
+                        c.fillStyle = '#f8fafc';
+                        c.beginPath(); c.ellipse(255, 265, 32, 11, -0.1, 0, Math.PI * 2); c.fill();
+                        c.beginPath(); c.ellipse(345, 265, 32, 11, 0.1, 0, Math.PI * 2); c.fill();
+                        // עיניים גדולות סקרניות
+                        drawCartoonEyes(c, 255, 295, 345, 295, 22, '#3b82f6');
+                        // אף קריקטורי גדול
+                        drawNose(c, 300, 335, 26, '#fdba74');
+                        // שפם עבות לבן
+                        c.fillStyle = '#f8fafc';
+                        c.beginPath();
+                        c.moveTo(225, 385);
+                        c.quadraticCurveTo(300, 350, 375, 385);
+                        c.quadraticCurveTo(340, 415, 300, 395);
+                        c.quadraticCurveTo(260, 415, 225, 385);
+                        c.fill();
+                        // לשון שובבה מציצה
+                        c.fillStyle = '#fb7185';
+                        c.beginPath();
+                        c.arc(300, 410, 18, 0, Math.PI);
+                        c.fill();
+                    }
+                },
+                {
+                    id: 'popdiva',
+                    name: 'דיוות הפופ',
+                    tag: 'כוכבת על',
+                    bgGradient: ['#831843', '#ec4899'],
+                    draw: (c, w, h) => {
+                        drawBackdrop(c, w, h, '#831843', '#f472b6', '♪ ★ ♫');
+                        // שיער ארוך וגלי בלונד-זהב
+                        c.fillStyle = '#facc15';
+                        c.beginPath();
+                        c.ellipse(300, 310, 175, 210, 0, 0, Math.PI * 2);
+                        c.fill();
+                        // שמלת נצנצים
+                        drawTorso(c, w, h, '#db2777', '#fbcfe8', '#fde047');
+                        // פנים
+                        drawHeadBase(c, 300, 305, 105, 132, '#ffedd5');
+                        // פוני אופנתי
+                        c.fillStyle = '#eab308';
+                        c.beginPath();
+                        c.arc(300, 235, 108, Math.PI, Math.PI * 2);
+                        c.fill();
+                        // משקפי שמש לבבות/כוכבים גדולים
+                        c.fillStyle = '#1e1b4b';
+                        c.strokeStyle = '#fde047';
+                        c.lineWidth = 5;
+                        c.beginPath(); c.roundRect(205, 268, 82, 48, 18); c.fill(); c.stroke();
+                        c.beginPath(); c.roundRect(313, 268, 82, 48, 18); c.fill(); c.stroke();
+                        c.beginPath(); c.moveTo(287, 285); c.lineTo(313, 285); c.stroke();
+                        // השתקפות על המשקפיים
+                        c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 3;
+                        c.beginPath(); c.moveTo(220, 280); c.lineTo(240, 302); c.stroke();
+                        c.beginPath(); c.moveTo(328, 280); c.lineTo(348, 302); c.stroke();
+                        // אף קטן
+                        drawNose(c, 300, 335, 14, '#fed7aa');
+                        // שפתיים אדומות מלאות
+                        c.fillStyle = '#e11d48';
+                        c.beginPath();
+                        c.ellipse(300, 382, 34, 16, 0, 0, Math.PI * 2);
+                        c.fill();
+                        c.strokeStyle = '#9f1239'; c.lineWidth = 2;
+                        c.beginPath(); c.moveTo(268, 382); c.lineTo(332, 382); c.stroke();
+                        // מיקרופון ביד
+                        c.fillStyle = '#94a3b8';
+                        c.fillRect(410, 440, 16, 90);
+                        c.fillStyle = '#cbd5e1';
+                        c.beginPath(); c.arc(418, 430, 24, 0, Math.PI * 2); c.fill();
+                    }
+                },
+                {
+                    id: 'monalisa',
+                    name: 'מונה ליזה',
+                    tag: 'אייקון אמנות',
+                    bgGradient: ['#365314', '#65a30d'],
+                    draw: (c, w, h) => {
+                        drawBackdrop(c, w, h, '#3f6212', '#a3e635', '🎨');
+                        // שיער כהה חלק
+                        c.fillStyle = '#292524';
+                        c.beginPath();
+                        c.roundRect(180, 175, 240, 310, 110);
+                        c.fill();
+                        // שמלת רנסנס
+                        drawTorso(c, w, h, '#78350f', '#d97706', '#fef3c7');
+                        // פנים
+                        drawHeadBase(c, 300, 305, 105, 135, '#fde68a');
+                        // שביל באמצע
+                        c.fillStyle = '#1c1917';
+                        c.beginPath(); c.arc(300, 230, 106, Math.PI, Math.PI * 2); c.fill();
+                        // עיניים מביטות הצידה
+                        drawCartoonEyes(c, 258, 290, 342, 290, 19, '#78350f');
+                        // אף קלאסי
+                        drawNose(c, 300, 332, 18, '#fcd34d');
+                        // החיוך המסתורי המפורסם
+                        c.strokeStyle = '#92400e';
+                        c.lineWidth = 4;
+                        c.lineCap = 'round';
+                        c.beginPath();
+                        c.moveTo(265, 378);
+                        c.quadraticCurveTo(300, 394, 335, 376);
+                        c.stroke();
+                    }
+                },
+                {
+                    id: 'rockstar',
+                    name: 'מלך הרוקנרול',
+                    tag: 'אגדת במה',
+                    bgGradient: ['#7c2d12', '#f97316'],
+                    draw: (c, w, h) => {
+                        drawBackdrop(c, w, h, '#7c2d12', '#fb923c', '⚡ ROCK ⚡');
+                        // צווארון גבוה לבן-זהב
+                        drawTorso(c, w, h, '#f8fafc', '#f59e0b', '#ef4444');
+                        // פנים
+                        drawHeadBase(c, 300, 315, 110, 135, '#fed7aa');
+                        // בלורית שחורה ענקית
+                        c.fillStyle = '#0f172a';
+                        c.beginPath();
+                        c.moveTo(185, 270);
+                        c.quadraticCurveTo(170, 130, 320, 145);
+                        c.quadraticCurveTo(445, 155, 415, 270);
+                        c.quadraticCurveTo(300, 220, 185, 270);
+                        c.fill();
+                        // פאות לחיים ארוכות
+                        c.fillRect(190, 260, 22, 65);
+                        c.fillRect(388, 260, 22, 65);
+                        // עיניים כריזמטיות
+                        drawCartoonEyes(c, 255, 295, 345, 295, 20, '#0284c7');
+                        // אף
+                        drawNose(c, 300, 335, 20, '#fdba74');
+                        // חיוך עקום מפורסם
+                        c.strokeStyle = '#7f1d1d';
+                        c.lineWidth = 5;
+                        c.lineCap = 'round';
+                        c.beginPath();
+                        c.moveTo(260, 382);
+                        c.quadraticCurveTo(305, 392, 345, 368);
+                        c.stroke();
+                    }
+                },
+                {
+                    id: 'superhero',
+                    name: 'גיבור העל',
+                    tag: 'מציל העולם',
+                    bgGradient: ['#1d4ed8', '#dc2626'],
+                    draw: (c, w, h) => {
+                        drawBackdrop(c, w, h, '#1e3a8a', '#ef4444', 'POW! 💥');
+                        // גלימה אדומה וחליפה כחולה
+                        drawTorso(c, w, h, '#2563eb', '#facc15', '#dc2626');
+                        // סמל על החזה
+                        c.fillStyle = '#facc15';
+                        c.beginPath();
+                        c.moveTo(300, 470); c.lineTo(335, 495); c.lineTo(300, 540); c.lineTo(265, 495);
+                        c.closePath(); c.fill();
+                        // לסת מרובעת חזקה
+                        c.fillStyle = '#fed7aa';
+                        c.beginPath();
+                        c.roundRect(195, 195, 210, 240, 55);
+                        c.fill();
+                        // מסכת גיבור על סביב העיניים
+                        c.fillStyle = '#dc2626';
+                        c.beginPath();
+                        c.roundRect(195, 260, 210, 58, 20);
+                        c.fill();
+                        // עיניים לבנות זוהרות
+                        c.fillStyle = '#ffffff';
+                        c.beginPath(); c.ellipse(255, 289, 24, 12, -0.1, 0, Math.PI * 2); c.fill();
+                        c.beginPath(); c.ellipse(345, 289, 24, 12, 0.1, 0, Math.PI * 2); c.fill();
+                        // שיער שחור עם תלתל על המצח
+                        c.fillStyle = '#0f172a';
+                        c.beginPath(); c.arc(300, 215, 108, Math.PI, Math.PI * 2); c.fill();
+                        c.strokeStyle = '#0f172a'; c.lineWidth = 8;
+                        c.beginPath(); c.arc(290, 225, 16, 0, Math.PI * 1.3); c.stroke();
+                        // אף
+                        drawNose(c, 300, 338, 20, '#fdba74');
+                        // חיוך ניצחון רחב
+                        c.fillStyle = '#ffffff';
+                        c.beginPath();
+                        c.arc(300, 375, 42, 0, Math.PI);
+                        c.fill();
+                        c.strokeStyle = '#1e293b'; c.lineWidth = 3; c.stroke();
+                    }
+                },
+                {
+                    id: 'techmogul',
+                    name: 'גאון ההייטק',
+                    tag: 'מיליארדר חלל',
+                    bgGradient: ['#0f172a', '#0ea5e9'],
+                    draw: (c, w, h) => {
+                        drawBackdrop(c, w, h, '#0f172a', '#0284c7', '🚀 AI');
+                        // חולצת גולף שחורה אייקונית
+                        drawTorso(c, w, h, '#18181b', '#27272a', '#38bdf8');
+                        // פנים
+                        drawHeadBase(c, 300, 310, 108, 135, '#ffedd5');
+                        // שיער קצוץ מסודר
+                        c.fillStyle = '#475569';
+                        c.beginPath(); c.arc(300, 232, 108, Math.PI, Math.PI * 2); c.fill();
+                        // משקפיים עגולים חכמים
+                        c.strokeStyle = '#38bdf8'; c.lineWidth = 5;
+                        c.fillStyle = 'rgba(56, 189, 248, 0.15)';
+                        c.beginPath(); c.arc(255, 290, 34, 0, Math.PI * 2); c.fill(); c.stroke();
+                        c.beginPath(); c.arc(345, 290, 34, 0, Math.PI * 2); c.fill(); c.stroke();
+                        c.beginPath(); c.moveTo(289, 290); c.lineTo(311, 290); c.stroke();
+                        // עיניים
+                        drawCartoonEyes(c, 255, 290, 345, 290, 16, '#0ea5e9');
+                        // אף
+                        drawNose(c, 300, 335, 18, '#fed7aa');
+                        // חיוך בטוח בעצמו
+                        c.strokeStyle = '#334155'; c.lineWidth = 4; c.lineCap = 'round';
+                        c.beginPath(); c.arc(300, 368, 35, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+                    }
+                }
+            ];
+
+            // --- פונקציות עזר לציור הדמויות הווקטוריות ---
+            function drawBackdrop(c, w, h, color1, color2, symbol) {
+                const grad = c.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * 0.75);
+                grad.addColorStop(0, color2);
+                grad.addColorStop(1, color1);
+                c.fillStyle = grad;
+                c.fillRect(0, 0, w, h);
+
+                // קרני שמש ברקע
+                c.save();
+                c.translate(w / 2, h / 2);
+                c.fillStyle = 'rgba(255, 255, 255, 0.06)';
+                for (let i = 0; i < 12; i++) {
+                    c.rotate(Math.PI / 6);
+                    c.beginPath();
+                    c.moveTo(0, 0);
+                    c.lineTo(-35, -450);
+                    c.lineTo(35, -450);
+                    c.closePath();
+                    c.fill();
+                }
+                c.restore();
+
+                // טקסט רקע עדין
+                c.fillStyle = 'rgba(255, 255, 255, 0.14)';
+                c.font = 'bold 42px Fredoka, sans-serif';
+                c.textAlign = 'center';
+                c.fillText(symbol, w / 2, 75);
+            }
+
+            function drawTorso(c, w, h, coatColor, shirtColor, accentColor) {
+                // צוואר
+                c.fillStyle = '#fed7aa';
+                c.fillRect(265, 410, 70, 70);
+                // כתפיים וחליפה
+                c.fillStyle = coatColor;
+                c.beginPath();
+                c.ellipse(w / 2, h + 10, 195, 155, 0, Math.PI, Math.PI * 2);
+                c.fill();
+                // צווארון חולצה
+                c.fillStyle = shirtColor;
+                c.beginPath();
+                c.moveTo(260, 455);
+                c.lineTo(300, 520);
+                c.lineTo(340, 455);
+                c.closePath();
+                c.fill();
+                // עניבה / אביזר
+                c.fillStyle = accentColor;
+                c.beginPath();
+                c.moveTo(292, 470);
+                c.lineTo(308, 470);
+                c.lineTo(315, 550);
+                c.lineTo(285, 550);
+                c.closePath();
+                c.fill();
+            }
+
+            function drawHeadBase(c, cx, cy, rx, ry, skinColor) {
+                // אוזניים
+                c.fillStyle = skinColor;
+                c.beginPath(); c.ellipse(cx - rx + 5, cy + 10, 20, 32, -0.1, 0, Math.PI * 2); c.fill();
+                c.beginPath(); c.ellipse(cx + rx - 5, cy + 10, 20, 32, 0.1, 0, Math.PI * 2); c.fill();
+                // פנים
+                c.fillStyle = skinColor;
+                c.beginPath();
+                c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                c.fill();
+                // הצללת לחיים קלה
+                c.fillStyle = 'rgba(244, 63, 94, 0.14)';
+                c.beginPath(); c.arc(cx - 58, cy + 35, 22, 0, Math.PI * 2); c.fill();
+                c.beginPath(); c.arc(cx + 58, cy + 35, 22, 0, Math.PI * 2); c.fill();
+            }
+
+            function drawCartoonEyes(c, lx, ly, rx, ry, radius, irisColor) {
+                [lx, rx].forEach(x => {
+                    // לבן העין
+                    c.fillStyle = '#ffffff';
+                    c.beginPath(); c.arc(x, ly, radius, 0, Math.PI * 2); c.fill();
+                    c.strokeStyle = '#1e293b'; c.lineWidth = 2.5; c.stroke();
+                    // קשתית
+                    c.fillStyle = irisColor;
+                    c.beginPath(); c.arc(x, ly, radius * 0.55, 0, Math.PI * 2); c.fill();
+                    // אישון
+                    c.fillStyle = '#0f172a';
+                    c.beginPath(); c.arc(x, ly, radius * 0.28, 0, Math.PI * 2); c.fill();
+                    // ברק בעין
+                    c.fillStyle = '#ffffff';
+                    c.beginPath(); c.arc(x - radius * 0.22, ly - radius * 0.22, radius * 0.18, 0, Math.PI * 2); c.fill();
+                });
+            }
+
+            function drawNose(c, x, y, size, shadowColor) {
+                c.fillStyle = shadowColor;
+                c.beginPath();
+                c.arc(x, y, size, 0, Math.PI * 2);
+                c.fill();
+                c.strokeStyle = 'rgba(120, 53, 15, 0.35)';
+                c.lineWidth = 2.5;
+                c.beginPath();
+                c.arc(x, y + 2, size * 0.85, 0.15 * Math.PI, 0.85 * Math.PI);
+                c.stroke();
+            }
+
+            // --- אתחול גלריית המפורסמים ---
+            function initGallery() {
+                const galleryEl = document.getElementById('celebrityGallery');
+                galleryEl.innerHTML = '';
+
+                CELEBRITIES.forEach(celeb => {
+                    // יצירת קנבס ממוזער לתצוגה מקדימה בגלריה
+                    const thumbCanvas = document.createElement('canvas');
+                    thumbCanvas.width = 160;
+                    thumbCanvas.height = 160;
+                    const tCtx = thumbCanvas.getContext('2d');
+                    tCtx.scale(160 / CANVAS_SIZE, 160 / CANVAS_SIZE);
+                    celeb.draw(tCtx, CANVAS_SIZE, CANVAS_SIZE);
+
+                    const card = document.createElement('button');
+                    card.className = `celeb-card group relative rounded-xl overflow-hidden border-2 transition-all flex flex-col items-center bg-slate-800/90 hover:scale-105 ${celeb.id === state.currentCelebId ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-slate-700'}`;
+                    card.dataset.id = celeb.id;
+
+                    card.innerHTML = `
+                        <div class="w-full aspect-square overflow-hidden bg-slate-950"></div>
+                        <div class="w-full p-1.5 text-center bg-slate-900/95">
+                            <div class="text-xs font-bold text-white truncate">${celeb.name}</div>
+                            <div class="text-[10px] text-indigo-300 truncate">${celeb.tag}</div>
+                        </div>
+                    `;
+                    thumbCanvas.className = 'w-full h-full object-cover';
+                    card.firstElementChild.appendChild(thumbCanvas);
+
+                    card.addEventListener('click', () => {
+                        state.uploadedImage = null;
+                        loadCelebrity(celeb.id);
+                    });
+
+                    galleryEl.appendChild(card);
+                });
+            }
+
+            // --- טעינת דמות לקנבס הראשי ---
+            function loadCelebrity(celebId) {
+                state.currentCelebId = celebId;
+                state.history = [];
+                updateUndoButton();
+
+                const celeb = CELEBRITIES.find(c => c.id === celebId);
+                if (celeb) {
+                    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+                    celeb.draw(ctx, CANVAS_SIZE, CANVAS_SIZE);
+                    document.getElementById('currentCelebBadge').textContent = celeb.name;
+                }
+
+                // עדכון סימון פעיל בגלריה
+                document.querySelectorAll('.celeb-card').forEach(el => {
+                    if (el.dataset.id === celebId && !state.uploadedImage) {
+                        el.classList.add('border-amber-400', 'ring-2', 'ring-amber-400/40');
+                        el.classList.remove('border-slate-700');
+                    } else {
+                        el.classList.remove('border-amber-400', 'ring-2', 'ring-amber-400/40');
+                        el.classList.add('border-slate-700');
+                    }
+                });
+
+                saveHistorySnapshot();
+            }
+
+            // --- העלאת תמונה מהמכשיר של המשתמש ---
+            document.getElementById('uploadPhotoInput').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        state.uploadedImage = img;
+                        state.history = [];
+                        drawUploadedImageToCanvas(img);
+                        saveHistorySnapshot();
+                        document.getElementById('currentCelebBadge').textContent = 'תמונה שהועלתה 📸';
+                        document.querySelectorAll('.celeb-card').forEach(el => {
+                            el.classList.remove('border-amber-400', 'ring-2', 'ring-amber-400/40');
+                            el.classList.add('border-slate-700');
+                        });
+                        showToast('התמונה נטענה בהצלחה! התחילו לעוות ולצייר!');
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+
+            function drawUploadedImageToCanvas(img) {
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+                // התאמת יחס גובה-רוחב (Cover / Fit מרכזי)
+                const scale = Math.max(CANVAS_SIZE / img.width, CANVAS_SIZE / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                const x = (CANVAS_SIZE - w) / 2;
+                const y = (CANVAS_SIZE - h) / 2;
+                ctx.drawImage(img, x, y, w, h);
+            }
+
+            // --- ניהול היסטוריה (Undo) ---
+            function saveHistorySnapshot() {
+                try {
+                    const snap = ctx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+                    state.history.push(snap);
+                    if (state.history.length > state.maxHistory) {
+                        state.history.shift();
+                    }
+                    updateUndoButton();
+                } catch (err) {
+                    console.error('שגיאה בשמירת היסטוריה:', err);
+                }
+            }
+
+            function undoLastAction() {
+                if (state.history.length <= 1) return;
+                state.history.pop(); // הסרת המצב הנוכחי
+                const previousState = state.history[state.history.length - 1];
+                ctx.putImageData(previousState, 0, 0);
+                updateUndoButton();
+                showToast('הפעולה האחרונה בוטלה');
+            }
+
+            function updateUndoButton() {
+                const undoBtn = document.getElementById('undoBtn');
+                undoBtn.disabled = state.history.length <= 1;
+            }
+
+            document.getElementById('undoBtn').addEventListener('click', undoLastAction);
+
+            // --- איפוס תמונה ---
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                if (state.uploadedImage) {
+                    state.history = [];
+                    drawUploadedImageToCanvas(state.uploadedImage);
+                    saveHistorySnapshot();
+                } else {
+                    loadCelebrity(state.currentCelebId);
+                }
+                showToast('התמונה אופסה למצב ההתחלתי');
+            });
+
+            // --- הורדת היצירה כקובץ PNG ---
+            document.getElementById('downloadBtn').addEventListener('click', () => {
+                const link = document.createElement('a');
+                link.download = `caricature-${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('היצירה נשמרה למכשיר שלך! 🎉');
+            });
+
+            // --- אתחול מדבקות ---
+            function initStickers() {
+                const grid = document.getElementById('stickerGrid');
+                STICKERS.forEach((emoji, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = `sticker-item text-2xl sm:text-3xl p-2 rounded-xl border transition-all flex items-center justify-center hover:scale-110 ${index === 0 ? 'bg-cyan-900/60 border-cyan-400' : 'bg-slate-800 border-slate-700'}`;
+                    btn.textContent = emoji;
+                    btn.addEventListener('click', () => {
+                        state.selectedSticker = emoji;
+                        document.querySelectorAll('.sticker-item').forEach(el => {
+                            el.classList.remove('bg-cyan-900/60', 'border-cyan-400');
+                            el.classList.add('bg-slate-800', 'border-slate-700');
+                        });
+                        btn.classList.add('bg-cyan-900/60', 'border-cyan-400');
+                        btn.classList.remove('bg-slate-800', 'border-slate-700');
+                    });
+                    grid.appendChild(btn);
+                });
+            }
+
+            // --- מעבר בין כלים בארגז הכלים ---
+            const toolHints = {
+                brush: 'מצב פעיל: <strong>מכחול ציור</strong> - ציירו שפם, משקפיים או קרניים!',
+                warp: 'מצב פעיל: <strong>עיוות פנים</strong> - גררו על האף או העיניים למתיחה מצחיקה!',
+                sticker: 'מצב פעיל: <strong>מדבקות</strong> - לחצו על התמונה להדבקת האביזר הנבחר!',
+                filters: 'מצב פעיל: <strong>פילטרים מטורפים</strong> - בחרו אפקט מהרשימה משמאל!'
+            };
+
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tool = btn.dataset.tool;
+                    state.activeTool = tool;
+
+                    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('tool-active'));
+                    btn.classList.add('tool-active');
+
+                    document.querySelectorAll('.tool-panel').forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`panel-${tool}`).classList.remove('hidden');
+
+                    document.getElementById('activeToolHint').innerHTML = toolHints[tool];
+                });
+            });
+
+            // --- מאזינים להגדרות מכחול ---
+            const brushSizeInput = document.getElementById('brushSize');
+            brushSizeInput.addEventListener('input', (e) => {
+                state.brushSize = parseInt(e.target.value, 10);
+                document.getElementById('brushSizeVal').textContent = `${state.brushSize}px`;
+            });
+
+            document.querySelectorAll('.brush-style-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.brushStyle = btn.dataset.brushStyle;
+                    document.querySelectorAll('.brush-style-btn').forEach(b => {
+                        b.className = 'brush-style-btn bg-slate-800 text-slate-300 py-1.5 rounded-lg border border-slate-700';
+                    });
+                    btn.className = 'brush-style-btn bg-indigo-600 text-white py-1.5 rounded-lg font-bold border border-indigo-400';
+                });
+            });
+
+            document.querySelectorAll('.color-swatch').forEach(swatch => {
+                swatch.addEventListener('click', () => {
+                    state.brushColor = swatch.dataset.color;
+                    document.getElementById('customColorPicker').value = state.brushColor;
+                    document.querySelectorAll('.color-swatch').forEach(s => {
+                        s.classList.remove('border-white', 'scale-110');
+                        s.classList.add('border-transparent');
+                    });
+                    swatch.classList.add('border-white', 'scale-110');
+                    swatch.classList.remove('border-transparent');
+                });
+            });
+
+            document.getElementById('customColorPicker').addEventListener('input', (e) => {
+                state.brushColor = e.target.value;
+            });
+
+            // --- מאזינים להגדרות עיוות פנים (Warp) ---
+            document.querySelectorAll('.warp-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.warpMode = btn.dataset.warpMode;
+                    document.querySelectorAll('.warp-mode-btn').forEach(b => {
+                        b.className = 'warp-mode-btn bg-slate-800 text-slate-300 py-1.5 rounded-lg border border-slate-700';
+                    });
+                    btn.className = 'warp-mode-btn bg-pink-600 text-white py-1.5 rounded-lg font-bold border border-pink-300';
+                });
+            });
+
+            document.getElementById('warpRadius').addEventListener('input', (e) => {
+                state.warpRadius = parseInt(e.target.value, 10);
+                document.getElementById('warpRadiusVal').textContent = `${state.warpRadius}px`;
+            });
+
+            document.getElementById('warpStrength').addEventListener('input', (e) => {
+                state.warpStrength = parseInt(e.target.value, 10) / 100;
+                document.getElementById('warpStrengthVal').textContent = `${e.target.value}%`;
+            });
+
+            // --- מאזינים להגדרות מדבקות ---
+            document.getElementById('stickerSize').addEventListener('input', (e) => {
+                state.stickerSize = parseInt(e.target.value, 10);
+                document.getElementById('stickerSizeVal').textContent = `${state.stickerSize}px`;
+            });
+
+            // --- חישוב קואורדינטות מדויקות על הקנבס (עכבר + מגע) ---
+            function getCanvasCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                let clientX, clientY;
+
+                if (e.touches && e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                const scaleX = CANVAS_SIZE / rect.width;
+                const scaleY = CANVAS_SIZE / rect.height;
+
+                return {
+                    x: (clientX - rect.left) * scaleX,
+                    y: (clientY - rect.top) * scaleY,
+                    clientX,
+                    clientY,
+                    displayScale: rect.width / CANVAS_SIZE
+                };
+            }
+
+            // --- עדכון סמן התצוגה המקדימה ---
+            function updateCursorPreview(coords) {
+                if (state.activeTool === 'filters') {
+                    brushCursor.classList.add('hidden');
+                    return;
+                }
+                brushCursor.classList.remove('hidden');
+                brushCursor.style.left = `${coords.clientX}px`;
+                brushCursor.style.top = `${coords.clientY}px`;
+
+                let diameter = state.brushSize * coords.displayScale;
+                if (state.activeTool === 'warp') {
+                    diameter = state.warpRadius * 2 * coords.displayScale;
+                } else if (state.activeTool === 'sticker') {
+                    diameter = state.stickerSize * coords.displayScale;
+                }
+                brushCursor.style.width = `${Math.max(12, diameter)}px`;
+                brushCursor.style.height = `${Math.max(12, diameter)}px`;
+            }
+
+            // --- אלגוריתם עיוות פנים בזמן אמת (Interactive Liquify / Smudge / Bloat / Pinch) ---
+            function applyLocalWarp(cx, cy, dx, dy) {
+                const r = state.warpRadius;
+                const rSq = r * r;
+                const strength = state.warpStrength;
+
+                const minX = Math.max(0, Math.floor(cx - r));
+                const minY = Math.max(0, Math.floor(cy - r));
+                const maxX = Math.min(CANVAS_SIZE - 1, Math.ceil(cx + r));
+                const maxY = Math.min(CANVAS_SIZE - 1, Math.ceil(cy + r));
+
+                const width = maxX - minX + 1;
+                const height = maxY - minY + 1;
+                if (width <= 1 || height <= 1) return;
+
+                const imgData = ctx.getImageData(minX, minY, width, height);
+                const src = imgData.data;
+                const output = ctx.createImageData(width, height);
+                const dst = output.data;
+
+                for (let y = 0; y < height; y++) {
+                    const py = minY + y;
+                    const offsetY = py - cy;
+                    for (let x = 0; x < width; x++) {
+                        const px = minX + x;
+                        const offsetX = px - cx;
+                        const distSq = offsetX * offsetX + offsetY * offsetY;
+                        const dstIdx = (y * width + x) * 4;
+
+                        if (distSq < rSq) {
+                            const dist = Math.sqrt(distSq);
+                            // פונקציית דעיכה חלקה (Smooth Falloff) מקצה העיגול למרכז
+                            const factor = Math.pow(1 - dist / r, 2) * strength;
+                            let srcX = px;
+                            let srcY = py;
+
+                            if (state.warpMode === 'smudge') {
+                                // מריחה ומשיכה לכיוון תנועת העכבר/אצבע
+                                srcX = px - dx * factor * 1.4;
+                                srcY = py - dy * factor * 1.4;
+                            } else if (state.warpMode === 'bloat') {
+                                // ניפוח (הגדלת אף/עיניים)
+                                const scale = 1 - factor * 0.45;
+                                srcX = cx + offsetX * scale;
+                                srcY = cy + offsetY * scale;
+                            } else if (state.warpMode === 'pinch') {
+                                // כיווץ (הקטנה)
+                                const scale = 1 + factor * 0.65;
+                                srcX = cx + offsetX * scale;
+                                srcY = cy + offsetY * scale;
+                            }
+
+                            // דגימה ביליניארית (Bilinear Interpolation) למניעת פיקסליזציה בעיוות
+                            const clampedX = Math.max(minX, Math.min(maxX - 1.001, srcX)) - minX;
+                            const clampedY = Math.max(minY, Math.min(maxY - 1.001, srcY)) - minY;
+
+                            const x0 = Math.floor(clampedX);
+                            const y0 = Math.floor(clampedY);
+                            const x1 = x0 + 1;
+                            const y1 = y0 + 1;
+                            const fx = clampedX - x0;
+                            const fy = clampedY - y0;
+
+                            const i00 = (y0 * width + x0) * 4;
+                            const i10 = (y0 * width + x1) * 4;
+                            const i01 = (y1 * width + x0) * 4;
+                            const i11 = (y1 * width + x1) * 4;
+
+                            for (let c = 0; c < 4; c++) {
+                                const top = src[i00 + c] * (1 - fx) + src[i10 + c] * fx;
+                                const bottom = src[i01 + c] * (1 - fx) + src[i11 + c] * fx;
+                                dst[dstIdx + c] = top * (1 - fy) + bottom * fy;
+                            }
+                        } else {
+                            dst[dstIdx] = src[dstIdx];
+                            dst[dstIdx + 1] = src[dstIdx + 1];
+                            dst[dstIdx + 2] = src[dstIdx + 2];
+                            dst[dstIdx + 3] = src[dstIdx + 3];
+                        }
+                    }
+                }
+
+                ctx.putImageData(output, minX, minY);
+            }
+
+            // --- פעולת ציור חופשי ---
+            function drawBrushStroke(x1, y1, x2, y2) {
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                if (state.brushStyle === 'spray') {
+                    ctx.fillStyle = state.brushColor;
+                    const density = state.brushSize * 2;
+                    for (let i = 0; i < density; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = Math.random() * state.brushSize;
+                        const sx = x2 + Math.cos(angle) * radius;
+                        const sy = y2 + Math.sin(angle) * radius;
+                        ctx.fillRect(sx, sy, 2, 2);
+                    }
+                } else {
+                    ctx.strokeStyle = state.brushColor;
+                    ctx.lineWidth = state.brushSize;
+                    if (state.brushStyle === 'neon') {
+                        ctx.shadowColor = state.brushColor;
+                        ctx.shadowBlur = 16;
+                    }
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+
+                    if (state.brushStyle === 'neon') {
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = Math.max(2, state.brushSize * 0.35);
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+            }
+
+            // --- הדבקת מדבקה ---
+            function stampSticker(x, y) {
+                ctx.save();
+                ctx.font = `${state.stickerSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(0,0,0,0.4)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 4;
+                ctx.fillText(state.selectedSticker, x, y);
+                ctx.restore();
+            }
+
+            // --- אירועי עכבר ומגע על הקנבס ---
+            function handlePointerDown(e) {
+                if (e.cancelable) e.preventDefault();
+                const coords = getCanvasCoords(e);
+                state.isDrawing = true;
+                state.lastX = coords.x;
+                state.lastY = coords.y;
+                state.strokesInChallenge++;
+
+                if (state.activeTool === 'brush') {
+                    drawBrushStroke(coords.x, coords.y, coords.x + 0.1, coords.y + 0.1);
+                } else if (state.activeTool === 'sticker') {
+                    stampSticker(coords.x, coords.y);
+                } else if (state.activeTool === 'warp' && (state.warpMode === 'bloat' || state.warpMode === 'pinch')) {
+                    applyLocalWarp(coords.x, coords.y, 0, 0);
+                }
+            }
+
+            function handlePointerMove(e) {
+                const coords = getCanvasCoords(e);
+                updateCursorPreview(coords);
+
+                if (!state.isDrawing) return;
+                if (e.cancelable) e.preventDefault();
+
+                const dx = coords.x - state.lastX;
+                const dy = coords.y - state.lastY;
+
+                if (state.activeTool === 'brush') {
+                    drawBrushStroke(state.lastX, state.lastY, coords.x, coords.y);
+                } else if (state.activeTool === 'warp') {
+                    applyLocalWarp(coords.x, coords.y, dx, dy);
+                }
+
+                state.lastX = coords.x;
+                state.lastY = coords.y;
+            }
+
+            function handlePointerUp() {
+                if (state.isDrawing) {
+                    state.isDrawing = false;
+                    saveHistorySnapshot();
+                }
+            }
+
+            canvas.addEventListener('mousedown', handlePointerDown);
+            window.addEventListener('mousemove', handlePointerMove);
+            window.addEventListener('mouseup', handlePointerUp);
+
+            canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+            canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+            canvas.addEventListener('touchend', handlePointerUp);
+
+            canvasWrapper.addEventListener('mouseleave', () => {
+                brushCursor.classList.add('hidden');
+            });
+
+            // --- פילטרים גלובליים מטורפים ---
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const filterType = btn.dataset.filter;
+                    applyGlobalFilter(filterType);
+                    state.strokesInChallenge += 2;
+                    saveHistorySnapshot();
+                    showToast('הפילטר הוחל בהצלחה! ✨');
+                });
+            });
+
+            function applyGlobalFilter(type) {
+                const imgData = ctx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+                const src = imgData.data;
+                const out = ctx.createImageData(CANVAS_SIZE, CANVAS_SIZE);
+                const dst = out.data;
+
+                const cx = CANVAS_SIZE / 2;
+                const cy = CANVAS_SIZE / 2;
+                const maxR = CANVAS_SIZE * 0.48;
+
+                if (type === 'pixelate') {
+                    const blockSize = 14;
+                    for (let y = 0; y < CANVAS_SIZE; y += blockSize) {
+                        for (let x = 0; x < CANVAS_SIZE; x += blockSize) {
+                            const sampleX = Math.min(CANVAS_SIZE - 1, x + Math.floor(blockSize / 2));
+                            const sampleY = Math.min(CANVAS_SIZE - 1, y + Math.floor(blockSize / 2));
+                            const idx = (sampleY * CANVAS_SIZE + sampleX) * 4;
+                            ctx.fillStyle = `rgb(${src[idx]}, ${src[idx+1]}, ${src[idx+2]})`;
+                            ctx.fillRect(x, y, blockSize, blockSize);
+                        }
+                    }
+                    return;
+                }
+
+                if (type === 'popart') {
+                    for (let i = 0; i < src.length; i += 4) {
+                        const avg = (src[i] + src[i+1] + src[i+2]) / 3;
+                        if (avg < 85) {
+                            dst[i] = 45; dst[i+1] = 10; dst[i+2] = 110;
+                        } else if (avg < 165) {
+                            dst[i] = 236; dst[i+1] = 72; dst[i+2] = 153;
+                        } else {
+                            dst[i] = 250; dst[i+1] = 204; dst[i+2] = 21;
+                        }
+                        dst[i+3] = 255;
+                    }
+                    ctx.putImageData(out, 0, 0);
+                    return;
+                }
+
+                // עיוותים גיאומטריים (עין דג / מערבולת / גלים)
+                for (let y = 0; y < CANVAS_SIZE; y++) {
+                    for (let x = 0; x < CANVAS_SIZE; x++) {
+                        let sx = x;
+                        let sy = y;
+                        const dx = x - cx;
+                        const dy = y - cy;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+
+                        if (type === 'fisheye' && dist < maxR) {
+                            const norm = dist / maxR;
+                            const newDist = Math.pow(norm, 1.65) * maxR;
+                            const angle = Math.atan2(dy, dx);
+                            sx = cx + Math.cos(angle) * newDist;
+                            sy = cy + Math.sin(angle) * newDist;
+                        } else if (type === 'swirl' && dist < maxR) {
+                            const factor = (1 - dist / maxR) * 2.4;
+                            const angle = Math.atan2(dy, dx) + factor;
+                            sx = cx + Math.cos(angle) * dist;
+                            sy = cy + Math.sin(angle) * dist;
+                        } else if (type === 'wave') {
+                            sx = x + Math.sin(y / 22) * 16;
+                            sy = y + Math.cos(x / 22) * 16;
+                        }
+
+                        const clX = Math.max(0, Math.min(CANVAS_SIZE - 1, Math.round(sx)));
+                        const clY = Math.max(0, Math.min(CANVAS_SIZE - 1, Math.round(sy)));
+                        const srcIdx = (clY * CANVAS_SIZE + clX) * 4;
+                        const dstIdx = (y * CANVAS_SIZE + x) * 4;
+
+                        dst[dstIdx] = src[srcIdx];
+                        dst[dstIdx + 1] = src[srcIdx + 1];
+                        dst[dstIdx + 2] = src[srcIdx + 2];
+                        dst[dstIdx + 3] = src[srcIdx + 3];
+                    }
+                }
+                ctx.putImageData(out, 0, 0);
+            }
+
+            // --- מערכת אתגר הקריקטורה (Arcade Challenge Mode) ---
+            const challengePanel = document.getElementById('challengePanel');
+            const toggleChallengeBtn = document.getElementById('toggleChallengeBtn');
+
+            toggleChallengeBtn.addEventListener('click', () => {
+                state.challengeActive = !state.challengeActive;
+                if (state.challengeActive) {
+                    challengePanel.classList.remove('hidden');
+                    startNewChallenge();
+                } else {
+                    challengePanel.classList.add('hidden');
+                    clearInterval(state.timerInterval);
+                }
+            });
+
+            function startNewChallenge() {
+                clearInterval(state.timerInterval);
+                state.timeLeft = 45;
+                state.strokesInChallenge = 0;
+                const randomPrompt = CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
+                document.getElementById('challengePromptText').textContent = randomPrompt;
+                updateTimerDisplay();
+
+                state.timerInterval = setInterval(() => {
+                    state.timeLeft--;
+                    updateTimerDisplay();
+                    if (state.timeLeft <= 0) {
+                        clearInterval(state.timerInterval);
+                        evaluateChallenge(true);
+                    }
+                }, 1000);
+            }
+
+            function updateTimerDisplay() {
+                const sec = String(state.timeLeft).padStart(2, '0');
+                const el = document.getElementById('challengeTimer');
+                el.textContent = `00:${sec}`;
+                if (state.timeLeft <= 10) {
+                    el.classList.add('text-rose-400', 'animate-pulse');
+                } else {
+                    el.classList.remove('text-rose-400', 'animate-pulse');
+                }
+            }
+
+            document.getElementById('newChallengeBtn').addEventListener('click', startNewChallenge);
+            document.getElementById('completeChallengeBtn').addEventListener('click', () => {
+                clearInterval(state.timerInterval);
+                evaluateChallenge(false);
+            });
+
+            function evaluateChallenge(timeExpired) {
+                const activity = state.strokesInChallenge;
+                let stars = '⭐';
+                let pointsEarned = 100;
+                let title = timeExpired ? 'נגמר הזמן!' : 'יצירת מופת!';
+                let msg = 'אחלה התחלה! נסו להוסיף עוד עיוותים ומדבקות בפעם הבאה.';
+
+                if (activity >= 12) {
+                    stars = '⭐⭐⭐';
+                    pointsEarned = 350 + state.timeLeft * 5;
+                    title = 'אמן קריקטורות על! 🤯';
+                    msg = 'השקעת בטירוף! הקהל מתגלגל מצחוק מהתוצאה!';
+                } else if (activity >= 5) {
+                    stars = '⭐⭐';
+                    pointsEarned = 200 + state.timeLeft * 3;
+                    title = 'עבודה מעולה! 🎨';
+                    msg = 'קריקטורה משעשעת מאוד! עוד קצת טירוף ותגיעו ל-3 כוכבים.';
+                }
+
+                state.score += pointsEarned;
+                document.getElementById('userScore').textContent = state.score;
+
+                // הפעלת קונפטי
+                if (typeof confetti === 'function' && activity >= 3) {
+                    confetti({
+                        particleCount: 90,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+                }
+
+                showModal({
+                    icon: activity >= 12 ? '🏆' : '🎭',
+                    title,
+                    body: `${msg}\nהרווחת +${pointsEarned} נקודות!`,
+                    stars,
+                    primaryText: 'לאתגר הבא!',
+                    onPrimary: () => startNewChallenge()
+                });
+            }
+
+            // --- מערכת חלונות מודאליים והודעות Toast ---
+            function showModal({ icon, title, body, stars = '', primaryText = 'אישור', onPrimary = null }) {
+                const overlay = document.getElementById('modalOverlay');
+                document.getElementById('modalIcon').textContent = icon;
+                document.getElementById('modalTitle').textContent = title;
+                document.getElementById('modalBody').textContent = body;
+
+                const starsEl = document.getElementById('modalStars');
+                if (stars) {
+                    starsEl.textContent = stars;
+                    starsEl.classList.remove('hidden');
+                } else {
+                    starsEl.classList.add('hidden');
+                }
+
+                const primaryBtn = document.getElementById('modalPrimaryBtn');
+                primaryBtn.textContent = primaryText;
+                primaryBtn.onclick = () => {
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                    if (onPrimary) onPrimary();
+                };
+
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            }
+
+            let toastTimeout;
+            function showToast(text) {
+                const toast = document.getElementById('toastNotification');
+                document.getElementById('toastText').textContent = text;
+                toast.classList.remove('opacity-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                }, 2400);
+            }
+
+            // --- אתחול ראשוני של המשחק ---
+            initGallery();
+            initStickers();
+            loadCelebrity('einstein');
+        });
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>
