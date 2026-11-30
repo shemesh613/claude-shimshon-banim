@@ -1,0 +1,2871 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>שוד הסופגניות החללי - משחק ארקייד</title>
+    <!-- טעינת גופן עברי קומיקס/ארקייד מ-Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,700;0,900;1,800&display=swap" rel="stylesheet">
+    <style>
+        /* הגדרות בסיס ועיצוב מלא עבור המשחק */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            font-family: 'Rubik', sans-serif;
+            background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
+            color: #ffffff;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* מעטפת המשחק */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 1200px;
+            max-height: 850px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(236, 72, 153, 0.3);
+            border-radius: 16px;
+            overflow: hidden;
+            background: #0f172a;
+        }
+
+        @media (max-width: 768px) {
+            #game-wrapper {
+                border-radius: 0;
+                max-width: 100%;
+                max-height: 100%;
+            }
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ממשק משתמש עליון (HUD) */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 12px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hud-badge {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            font-weight: 700;
+            font-size: 1rem;
+        }
+
+        .hud-score {
+            border-color: #facc15;
+            color: #fef08a;
+            font-size: 1.15rem;
+        }
+
+        .hud-high {
+            border-color: #a855f7;
+            color: #e9d5ff;
+            font-size: 0.9rem;
+        }
+
+        .hud-hearts {
+            border-color: #f43f5e;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+        }
+
+        /* מד בוסט סוכר */
+        .sugar-meter-container {
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #ec4899;
+            border-radius: 14px;
+            padding: 5px 12px;
+            display: flex;
+            flex-direction: column;
+            min-width: 150px;
+            box-shadow: 0 4px 12px rgba(236, 72, 153, 0.3);
+        }
+
+        .sugar-label {
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: #fbcfe8;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 3px;
+        }
+
+        .sugar-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        #sugar-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ec4899, #facc15, #22d3ee);
+            border-radius: 999px;
+            transition: width 0.15s ease-out;
+        }
+
+        .sugar-active-glow {
+            animation: pulsePink 0.5s infinite alternate;
+            border-color: #facc15 !important;
+        }
+
+        @keyframes pulsePink {
+            from { box-shadow: 0 0 10px #ec4899; }
+            to { box-shadow: 0 0 25px #facc15, 0 0 35px #ec4899; }
+        }
+
+        /* כפתור השתקה עליון */
+        #mute-btn {
+            pointer-events: auto;
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            color: white;
+            border-radius: 12px;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.15s;
+        }
+
+        #mute-btn:hover {
+            transform: scale(1.08);
+            background: rgba(30, 41, 59, 0.95);
+        }
+
+        /* כפתור שדרוג בולט בממשק המשחק ובמסכים */
+        .upgrade-trigger-btn {
+            pointer-events: auto;
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            border: 2px solid #fef08a;
+            color: #ffffff;
+            border-radius: 14px;
+            padding: 8px 16px;
+            font-family: 'Rubik', sans-serif;
+            font-weight: 900;
+            font-size: 1rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #9a3412, 0 6px 18px rgba(245, 158, 11, 0.45);
+            transition: transform 0.12s, box-shadow 0.12s, filter 0.15s;
+            position: relative;
+        }
+
+        .upgrade-trigger-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .upgrade-trigger-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #9a3412;
+        }
+
+        .upgrade-ready-pulse {
+            animation: upgradeGlow 0.9s infinite alternate;
+        }
+
+        @keyframes upgradeGlow {
+            from {
+                box-shadow: 0 4px 0 #9a3412, 0 0 12px rgba(250, 204, 21, 0.6);
+                transform: scale(1);
+            }
+            to {
+                box-shadow: 0 4px 0 #9a3412, 0 0 26px rgba(250, 204, 21, 1), 0 0 38px rgba(234, 88, 12, 0.8);
+                transform: scale(1.05);
+            }
+        }
+
+        .upgrade-badge-dot {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #22c55e;
+            color: #052e16;
+            font-size: 0.72rem;
+            font-weight: 900;
+            padding: 1px 6px;
+            border-radius: 999px;
+            border: 2px solid #ffffff;
+        }
+
+        /* חלון חנות שדרוגים (Modal) */
+        #upgrade-modal {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.92);
+            backdrop-filter: blur(10px);
+            z-index: 35;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            overflow-y: auto;
+        }
+
+        .shop-container {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 3px solid #f59e0b;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 920px;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 0 0 35px rgba(245, 158, 11, 0.35);
+            overflow: hidden;
+        }
+
+        .shop-header {
+            padding: 16px 24px;
+            background: rgba(15, 23, 42, 0.9);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .shop-title {
+            font-size: clamp(1.4rem, 3vw, 2rem);
+            font-weight: 900;
+            color: #fef08a;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .shop-wallet {
+            background: rgba(20, 83, 45, 0.7);
+            border: 2px solid #4ade80;
+            border-radius: 14px;
+            padding: 6px 16px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #86efac;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .shop-grid {
+            padding: 18px 22px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            overflow-y: auto;
+            touch-action: pan-y;
+        }
+
+        .upgrade-card {
+            background: rgba(30, 41, 59, 0.9);
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+
+        .upgrade-card:hover {
+            border-color: rgba(250, 204, 21, 0.45);
+            transform: translateY(-2px);
+        }
+
+        .upgrade-card-top {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .upgrade-icon-box {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.7rem;
+            flex-shrink: 0;
+        }
+
+        .upgrade-info h3 {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #f8fafc;
+            margin-bottom: 3px;
+        }
+
+        .upgrade-info p {
+            font-size: 0.82rem;
+            color: #94a3b8;
+            line-height: 1.35;
+        }
+
+        .level-pips {
+            display: flex;
+            gap: 5px;
+            margin-top: 4px;
+        }
+
+        .pip {
+            flex: 1;
+            height: 7px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .pip.filled {
+            background: linear-gradient(90deg, #facc15, #f97316);
+            box-shadow: 0 0 8px rgba(250, 204, 21, 0.6);
+        }
+
+        .buy-upgrade-btn {
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: 12px;
+            border: none;
+            font-family: 'Rubik', sans-serif;
+            font-weight: 900;
+            font-size: 0.95rem;
+            cursor: pointer;
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 0 #14532d;
+            transition: transform 0.1s, filter 0.15s;
+        }
+
+        .buy-upgrade-btn:hover:not(:disabled) {
+            filter: brightness(1.1);
+        }
+
+        .buy-upgrade-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #14532d;
+        }
+
+        .buy-upgrade-btn:disabled {
+            background: #334155;
+            color: #94a3b8;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .shop-footer {
+            padding: 14px 24px;
+            background: rgba(15, 23, 42, 0.95);
+            border-top: 2px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn-row-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* מסכי שכבה (פתיחה וסיום משחק) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.86);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            z-index: 20;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .game-title {
+            font-size: clamp(2.1rem, 5vw, 3.6rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, #facc15 0%, #fb7185 50%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 6px 25px rgba(251, 113, 133, 0.35);
+            margin-bottom: 8px;
+            line-height: 1.15;
+        }
+
+        .game-subtitle {
+            font-size: clamp(1rem, 2.2vw, 1.25rem);
+            color: #cbd5e1;
+            max-width: 600px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        /* כרטיס הוראות */
+        .instructions-card {
+            background: rgba(30, 41, 59, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 18px 22px;
+            max-width: 620px;
+            width: 100%;
+            margin-bottom: 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 14px;
+            text-align: right;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .inst-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 10px 12px;
+            border-radius: 12px;
+        }
+
+        .inst-icon {
+            font-size: 1.6rem;
+            line-height: 1;
+        }
+
+        .inst-text h4 {
+            font-size: 0.95rem;
+            color: #f8fafc;
+            margin-bottom: 2px;
+        }
+
+        .inst-text p {
+            font-size: 0.82rem;
+            color: #94a3b8;
+            line-height: 1.35;
+        }
+
+        /* כפתורי פעולה ארקייד */
+        .arcade-btn {
+            background: linear-gradient(180deg, #ec4899 0%, #be185d 100%);
+            color: white;
+            font-family: 'Rubik', sans-serif;
+            font-size: 1.35rem;
+            font-weight: 900;
+            padding: 14px 38px;
+            border: 3px solid #fbcfe8;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #831843, 0 15px 30px rgba(236, 72, 153, 0.5);
+            transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
+        }
+
+        .arcade-btn:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 3px 0 #831843, 0 6px 15px rgba(236, 72, 153, 0.4);
+        }
+
+        /* סיכום סיום משחק */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            width: 100%;
+            max-width: 520px;
+            margin-bottom: 24px;
+        }
+
+        .stat-box {
+            background: rgba(30, 41, 59, 0.9);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-val {
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: #facc15;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #cbd5e1;
+        }
+
+        /* כפתורי פעולה למובייל / תחתית המסך */
+        #mobile-controls {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .action-pad {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .touch-action-btn {
+            background: rgba(30, 41, 59, 0.82);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            border-radius: 50%;
+            width: 64px;
+            height: 64px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Rubik', sans-serif;
+            font-weight: 800;
+            font-size: 0.75rem;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .touch-action-btn:active {
+            transform: scale(0.92);
+            background: rgba(236, 72, 153, 0.85);
+        }
+
+        .touch-action-btn span.icon {
+            font-size: 1.4rem;
+            line-height: 1.1;
+        }
+
+        #btn-throw {
+            border-color: #4ade80;
+        }
+
+        #btn-jump {
+            border-color: #38bdf8;
+        }
+
+        #btn-dash {
+            border-color: #facc15;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- קנבס המשחק הראשי -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- ממשק משתמש עליון (HUD) -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="hud-badge hud-score">
+                <span>🏆</span>
+                <span>ניקוד: <strong id="score-display">0</strong></span>
+            </div>
+            <div class="hud-badge" style="border-color: #4ade80; color: #bbf7d0;">
+                <span>💵</span>
+                <span>ארנק: <strong id="wallet-display">$0</strong></span>
+            </div>
+            <div class="hud-badge hud-high">
+                <span>👑</span>
+                <span>שיא: <strong id="high-score-display">0</strong></span>
+            </div>
+            <div class="hud-badge" style="border-color: #fb7185; color: #ffe4e6;">
+                <span>🍩</span>
+                <span id="donuts-display">0</span>
+            </div>
+            <div class="hud-badge" style="border-color: #38bdf8; color: #bae6fd;">
+                <span>🌊</span>
+                <span>גל <strong id="wave-display">1</strong></span>
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <!-- כפתור שדרוג בולט תוך כדי משחק -->
+            <button id="hud-upgrade-btn" class="upgrade-trigger-btn" title="פתח חנות שדרוגים (U / B)">
+                <span>⚡ שדרג</span>
+                <span id="hud-upgrade-count" class="upgrade-badge-dot hidden">!</span>
+            </button>
+
+            <!-- מד בוסט סוכר -->
+            <div class="sugar-meter-container" id="sugar-box">
+                <div class="sugar-label">
+                    <span id="sugar-status-text">⚡ מד סוכר</span>
+                    <span id="sugar-percent">0%</span>
+                </div>
+                <div class="sugar-bar-bg">
+                    <div id="sugar-bar-fill"></div>
+                </div>
+            </div>
+
+            <!-- חיים ומגן -->
+            <div class="hud-badge hud-hearts" id="hearts-display">
+                ❤️❤️❤️
+            </div>
+
+            <!-- כפתור השתקה -->
+            <button id="mute-btn" title="השתק / הפעל שמע" aria-label="שמע">🔊</button>
+        </div>
+    </div>
+
+    <!-- כפתורי פעולה מהירים למובייל וטאבלט -->
+    <div id="mobile-controls">
+        <div class="action-pad">
+            <button class="touch-action-btn" id="btn-jump" title="קפיצה / התחמקות (רווח)">
+                <span class="icon">🦘</span>
+                <span>קפוץ</span>
+            </button>
+            <button class="touch-action-btn" id="btn-dash" title="דאש סילוני (C / Ctrl)">
+                <span class="icon">💨</span>
+                <span>דאש</span>
+            </button>
+        </div>
+        <div class="action-pad">
+            <button class="touch-action-btn" id="btn-throw" title="זרוק שק כסף (X / Shift)">
+                <span class="icon">💰</span>
+                <span>זרוק שק</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- חלון חנות שדרוגים -->
+    <div id="upgrade-modal" class="hidden">
+        <div class="shop-container">
+            <div class="shop-header">
+                <div class="shop-title">⚡ מוסך השדרוגים של הגנב</div>
+                <div class="shop-wallet">
+                    <span>💵 יתרה זמינה:</span>
+                    <span id="shop-wallet-amount">$0</span>
+                </div>
+            </div>
+            <div class="shop-grid" id="shop-items-grid">
+                <!-- כרטיסי השדרוג ייווצרו דינמית ב-JS -->
+            </div>
+            <div class="shop-footer">
+                <span style="font-size: 0.85rem; color: #94a3b8;">טיפ: המשחק מושהה אוטומטית בזמן הקניות (מקש קיצור: U)</span>
+                <button class="arcade-btn" id="close-shop-btn" style="font-size: 1.1rem; padding: 10px 28px;">חזור לאקשן! ▶</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- מסך פתיחה -->
+    <div id="start-screen" class="overlay-screen">
+        <h1 class="game-title">🍩 שוד הסופגניות החללי 🛸</h1>
+        <p class="game-subtitle">
+            גנב הבנק המפורסם פשט על הכספת, אבל הדבר היחיד שבאמת מעניין אותו עכשיו הוא סופגניות מתוקות! אסוף כסף ושדרג את הציוד שלך כדי להביס את החייזרים!
+        </p>
+
+        <div class="instructions-card">
+            <div class="inst-item">
+                <div class="inst-icon">🕹️</div>
+                <div class="inst-text">
+                    <h4>תנועה, קפיצה ודאש</h4>
+                    <p>חיצים / WASD לתנועה, <strong>רווח</strong> לקפיצה, ו-<strong>C</strong> לדאש סילוני מהיר.</p>
+                </div>
+            </div>
+            <div class="inst-item">
+                <div class="inst-icon">🍩</div>
+                <div class="inst-text">
+                    <h4>סופגניות ובוסט סוכר</h4>
+                    <p>אכול סופגניות למילוי מד הסוכר! כשהמד מלא תקבל <strong>בוסט סוכר</strong> ותוכל לחסל חייזרים בהתנגשות!</p>
+                </div>
+            </div>
+            <div class="inst-item">
+                <div class="inst-icon">⚡</div>
+                <div class="inst-text">
+                    <h4>חנות שדרוגים מתקדמת</h4>
+                    <p>השתמש בכסף שאספת בכפתור <strong>⚡ שדרג</strong> (מקש U) לקניית מגנט, תותח משולש, רחפן דונאט ושריון!</p>
+                </div>
+            </div>
+            <div class="inst-item">
+                <div class="inst-icon">👽</div>
+                <div class="inst-text">
+                    <h4>חייזרים וחלליות UFO</h4>
+                    <p>היזהר מחייזרים ירוקים, חייזרים סגולים משוריינים וחלליות UFO שיורות לייזר.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="btn-row-wrap">
+            <button class="arcade-btn" id="start-btn">התחל בשוד! 🚀</button>
+            <button class="upgrade-trigger-btn" id="start-upgrade-btn" style="font-size: 1.2rem; padding: 14px 26px;">
+                <span>⚡ חנות שדרוגים</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- מסך סיום משחק (Game Over) -->
+    <div id="game-over-screen" class="overlay-screen hidden">
+        <h2 class="game-title" style="font-size: clamp(2rem, 4.5vw, 3.2rem);">נתפסת על ידי החייזרים! 🛸</h2>
+        <p class="game-subtitle" id="end-flavor-text">השלל שלך נשמר בארנק! שדרג את הציוד וצא לסיבוב נקמה!</p>
+
+        <div class="stats-grid">
+            <div class="stat-box">
+                <span class="stat-val" id="final-score">0</span>
+                <span class="stat-label">ניקוד בסיבוב</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-val" id="final-donuts" style="color: #fb7185;">0</span>
+                <span class="stat-label">סופגניות נאכלו 🍩</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-val" id="final-money" style="color: #4ade80;">$0</span>
+                <span class="stat-label">יתרה בארנק 💵</span>
+            </div>
+        </div>
+
+        <div id="new-record-badge" class="hidden" style="margin-bottom: 18px; background: #facc15; color: #0f172a; font-weight: 900; padding: 6px 18px; border-radius: 999px;">
+            🎉 שיא חדש! 🎉
+        </div>
+
+        <div class="btn-row-wrap">
+            <button class="arcade-btn" id="restart-btn">שחק שוב 🔄</button>
+            <button class="upgrade-trigger-btn" id="gameover-upgrade-btn" style="font-size: 1.2rem; padding: 14px 26px;">
+                <span>⚡ שדרג ציוד</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * מנוע שמע סינתטי (Web Audio API) - ללא צורך בקבצים חיצוניים
+ * ============================================================================
+ */
+class SoundEffects {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted || !this.ctx) return;
+        try {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+            }
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+            // התעלמות משגיאות שמע בדפדפנים מוגבלים
+        }
+    }
+
+    // צליל אכילת סופגנייה (קראנץ' מתוק ועולה)
+    eatDonut() {
+        this.playTone(350, 'triangle', 0.12, 0.2, 680);
+        setTimeout(() => this.playTone(520, 'sine', 0.15, 0.18, 880), 60);
+    }
+
+    // צליל איסוף כסף (מטבע / קופה רושמת)
+    collectMoney() {
+        this.playTone(987.77, 'sine', 0.1, 0.16); // B5
+        setTimeout(() => this.playTone(1318.51, 'sine', 0.22, 0.18), 75); // E6
+    }
+
+    // צליל הפעלת בוסט סוכר
+    sugarRush() {
+        const notes = [440, 554, 659, 880, 1108];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'square', 0.14, 0.12), idx * 55);
+        });
+    }
+
+    // צליל קפיצה
+    jump() {
+        this.playTone(220, 'sine', 0.18, 0.15, 520);
+    }
+
+    // צליל זריקת שק כסף
+    throwBag() {
+        this.playTone(300, 'triangle', 0.14, 0.15, 140);
+    }
+
+    // צליל פיצוץ חייזר
+    alienHit() {
+        this.playTone(180, 'sawtooth', 0.25, 0.22, 45);
+    }
+
+    // צליל רכישת שדרוג חגיגי
+    upgradeBuy() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.16, 0.2), idx * 65);
+        });
+    }
+
+    // צליל דאש סילוני
+    dash() {
+        this.playTone(420, 'sawtooth', 0.16, 0.14, 150);
+    }
+
+    // צליל פגיעה בשחקן
+    playerHurt() {
+        this.playTone(160, 'sawtooth', 0.35, 0.25, 55);
+        setTimeout(() => this.playTone(120, 'square', 0.3, 0.2, 40), 100);
+    }
+
+    // צליל סיום משחק
+    gameOver() {
+        const notes = [392, 349, 329, 261];
+        notes.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'sawtooth', 0.28, 0.18), i * 180);
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * משתנים גלובליים והגדרות קנבס
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const sfx = new SoundEffects();
+
+// רכיבי ממשק
+const scoreDisplay = document.getElementById('score-display');
+const walletDisplay = document.getElementById('wallet-display');
+const highScoreDisplay = document.getElementById('high-score-display');
+const donutsDisplay = document.getElementById('donuts-display');
+const waveDisplay = document.getElementById('wave-display');
+const heartsDisplay = document.getElementById('hearts-display');
+const sugarBarFill = document.getElementById('sugar-bar-fill');
+const sugarPercent = document.getElementById('sugar-percent');
+const sugarStatusText = document.getElementById('sugar-status-text');
+const sugarBox = document.getElementById('sugar-box');
+
+const startScreen = document.getElementById('start-screen');
+const gameOverScreen = document.getElementById('game-over-screen');
+const upgradeModal = document.getElementById('upgrade-modal');
+const muteBtn = document.getElementById('mute-btn');
+
+// טעינת שיא וארנק שמור
+let highScore = parseInt(localStorage.getItem('donutHeistHighScore') || '0', 10);
+let wallet = parseInt(localStorage.getItem('donutHeistWallet') || '0', 10);
+highScoreDisplay.textContent = highScore.toLocaleString();
+walletDisplay.textContent = '$' + wallet.toLocaleString();
+
+// הגדרת מערכת השדרוגים (עד רמה 5 לכל שדרוג)
+const UPGRADE_DEFS = [
+    {
+        id: 'magnet',
+        name: 'מגנט סופגניות וכסף',
+        icon: '🧲',
+        desc: 'מושך אליך אוטומטית סופגניות וכסף מרדיוס הולך וגדל.',
+        maxLevel: 5,
+        baseCost: 150,
+        costStep: 180
+    },
+    {
+        id: 'blaster',
+        name: 'תותח שקי כסף משולש',
+        icon: '💰',
+        desc: 'ירי מהיר יותר, נזק מוגבר ומניפה של עד 3 שקי כסף מתפוצצים!',
+        maxLevel: 5,
+        baseCost: 200,
+        costStep: 220
+    },
+    {
+        id: 'sugar',
+        name: 'מכת סוכר טורבו',
+        icon: '⚡',
+        desc: 'מאריך את בוסט הסוכר, ממלא מהר יותר ויוצר גל הלם שמעיף חייזרים!',
+        maxLevel: 5,
+        baseCost: 180,
+        costStep: 200
+    },
+    {
+        id: 'boots',
+        name: 'נעלי בריחה סילוניות',
+        icon: '👟',
+        desc: 'מגביר מהירות תנועה ומעניק דאש סילוני מהיר (מקש C / כפתור דאש).',
+        maxLevel: 5,
+        baseCost: 140,
+        costStep: 160
+    },
+    {
+        id: 'drone',
+        name: 'רחפן שומר ראש',
+        icon: '🛸',
+        desc: 'מזמן רחפן דונאט שמקיף אותך ויורה אוטומטית על חייזרים (עד 2 רחפנים!).',
+        maxLevel: 5,
+        baseCost: 250,
+        costStep: 260
+    },
+    {
+        id: 'armor',
+        name: 'שריון כספת + לב נוסף',
+        icon: '🛡️',
+        desc: 'מוסיף לב מקסימום, מגן אנרגיה מתחדש וממלא את כל הלבבות!',
+        maxLevel: 5,
+        baseCost: 220,
+        costStep: 240
+    }
+];
+
+let upgradeLevels = JSON.parse(localStorage.getItem('donutHeistUpgrades') || '{}');
+UPGRADE_DEFS.forEach(u => {
+    if (typeof upgradeLevels[u.id] !== 'number') upgradeLevels[u.id] = 0;
+});
+
+function saveProgress() {
+    localStorage.setItem('donutHeistWallet', wallet.toString());
+    localStorage.setItem('donutHeistUpgrades', JSON.stringify(upgradeLevels));
+}
+
+function getUpgradeCost(def) {
+    const lvl = upgradeLevels[def.id] || 0;
+    if (lvl >= def.maxLevel) return null;
+    return def.baseCost + lvl * def.costStep;
+}
+
+function canAffordAnyUpgrade() {
+    return UPGRADE_DEFS.some(def => {
+        const cost = getUpgradeCost(def);
+        return cost !== null && wallet >= cost;
+    });
+}
+
+// מצב המשחק
+let gameState = 'START'; // 'START', 'PLAYING', 'PAUSED_SHOP', 'GAMEOVER'
+let previousGameState = 'START';
+let width = 800;
+let height = 600;
+let lastTime = 0;
+
+// נתוני ריצה נוכחית
+let score = 0;
+let donutsEaten = 0;
+let runMoneyCollected = 0;
+let combo = 1;
+let comboTimer = 0;
+let difficultyLevel = 1;
+let screenShake = 0;
+
+// כוכבי רקע ובנייני עיר ברקע
+let stars = [];
+let skyline = [];
+
+// ישויות במשחק
+let player = null;
+let collectibles = [];
+let aliens = [];
+let projectiles = [];
+let alienLasers = [];
+let particles = [];
+let floatingTexts = [];
+let shockwaves = [];
+
+// טיימרים ליצירת אובייקטים
+let donutSpawnTimer = 0;
+let moneySpawnTimer = 0;
+let alienSpawnTimer = 0;
+
+// קלט מקלדת ומגע
+const keys = {};
+let touchTarget = null;
+
+/**
+ * התאמת גודל הקנבס למסך בצורה רספונסיבית
+ */
+function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    canvas.width = width;
+    canvas.height = height;
+    generateBackground();
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+/**
+ * יצירת רקע שמי לילה וקו רקיע של עיר ובנק
+ */
+function generateBackground() {
+    stars = [];
+    const starCount = Math.floor((width * height) / 9000);
+    for (let i = 0; i < starCount; i++) {
+        stars.push({
+            x: Math.random() * width,
+            y: Math.random() * (height * 0.7),
+            r: Math.random() * 1.8 + 0.5,
+            alpha: Math.random() * 0.8 + 0.2,
+            twinkle: Math.random() * 0.03 + 0.01
+        });
+    }
+
+    skyline = [];
+    let curX = 0;
+    while (curX < width + 100) {
+        const bWidth = 55 + Math.random() * 65;
+        const bHeight = 90 + Math.random() * 150;
+        skyline.push({
+            x: curX,
+            w: bWidth,
+            h: bHeight,
+            color: Math.random() > 0.5 ? '#1e293b' : '#172033',
+            windows: Math.floor(Math.random() * 4) + 2
+        });
+        curX += bWidth - 5;
+    }
+}
+
+/**
+ * ============================================================================
+ * מחלקת השחקן: גנב הבנק הקומיקס
+ * ============================================================================
+ */
+class BankRobber {
+    constructor() {
+        this.x = width / 2;
+        this.y = height * 0.72;
+        this.radius = 26;
+        this.vx = 0;
+        this.vy = 0;
+        this.facing = 1; // 1 = ימין, -1 = שמאל
+        this.walkCycle = 0;
+
+        // חיים ומגן אנרגיה
+        this.invulnTimer = 0;
+        this.shieldActive = false;
+        this.shieldRechargeTimer = 0;
+
+        // מכניקת קפיצה / התחמקות
+        this.z = 0; // גובה מעל הקרקע
+        this.vz = 0;
+        this.isJumping = false;
+
+        // דאש סילוני (Jet Dash)
+        this.dashTimer = 0;
+        this.dashCooldown = 0;
+        this.dashDirX = 1;
+        this.dashDirY = 0;
+
+        // מד סוכר ובוסט
+        this.sugarMeter = 0; // 0 עד 100
+        this.sugarRushActive = false;
+        this.sugarRushTimer = 0;
+
+        // השהיה לזריקת שק כסף ורחפנים
+        this.throwCooldown = 0;
+        this.droneAngle = 0;
+        this.droneFireTimer = 0;
+
+        this.applyUpgradeStats(true);
+    }
+
+    applyUpgradeStats(fullHeal = false) {
+        const armorLvl = upgradeLevels.armor || 0;
+        const bootsLvl = upgradeLevels.boots || 0;
+
+        this.maxHearts = 3 + Math.floor((armorLvl + 1) / 2); // עד 6 לבבות!
+        if (fullHeal) {
+            this.hearts = this.maxHearts;
+        } else {
+            this.hearts = Math.min(this.maxHearts, this.hearts);
+        }
+
+        if (armorLvl >= 1 && !this.shieldActive && this.shieldRechargeTimer <= 0) {
+            this.shieldActive = true;
+        }
+
+        this.baseSpeed = 340 + bootsLvl * 38;
+    }
+
+    jump() {
+        if (!this.isJumping) {
+            this.isJumping = true;
+            this.vz = 560;
+            sfx.jump();
+            spawnParticles(this.x, this.y + 20, '#94a3b8', 8);
+        }
+    }
+
+    dash() {
+        const bootsLvl = upgradeLevels.boots || 0;
+        if (this.dashCooldown > 0 || this.dashTimer > 0) return;
+
+        // כיוון הדאש לפי התנועה הנוכחית או הכיוון אליו הגנב פונה
+        let dx = 0;
+        let dy = 0;
+        if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+        if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+
+        if (dx === 0 && dy === 0) {
+            dx = this.facing;
+        } else {
+            const len = Math.hypot(dx, dy);
+            dx /= len;
+            dy /= len;
+        }
+
+        this.dashDirX = dx;
+        this.dashDirY = dy;
+        this.dashTimer = 0.18 + bootsLvl * 0.02;
+        this.dashCooldown = Math.max(0.55, 1.4 - bootsLvl * 0.16);
+        this.invulnTimer = Math.max(this.invulnTimer, this.dashTimer + 0.1);
+
+        sfx.dash();
+        spawnParticles(this.x, this.y, '#38bdf8', 16);
+        spawnParticles(this.x, this.y, '#facc15', 10);
+    }
+
+    throwMoneyBag() {
+        const blasterLvl = upgradeLevels.blaster || 0;
+        if (this.throwCooldown > 0) return;
+        this.throwCooldown = Math.max(0.18, 0.45 - blasterLvl * 0.05);
+        sfx.throwBag();
+
+        // מציאת החייזר הקרוב ביותר לכיוון אליו הגנב פונה
+        let dirX = this.facing;
+        let dirY = -0.25;
+
+        let nearest = null;
+        let minDist = 520;
+        for (const a of aliens) {
+            const d = Math.hypot(a.x - this.x, a.y - this.y);
+            if (d < minDist) {
+                minDist = d;
+                nearest = a;
+            }
+        }
+
+        let baseAngle;
+        if (nearest) {
+            baseAngle = Math.atan2(nearest.y - (this.y - this.z), nearest.x - this.x);
+        } else {
+            baseAngle = Math.atan2(dirY, dirX);
+        }
+
+        // כמות שקי כסף במניפה לפי רמת התותח
+        const count = blasterLvl >= 4 ? 3 : (blasterLvl >= 2 ? 2 : 1);
+        const spread = 0.22;
+        const damage = 1 + Math.floor(blasterLvl / 2);
+        const speed = 640 + blasterLvl * 45;
+        const explosive = blasterLvl >= 3;
+
+        for (let i = 0; i < count; i++) {
+            const offset = (i - (count - 1) / 2) * spread;
+            const ang = baseAngle + offset;
+            projectiles.push({
+                x: this.x,
+                y: this.y - this.z - 10,
+                vx: Math.cos(ang) * speed,
+                vy: Math.sin(ang) * speed,
+                rotation: 0,
+                radius: explosive ? 18 : 15,
+                damage,
+                explosive,
+                isDroneShot: false
+            });
+        }
+    }
+
+    addSugar(amount) {
+        const sugarLvl = upgradeLevels.sugar || 0;
+        const multiplier = 1 + sugarLvl * 0.18;
+
+        if (this.sugarRushActive) {
+            this.sugarRushTimer = Math.min(this.sugarRushTimer + 1.2 * multiplier, 8 + sugarLvl);
+            return;
+        }
+        this.sugarMeter += amount * multiplier;
+        if (this.sugarMeter >= 100) {
+            this.sugarMeter = 100;
+            this.activateSugarRush();
+        }
+    }
+
+    activateSugarRush() {
+        const sugarLvl = upgradeLevels.sugar || 0;
+        this.sugarRushActive = true;
+        this.sugarRushTimer = 7.0 + sugarLvl * 1.1;
+        sfx.sugarRush();
+        screenShake = 12;
+        addFloatingText(this.x, this.y - 50, '⚡ בוסט סוכר! חסל חייזרים! ⚡', '#facc15', 22);
+        spawnParticles(this.x, this.y, '#ec4899', 28);
+        spawnParticles(this.x, this.y, '#facc15', 28);
+
+        // גל הלם שמעיף ומזיק לחייזרים קרובים (מתחזק עם השדרוג)
+        const waveRadius = 160 + sugarLvl * 45;
+        shockwaves.push({
+            x: this.x,
+            y: this.y,
+            radius: 20,
+            maxRadius: waveRadius,
+            alpha: 1,
+            color: '#facc15'
+        });
+
+        for (let i = aliens.length - 1; i >= 0; i--) {
+            const a = aliens[i];
+            const dist = Math.hypot(a.x - this.x, a.y - this.y);
+            if (dist < waveRadius) {
+                a.hp -= (1 + Math.floor(sugarLvl / 2));
+                const pushAng = Math.atan2(a.y - this.y, a.x - this.x);
+                a.x += Math.cos(pushAng) * 95;
+                a.y += Math.sin(pushAng) * 95;
+                if (a.hp <= 0) {
+                    score += 350;
+                    addFloatingText(a.x, a.y - 20, 'גל הלם! +350 💥', '#facc15', 19);
+                    spawnParticles(a.x, a.y, '#ec4899', 18);
+                    aliens.splice(i, 1);
+                }
+            }
+        }
+    }
+
+    takeDamage() {
+        if (this.invulnTimer > 0 || this.sugarRushActive || this.z > 35) return;
+
+        // אם יש מגן אנרגיה פעיל משדרוג השריון - המגן סופג את המכה!
+        if (this.shieldActive) {
+            this.shieldActive = false;
+            const armorLvl = upgradeLevels.armor || 1;
+            this.shieldRechargeTimer = Math.max(5, 13 - armorLvl * 1.5);
+            this.invulnTimer = 1.4;
+            screenShake = 10;
+            sfx.playTone(520, 'sine', 0.25, 0.2, 220);
+            spawnParticles(this.x, this.y, '#38bdf8', 24);
+            addFloatingText(this.x, this.y - 45, 'המגן ספג פגיעה! 🛡️', '#38bdf8', 20);
+            return;
+        }
+
+        this.hearts--;
+        this.invulnTimer = 1.6;
+        combo = 1;
+        screenShake = 14;
+        sfx.playerHurt();
+        spawnParticles(this.x, this.y, '#ef4444', 20);
+        addFloatingText(this.x, this.y - 40, 'אאוץ׳! 💔', '#f87171', 20);
+
+        if (this.hearts <= 0) {
+            endGame();
+        }
+    }
+
+    update(dt) {
+        if (this.invulnTimer > 0) this.invulnTimer -= dt;
+        if (this.throwCooldown > 0) this.throwCooldown -= dt;
+        if (this.dashCooldown > 0) this.dashCooldown -= dt;
+
+        // התחדשות מגן האנרגיה
+        const armorLvl = upgradeLevels.armor || 0;
+        if (armorLvl >= 1 && !this.shieldActive) {
+            this.shieldRechargeTimer -= dt;
+            if (this.shieldRechargeTimer <= 0) {
+                this.shieldActive = true;
+                spawnParticles(this.x, this.y, '#38bdf8', 15);
+                addFloatingText(this.x, this.y - 42, 'מגן אנרגיה מוכן! 🛡️', '#38bdf8', 16);
+            }
+        }
+
+        // עדכון בוסט סוכר
+        const sugarLvl = upgradeLevels.sugar || 0;
+        const maxSugarDuration = 7.0 + sugarLvl * 1.1;
+        if (this.sugarRushActive) {
+            this.sugarRushTimer -= dt;
+            this.sugarMeter = Math.max(0, (this.sugarRushTimer / maxSugarDuration) * 100);
+            if (Math.random() < 0.45) {
+                spawnParticles(this.x + (Math.random() - 0.5) * 30, this.y - this.z, '#facc15', 1);
+            }
+            if (this.sugarRushTimer <= 0) {
+                this.sugarRushActive = false;
+                this.sugarMeter = 0;
+            }
+        }
+
+        // עדכון רחפני שומר ראש (Donut Drone)
+        const droneLvl = upgradeLevels.drone || 0;
+        if (droneLvl > 0) {
+            this.droneAngle += dt * (2.6 + droneLvl * 0.35);
+            this.droneFireTimer -= dt;
+            const fireInterval = Math.max(0.38, 1.25 - droneLvl * 0.16);
+
+            if (this.droneFireTimer <= 0 && aliens.length > 0) {
+                this.droneFireTimer = fireInterval;
+                const droneCount = droneLvl >= 4 ? 2 : 1;
+
+                for (let dIdx = 0; dIdx < droneCount; dIdx++) {
+                    const ang = this.droneAngle + dIdx * Math.PI;
+                    const dx = this.x + Math.cos(ang) * 52;
+                    const dy = (this.y - this.z - 15) + Math.sin(ang) * 28;
+
+                    // מציאת החייזר הקרוב לרחפן
+                    let target = null;
+                    let bestDist = 420;
+                    for (const a of aliens) {
+                        const dist = Math.hypot(a.x - dx, a.y - dy);
+                        if (dist < bestDist) {
+                            bestDist = dist;
+                            target = a;
+                        }
+                    }
+
+                    if (target) {
+                        const shotAng = Math.atan2(target.y - dy, target.x - dx);
+                        projectiles.push({
+                            x: dx,
+                            y: dy,
+                            vx: Math.cos(shotAng) * 580,
+                            vy: Math.sin(shotAng) * 580,
+                            rotation: 0,
+                            radius: 9,
+                            damage: 1,
+                            explosive: false,
+                            isDroneShot: true
+                        });
+                    }
+                }
+            }
+        }
+
+        // תנועה: דאש סילוני או תנועה רגילה
+        if (this.dashTimer > 0) {
+            this.dashTimer -= dt;
+            const dashSpeed = 880 + (upgradeLevels.boots || 0) * 60;
+            this.vx = this.dashDirX * dashSpeed;
+            this.vy = this.dashDirY * dashSpeed;
+            if (Math.random() < 0.7) {
+                spawnParticles(this.x, this.y, '#38bdf8', 2);
+            }
+        } else {
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys['ArrowLeft'] || keys['KeyA']) moveX -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) moveX += 1;
+            if (keys['ArrowUp'] || keys['KeyW']) moveY -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) moveY += 1;
+
+            if (touchTarget) {
+                const dx = touchTarget.x - this.x;
+                const dy = touchTarget.y - this.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 12) {
+                    moveX = dx / dist;
+                    moveY = dy / dist;
+                }
+            } else if (moveX !== 0 && moveY !== 0) {
+                const len = Math.hypot(moveX, moveY);
+                moveX /= len;
+                moveY /= len;
+            }
+
+            const currentSpeed = this.sugarRushActive ? this.baseSpeed * 1.48 : this.baseSpeed;
+            this.vx = moveX * currentSpeed;
+            this.vy = moveY * currentSpeed;
+        }
+
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+
+        // שמירה בתוך גבולות המגרש
+        const topBound = height * 0.24;
+        const bottomBound = height - 45;
+        const sideBound = 36;
+
+        this.x = Math.max(sideBound, Math.min(width - sideBound, this.x));
+        this.y = Math.max(topBound, Math.min(bottomBound, this.y));
+
+        if (Math.abs(this.vx) > 5) {
+            this.facing = this.vx > 0 ? 1 : -1;
+        }
+
+        if (Math.hypot(this.vx, this.vy) > 15) {
+            this.walkCycle += dt * 14;
+        } else {
+            this.walkCycle = 0;
+        }
+
+        // פיזיקת קפיצה (ציר Z)
+        if (this.isJumping) {
+            this.z += this.vz * dt;
+            this.vz -= 1450 * dt; // כבידה
+            if (this.z <= 0) {
+                this.z = 0;
+                this.vz = 0;
+                this.isJumping = false;
+            }
+        }
+    }
+
+    draw(ctx) {
+        // הבהוב בזמן חסינות לאחר פגיעה
+        if (this.invulnTimer > 0 && this.dashTimer <= 0 && Math.floor(this.invulnTimer * 14) % 2 === 0) {
+            return;
+        }
+
+        ctx.save();
+
+        // ציור שדה מגנט אם שודרג
+        const magnetLvl = upgradeLevels.magnet || 0;
+        if (magnetLvl > 0) {
+            const magRadius = 90 + magnetLvl * 48;
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, magRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // צל על הקרקע
+        const shadowScale = Math.max(0.45, 1 - this.z / 220);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y + 24, 24 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drawY = this.y - this.z;
+
+        // הילת בוסט סוכר זוהרת
+        if (this.sugarRushActive) {
+            const pulse = 38 + Math.sin(Date.now() * 0.02) * 6;
+            const grad = ctx.createRadialGradient(this.x, drawY, 8, this.x, drawY, pulse);
+            grad.addColorStop(0, 'rgba(250, 204, 21, 0.75)');
+            grad.addColorStop(0.6, 'rgba(236, 72, 153, 0.45)');
+            grad.addColorStop(1, 'rgba(236, 72, 153, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(this.x, drawY, pulse, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // בועת מגן אנרגיה (משדרוג שריון)
+        if (this.shieldActive) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(this.x, drawY - 4, 34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        ctx.translate(this.x, drawY);
+
+        // רגליים נעות בהליכה
+        const legSwing = Math.sin(this.walkCycle) * 7;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+
+        // רגל שמאל
+        ctx.beginPath();
+        ctx.moveTo(-8, 12);
+        ctx.lineTo(-10 - legSwing, 24);
+        ctx.stroke();
+
+        // רגל ימין
+        ctx.beginPath();
+        ctx.moveTo(8, 12);
+        ctx.lineTo(10 + legSwing, 24);
+        ctx.stroke();
+
+        // שק כסף על הגב של הגנב
+        const bagX = -this.facing * 18;
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(bagX, 2, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // סימן דולר על השק
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 13px Rubik';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', bagX, 3);
+
+        // גוף הגנב: חולצת פסים שחור-לבן קלאסית
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.roundRect(-16, -8, 32, 24, 8);
+        ctx.fill();
+
+        // פסים שחורים על החולצה
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-15, -3, 30, 4);
+        ctx.fillRect(-15, 5, 30, 4);
+
+        // קו מתאר לגוף
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-16, -8, 32, 24, 8);
+        ctx.stroke();
+
+        // ראש הגנב
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(0, -18, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // כובע גרב שחור (Beanie)
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.arc(0, -21, 15.5, Math.PI, 0);
+        ctx.fill();
+        // פונפון קטן בראש הכובע
+        ctx.beginPath();
+        ctx.arc(-this.facing * 4, -36, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // מסכת שודדים שחורה סביב העיניים
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.roundRect(-13, -23, 26, 9, 4);
+        ctx.fill();
+
+        // עיניים לבנות בתוך המסכה
+        const eyeOffset = this.facing * 3;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-5 + eyeOffset, -18.5, 2.8, 0, Math.PI * 2);
+        ctx.arc(6 + eyeOffset, -18.5, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // חיוך שובב ופירור ורוד על הפה
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(eyeOffset, -11, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // ציור רחפני שומר ראש (Donut Drone) סביב הגנב
+        const droneLvl = upgradeLevels.drone || 0;
+        if (droneLvl > 0) {
+            const droneCount = droneLvl >= 4 ? 2 : 1;
+            for (let dIdx = 0; dIdx < droneCount; dIdx++) {
+                const ang = this.droneAngle + dIdx * Math.PI;
+                const dx = this.x + Math.cos(ang) * 52;
+                const dy = (drawY - 15) + Math.sin(ang) * 28;
+
+                ctx.save();
+                ctx.translate(dx, dy);
+                // גוף הרחפן בצורת מיני-דונאט
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ec4899';
+                ctx.beginPath();
+                ctx.arc(0, -1, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // פרופלור קטן מעל הרחפן
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                const blade = Math.sin(Date.now() * 0.05) * 12;
+                ctx.beginPath();
+                ctx.moveTo(-blade, -13);
+                ctx.lineTo(blade, -13);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+    }
+}
+
+/**
+ * ============================================================================
+ * יצירת פריטים לאיסוף (סופגניות וכסף)
+ * ============================================================================
+ */
+function spawnDonut() {
+    const types = [
+        { name: 'דונאט תות', glaze: '#ec4899', points: 100, sugar: 22, heal: false },
+        { name: 'דונאט שוקולד', glaze: '#78350f', points: 120, sugar: 25, heal: false },
+        { name: 'דונאט אוכמניות', glaze: '#3b82f6', points: 130, sugar: 25, heal: false },
+        { name: 'סופגניית ריבה חמה!', glaze: '#fef3c7', points: 250, sugar: 40, heal: true, isJelly: true }
+    ];
+
+    // סיכוי לסופגניית ריבה מיוחדת
+    const pick = Math.random() < 0.22 ? types[3] : types[Math.floor(Math.random() * 3)];
+
+    collectibles.push({
+        kind: 'DONUT',
+        ...pick,
+        x: 60 + Math.random() * (width - 120),
+        y: height * 0.28 + Math.random() * (height * 0.62),
+        bobOffset: Math.random() * Math.PI * 2,
+        scale: 0,
+        lifeTime: 14 // נעלמת אחרי 14 שניות אם לא נאספה
+    });
+}
+
+function spawnMoney() {
+    const r = Math.random();
+    let item;
+    if (r < 0.55) {
+        item = { subtype: 'BILL', label: '+$50', value: 50, points: 150 };
+    } else if (r < 0.85) {
+        item = { subtype: 'BAG', label: '+$150', value: 150, points: 350 };
+    } else {
+        item = { subtype: 'GOLD', label: '+$300', value: 300, points: 600 };
+    }
+
+    collectibles.push({
+        kind: 'MONEY',
+        ...item,
+        x: 60 + Math.random() * (width - 120),
+        y: height * 0.28 + Math.random() * (height * 0.62),
+        bobOffset: Math.random() * Math.PI * 2,
+        scale: 0,
+        lifeTime: 13
+    });
+}
+
+/**
+ * ============================================================================
+ * יצירת חייזרים וחלליות UFO
+ * ============================================================================
+ */
+function spawnAlien() {
+    const side = Math.random() < 0.5 ? -40 : width + 40;
+    const roll = Math.random();
+    const ufoChance = Math.min(0.22 + difficultyLevel * 0.05, 0.45);
+    const armoredChance = Math.min(0.18 + difficultyLevel * 0.05, 0.35);
+
+    let type = 'ALIEN';
+    let speed = 110 + Math.min(difficultyLevel * 12, 130);
+    let hp = 1;
+    let radius = 22;
+
+    if (roll < ufoChance) {
+        type = 'UFO';
+        speed = 130 + Math.min(difficultyLevel * 10, 115);
+        hp = 2 + Math.floor(difficultyLevel / 4);
+        radius = 28;
+    } else if (roll < ufoChance + armoredChance) {
+        type = 'ARMORED'; // חייזר סגול משוריין
+        speed = 88 + Math.min(difficultyLevel * 9, 95);
+        hp = 3 + Math.floor(difficultyLevel / 3);
+        radius = 25;
+    }
+
+    aliens.push({
+        type,
+        x: side,
+        y: height * 0.26 + Math.random() * (height * 0.6),
+        speed,
+        hp,
+        maxHp: hp,
+        shootTimer: 1.5 + Math.random() * 2.2,
+        wobble: Math.random() * Math.PI * 2,
+        radius
+    });
+}
+
+/**
+ * ============================================================================
+ * מערכת חלקיקים וטקסטים צפים
+ * ============================================================================
+ */
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 50 + Math.random() * 190;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            color,
+            size: 3 + Math.random() * 4.5,
+            alpha: 1,
+            decay: 1.4 + Math.random() * 1.2
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color = '#ffffff', size = 18) {
+    floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        size,
+        vy: -55,
+        alpha: 1
+    });
+}
+
+/**
+ * ============================================================================
+ * אתחול וסיום משחק
+ * ============================================================================
+ */
+function startGame() {
+    sfx.init();
+    resizeCanvas();
+
+    score = 0;
+    donutsEaten = 0;
+    runMoneyCollected = 0;
+    combo = 1;
+    comboTimer = 0;
+    difficultyLevel = 1;
+    screenShake = 0;
+
+    player = new BankRobber();
+    collectibles = [];
+    aliens = [];
+    projectiles = [];
+    alienLasers = [];
+    particles = [];
+    floatingTexts = [];
+    shockwaves = [];
+
+    // יצירת פריטים ראשוניים במגרש
+    for (let i = 0; i < 3; i++) spawnDonut();
+    for (let i = 0; i < 2; i++) spawnMoney();
+    spawnAlien();
+
+    donutSpawnTimer = 1.8;
+    moneySpawnTimer = 2.5;
+    alienSpawnTimer = 3.0;
+
+    gameState = 'PLAYING';
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    upgradeModal.classList.add('hidden');
+    updateHUD();
+}
+
+function endGame() {
+    gameState = 'GAMEOVER';
+    sfx.gameOver();
+    saveProgress();
+
+    document.getElementById('final-score').textContent = score.toLocaleString();
+    document.getElementById('final-donuts').textContent = donutsEaten;
+    document.getElementById('final-money').textContent = '$' + wallet.toLocaleString();
+
+    const newRecordBadge = document.getElementById('new-record-badge');
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('donutHeistHighScore', highScore.toString());
+        highScoreDisplay.textContent = highScore.toLocaleString();
+        newRecordBadge.classList.remove('hidden');
+    } else {
+        newRecordBadge.classList.add('hidden');
+    }
+
+    gameOverScreen.classList.remove('hidden');
+    updateHUD();
+}
+
+/**
+ * פתיחה וסגירה של חנות השדרוגים
+ */
+function openUpgradeShop() {
+    sfx.init();
+    if (gameState === 'PAUSED_SHOP') return;
+    previousGameState = gameState;
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED_SHOP';
+    }
+    renderUpgradeShop();
+    upgradeModal.classList.remove('hidden');
+}
+
+function closeUpgradeShop() {
+    upgradeModal.classList.add('hidden');
+    if (previousGameState === 'PLAYING') {
+        gameState = 'PLAYING';
+        lastTime = performance.now();
+    }
+    updateHUD();
+}
+
+function renderUpgradeShop() {
+    document.getElementById('shop-wallet-amount').textContent = '$' + wallet.toLocaleString();
+    const grid = document.getElementById('shop-items-grid');
+    grid.innerHTML = '';
+
+    UPGRADE_DEFS.forEach(def => {
+        const currentLvl = upgradeLevels[def.id] || 0;
+        const cost = getUpgradeCost(def);
+        const isMax = cost === null;
+        const canAfford = !isMax && wallet >= cost;
+
+        let pipsHtml = '';
+        for (let i = 0; i < def.maxLevel; i++) {
+            pipsHtml += `<div class="pip ${i < currentLvl ? 'filled' : ''}"></div>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'upgrade-card';
+        card.innerHTML = `
+            <div>
+                <div class="upgrade-card-top">
+                    <div class="upgrade-icon-box">${def.icon}</div>
+                    <div class="upgrade-info">
+                        <h3>${def.name} <span style="color:#facc15; font-size:0.85rem;">(רמה ${currentLvl}/${def.maxLevel})</span></h3>
+                        <p>${def.desc}</p>
+                    </div>
+                </div>
+                <div class="level-pips">${pipsHtml}</div>
+            </div>
+            <button class="buy-upgrade-btn" ${(!canAfford || isMax) ? 'disabled' : ''}>
+                ${isMax ? '⭐ רמה מקסימלית!' : `שדרג תמורת $${cost.toLocaleString()}`}
+            </button>
+        `;
+
+        const btn = card.querySelector('.buy-upgrade-btn');
+        btn.addEventListener('click', () => {
+            buyUpgrade(def);
+        });
+
+        grid.appendChild(card);
+    });
+}
+
+function buyUpgrade(def) {
+    const cost = getUpgradeCost(def);
+    if (cost === null || wallet < cost) return;
+
+    wallet -= cost;
+    upgradeLevels[def.id] = (upgradeLevels[def.id] || 0) + 1;
+    saveProgress();
+    sfx.upgradeBuy();
+
+    if (player) {
+        player.applyUpgradeStats(def.id === 'armor');
+        spawnParticles(player.x, player.y, '#facc15', 25);
+        spawnParticles(player.x, player.y, '#4ade80', 20);
+        addFloatingText(player.x, player.y - 45, `שודרג: ${def.name}! ⚡`, '#facc15', 20);
+    }
+
+    renderUpgradeShop();
+    updateHUD();
+}
+
+/**
+ * עדכון ממשק המשתמש העליון (HUD)
+ */
+function updateHUD() {
+    scoreDisplay.textContent = score.toLocaleString();
+    walletDisplay.textContent = '$' + wallet.toLocaleString();
+    donutsDisplay.textContent = donutsEaten;
+    waveDisplay.textContent = difficultyLevel;
+
+    // אינדיקציה בכפתור השדרוג כשיש מספיק כסף
+    const affordable = canAffordAnyUpgrade();
+    const hudUpgradeBtn = document.getElementById('hud-upgrade-btn');
+    const hudBadge = document.getElementById('hud-upgrade-count');
+    if (affordable) {
+        hudUpgradeBtn.classList.add('upgrade-ready-pulse');
+        hudBadge.classList.remove('hidden');
+    } else {
+        hudUpgradeBtn.classList.remove('upgrade-ready-pulse');
+        hudBadge.classList.add('hidden');
+    }
+
+    let heartsStr = '';
+    if (player) {
+        for (let i = 0; i < player.maxHearts; i++) {
+            heartsStr += i < player.hearts ? '❤️' : '🖤';
+        }
+        if (player.shieldActive) {
+            heartsStr += ' 🛡️';
+        }
+        heartsDisplay.textContent = heartsStr;
+
+        const pct = Math.round(player.sugarMeter);
+        sugarBarFill.style.width = pct + '%';
+        sugarPercent.textContent = pct + '%';
+
+        if (player.sugarRushActive) {
+            sugarBox.classList.add('sugar-active-glow');
+            sugarStatusText.textContent = '🔥 בוסט סוכר פעיל!';
+        } else {
+            sugarBox.classList.remove('sugar-active-glow');
+            sugarStatusText.textContent = '⚡ מד סוכר';
+        }
+    }
+}
+
+/**
+ * ============================================================================
+ * לולאת עדכון הלוגיקה (Update)
+ * ============================================================================
+ */
+function update(dt) {
+    if (gameState !== 'PLAYING') return;
+
+    // רמת קושי עולה לפי הניקוד
+    difficultyLevel = 1 + Math.floor(score / 1200);
+
+    // רעידת מסך
+    if (screenShake > 0) {
+        screenShake = Math.max(0, screenShake - dt * 35);
+    }
+
+    // טיימר קומבו
+    if (combo > 1) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+            combo = 1;
+        }
+    }
+
+    // עדכון שחקן
+    player.update(dt);
+
+    // יצירת סופגניות
+    donutSpawnTimer -= dt;
+    if (donutSpawnTimer <= 0 && collectibles.filter(c => c.kind === 'DONUT').length < 6) {
+        spawnDonut();
+        donutSpawnTimer = Math.max(1.1, 2.3 - difficultyLevel * 0.1);
+    }
+
+    // יצירת כסף
+    moneySpawnTimer -= dt;
+    if (moneySpawnTimer <= 0 && collectibles.filter(c => c.kind === 'MONEY').length < 5) {
+        spawnMoney();
+        moneySpawnTimer = Math.max(1.6, 3.1 - difficultyLevel * 0.1);
+    }
+
+    // יצירת חייזרים
+    alienSpawnTimer -= dt;
+    const maxAliens = Math.min(3 + difficultyLevel, 10);
+    if (alienSpawnTimer <= 0 && aliens.length < maxAliens) {
+        spawnAlien();
+        alienSpawnTimer = Math.max(1.3, 3.5 - difficultyLevel * 0.22);
+    }
+
+    // עדכון פריטים לאיסוף (סופגניות וכסף) + אפקט מגנט
+    const magnetLvl = upgradeLevels.magnet || 0;
+    const magnetRadius = magnetLvl > 0 ? (90 + magnetLvl * 48) : 0;
+    const magnetPullSpeed = 240 + magnetLvl * 75;
+
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+        const item = collectibles[i];
+        item.bobOffset += dt * 4.5;
+        item.scale = Math.min(1, item.scale + dt * 5);
+        item.lifeTime -= dt;
+
+        if (item.lifeTime <= 0) {
+            collectibles.splice(i, 1);
+            continue;
+        }
+
+        // משיכה מגנטית אל השחקן
+        const distToPlayer = Math.hypot(player.x - item.x, (player.y - player.z * 0.5) - item.y);
+        if (magnetRadius > 0 && distToPlayer < magnetRadius && distToPlayer > 5) {
+            const ang = Math.atan2((player.y - player.z * 0.5) - item.y, player.x - item.x);
+            item.x += Math.cos(ang) * magnetPullSpeed * dt;
+            item.y += Math.sin(ang) * magnetPullSpeed * dt;
+        }
+
+        // בדיקת איסוף על ידי השחקן
+        if (distToPlayer < player.radius + 22) {
+            if (item.kind === 'DONUT') {
+                sfx.eatDonut();
+                donutsEaten++;
+                combo = Math.min(combo + 1, 5);
+                comboTimer = 3.5;
+
+                const gained = item.points * combo;
+                score += gained;
+                player.addSugar(item.sugar);
+
+                if (item.heal && player.hearts < player.maxHearts) {
+                    player.hearts++;
+                    addFloatingText(item.x, item.y - 25, '+1 ❤️ סופגניית ריבה!', '#fb7185', 19);
+                } else {
+                    const comboLabel = combo > 1 ? ` (x${combo})` : '';
+                    addFloatingText(item.x, item.y - 20, `+${gained}${comboLabel} 🍩`, '#fbcfe8', 18);
+                }
+
+                spawnParticles(item.x, item.y, item.glaze, 14);
+                spawnParticles(item.x, item.y, '#fde047', 6);
+            } else if (item.kind === 'MONEY') {
+                sfx.collectMoney();
+                runMoneyCollected += item.value;
+                wallet += item.value;
+                saveProgress();
+
+                const gained = item.points * combo;
+                score += gained;
+
+                addFloatingText(item.x, item.y - 20, `${item.label} (+${gained})`, '#4ade80', 19);
+                spawnParticles(item.x, item.y, '#22c55e', 14);
+                spawnParticles(item.x, item.y, '#facc15', 8);
+            }
+
+            collectibles.splice(i, 1);
+        }
+    }
+
+    // עדכון שקי כסף ויריות רחפן
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rotation += dt * 12;
+
+        if (p.x < -50 || p.x > width + 50 || p.y < -50 || p.y > height + 50) {
+            projectiles.splice(i, 1);
+            continue;
+        }
+
+        // פגיעה בחייזרים
+        for (let j = aliens.length - 1; j >= 0; j--) {
+            const a = aliens[j];
+            if (Math.hypot(p.x - a.x, p.y - a.y) < p.radius + a.radius) {
+                a.hp -= (p.damage || 1);
+                sfx.alienHit();
+                spawnParticles(a.x, a.y, p.isDroneShot ? '#ec4899' : '#4ade80', 14);
+
+                // פיצוץ אזורי אם התותח משודרג לרמה 3+
+                if (p.explosive) {
+                    shockwaves.push({
+                        x: p.x,
+                        y: p.y,
+                        radius: 10,
+                        maxRadius: 85,
+                        alpha: 0.9,
+                        color: '#4ade80'
+                    });
+                    for (let k = aliens.length - 1; k >= 0; k--) {
+                        if (k !== j && Math.hypot(aliens[k].x - p.x, aliens[k].y - p.y) < 85) {
+                            aliens[k].hp -= 1;
+                            if (aliens[k].hp <= 0) {
+                                score += 300;
+                                wallet += 25;
+                                addFloatingText(aliens[k].x, aliens[k].y - 20, 'פיצוץ! +300 💥', '#4ade80', 18);
+                                spawnParticles(aliens[k].x, aliens[k].y, '#a855f7', 16);
+                                aliens.splice(k, 1);
+                                if (k < j) j--;
+                            }
+                        }
+                    }
+                }
+
+                projectiles.splice(i, 1);
+
+                if (a.hp <= 0) {
+                    const rewardCash = a.type === 'UFO' ? 45 : (a.type === 'ARMORED' ? 35 : 20);
+                    wallet += rewardCash;
+                    saveProgress();
+                    score += 300;
+                    addFloatingText(a.x, a.y - 20, `בום! +300 (+$${rewardCash}) 💥`, '#4ade80', 19);
+                    spawnParticles(a.x, a.y, '#a855f7', 20);
+                    aliens.splice(j, 1);
+                } else {
+                    addFloatingText(a.x, a.y - 20, `פגיעה! (${a.hp} ❤️)`, '#facc15', 15);
+                }
+                break;
+            }
+        }
+    }
+
+    // עדכון חייזרים וחלליות UFO
+    for (let i = aliens.length - 1; i >= 0; i--) {
+        const a = aliens[i];
+        a.wobble += dt * 4;
+
+        // החייזר מחפש סופגנייה קרובה או רודף אחרי הגנב
+        let targetX = player.x;
+        let targetY = player.y;
+
+        if (a.type === 'ALIEN' && collectibles.length > 0) {
+            const donut = collectibles.find(c => c.kind === 'DONUT');
+            if (donut && Math.hypot(donut.x - a.x, donut.y - a.y) < 260) {
+                targetX = donut.x;
+                targetY = donut.y;
+            }
+        }
+
+        const dx = targetX - a.x;
+        const dy = targetY - a.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 5) {
+            a.x += (dx / dist) * a.speed * dt;
+            a.y += (dy / dist) * a.speed * dt + Math.sin(a.wobble) * 35 * dt;
+        }
+
+        // חלליות UFO יורות קרני לייזר ירוקות
+        if (a.type === 'UFO') {
+            a.shootTimer -= dt;
+            if (a.shootTimer <= 0) {
+                a.shootTimer = Math.max(1.8, 3.4 - difficultyLevel * 0.15);
+                const angle = Math.atan2(player.y - a.y, player.x - a.x);
+                alienLasers.push({
+                    x: a.x,
+                    y: a.y + 10,
+                    vx: Math.cos(angle) * 290,
+                    vy: Math.sin(angle) * 290,
+                    radius: 7
+                });
+            }
+        }
+
+        // בדיקה אם חייזר חטף סופגנייה
+        for (let cIdx = collectibles.length - 1; cIdx >= 0; cIdx--) {
+            const c = collectibles[cIdx];
+            if (c.kind === 'DONUT' && Math.hypot(a.x - c.x, a.y - c.y) < a.radius + 14) {
+                spawnParticles(c.x, c.y, '#22c55e', 10);
+                addFloatingText(c.x, c.y - 15, 'חייזר חטף סופגנייה! 👽', '#86efac', 14);
+                collectibles.splice(cIdx, 1);
+                break;
+            }
+        }
+
+        // התנגשות בין השחקן לחייזר
+        const playerDist = Math.hypot(player.x - a.x, (player.y - player.z * 0.6) - a.y);
+        if (playerDist < player.radius + a.radius - 4) {
+            if (player.sugarRushActive) {
+                // בזמן בוסט סוכר, הגנב מביס את החייזר בהתנגשות!
+                sfx.alienHit();
+                score += 400;
+                wallet += 30;
+                saveProgress();
+                screenShake = 8;
+                addFloatingText(a.x, a.y - 25, 'ריסוק סוכר! +400 (+$30) ⚡', '#facc15', 20);
+                spawnParticles(a.x, a.y, '#4ade80', 22);
+                spawnParticles(a.x, a.y, '#ec4899', 15);
+                aliens.splice(i, 1);
+            } else {
+                player.takeDamage();
+            }
+        }
+    }
+
+    // עדכון קרני לייזר של חייזרים
+    for (let i = alienLasers.length - 1; i >= 0; i--) {
+        const l = alienLasers[i];
+        l.x += l.vx * dt;
+        l.y += l.vy * dt;
+
+        if (l.x < -30 || l.x > width + 30 || l.y < -30 || l.y > height + 30) {
+            alienLasers.splice(i, 1);
+            continue;
+        }
+
+        if (Math.hypot(l.x - player.x, l.y - (player.y - player.z)) < player.radius + l.radius - 4) {
+            alienLasers.splice(i, 1);
+            player.takeDamage();
+        }
+    }
+
+    // עדכון גלי הלם
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.radius += (sw.maxRadius - sw.radius) * 8 * dt + 120 * dt;
+        sw.alpha -= dt * 2.2;
+        if (sw.alpha <= 0 || sw.radius >= sw.maxRadius) {
+            shockwaves.splice(i, 1);
+        }
+    }
+
+    // עדכון חלקיקים
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.alpha -= pt.decay * dt;
+        if (pt.alpha <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+
+    // עדכון טקסטים צפים
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= dt * 0.85;
+        if (ft.alpha <= 0) {
+            floatingTexts.splice(i, 1);
+        }
+    }
+
+    updateHUD();
+}
+
+/**
+ * ============================================================================
+ * ציור הגרפיקה על הקנבס (Render)
+ * ============================================================================
+ */
+function draw() {
+    ctx.save();
+
+    // אפקט רעידת מסך
+    if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+    }
+
+    // 1. רקע שמי לילה
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    skyGrad.addColorStop(0, '#090d16');
+    skyGrad.addColorStop(0.32, '#1e1b4b');
+    skyGrad.addColorStop(0.33, '#1e293b');
+    skyGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // כוכבים מנצנצים
+    for (const s of stars) {
+        s.alpha += s.twinkle;
+        if (s.alpha > 1 || s.alpha < 0.2) s.twinkle *= -1;
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // ירח גדול ברקע
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(width * 0.82, height * 0.12, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. קו רקיע של העיר (בניינים)
+    const horizonY = height * 0.25;
+    for (const b of skyline) {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, horizonY - b.h * 0.45, b.w, b.h * 0.45);
+    }
+
+    // 3. רחבת הבנק / המדרכה (זירת המשחק)
+    const plazaGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    plazaGrad.addColorStop(0, '#334155');
+    plazaGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = plazaGrad;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    // קו הפרדה זוהר בין הרקע לרחבה
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.lineTo(width, horizonY);
+    ctx.stroke();
+
+    // אריחי רצפה עדינים לתחושת עומק
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1.5;
+    for (let gx = 0; gx < width; gx += 70) {
+        ctx.beginPath();
+        ctx.moveTo(gx, horizonY);
+        ctx.lineTo(gx - 40, height);
+        ctx.stroke();
+    }
+
+    // 5. ציור שקי כסף מעופפים ויריות רחפן
+    for (const p of projectiles) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        if (p.isDroneShot) {
+            // קרן סוכר ורודה מהרחפן
+            ctx.fillStyle = '#ec4899';
+            ctx.shadowColor = '#f472b6';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.rotate(p.rotation);
+            ctx.fillStyle = p.explosive ? '#4ade80' : '#eab308';
+            ctx.strokeStyle = p.explosive ? '#14532d' : '#713f12';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#14532d';
+            ctx.font = '900 14px Rubik';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('$', 0, 1);
+        }
+        ctx.restore();
+    }
+
+    // 6. ציור השחקן (גנב הבנק)
+    if (player) {
+        player.draw(ctx);
+    }
+
+    // 6.5 ציור גלי הלם
+    for (const sw of shockwaves) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sw.alpha);
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 7. ציור חייזרים וחלליות UFO
+    for (const a of aliens) {
+        drawAlienGraphic(ctx, a);
+    }
+
+    // 8. ציור קרני לייזר של חייזרים
+    for (const l of alienLasers) {
+        ctx.save();
+        ctx.fillStyle = '#4ade80';
+        ctx.shadowColor = '#22c55e';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(l.x, l.y, l.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(l.x, l.y, l.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 9. ציור חלקיקים
+    for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.alpha);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 10. ציור טקסטים צפים
+    for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = `900 ${ft.size}px Rubik`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * ציור סופגנייה / דונאט צבעונית
+ */
+function drawDonutGraphic(ctx, item) {
+    if (item.isJelly) {
+        // סופגניית ריבה תפוחה עם אבקת סוכר ונקודת ריבה אדומה
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 19, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(0, -1, 18, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // אבקת סוכר לבנה
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(0, -3, 13, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ריבה אדומה מציצה מלמעלה
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.arc(0, -4, 5, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        // בצק הדונאט
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ציפוי צבעוני (ורוד / שוקולד / כחול)
+        ctx.fillStyle = item.glaze;
+        ctx.beginPath();
+        ctx.arc(0, -1, 15.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // חור במרכז הדונאט
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // סוכריות צבעוניות (Sprinkles)
+        const sprinkles = [
+            { x: -8, y: -7, c: '#fef08a' },
+            { x: 7, y: -8, c: '#38bdf8' },
+            { x: -9, y: 6, c: '#4ade80' },
+            { x: 8, y: 5, c: '#ffffff' },
+            { x: 0, y: -11, c: '#f43f5e' }
+        ];
+        for (const sp of sprinkles) {
+            ctx.fillStyle = sp.c;
+            ctx.fillRect(sp.x - 2, sp.y - 1, 4, 2.2);
+        }
+    }
+}
+
+/**
+ * ציור כסף (שטרות, שק כסף ומטיל זהב)
+ */
+function drawMoneyGraphic(ctx, item) {
+    if (item.subtype === 'BILL') {
+        // שטר כסף ירוק
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-17, -10, 34, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#dcfce7';
+        ctx.font = '900 13px Rubik';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 1);
+    } else if (item.subtype === 'BAG') {
+        // שק דולרים
+        ctx.fillStyle = '#eab308';
+        ctx.strokeStyle = '#713f12';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 3, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // צוואר השק
+        ctx.beginPath();
+        ctx.moveTo(-7, -10);
+        ctx.lineTo(7, -10);
+        ctx.lineTo(4, -16);
+        ctx.lineTo(-4, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#15803d';
+        ctx.font = '900 15px Rubik';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 4);
+    } else {
+        // מטיל זהב נוצץ
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -9);
+        ctx.lineTo(14, -9);
+        ctx.lineTo(19, 9);
+        ctx.lineTo(-19, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // ברק על הזהב
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(-10, -5, 16, 3);
+    }
+}
+
+/**
+ * ציור חייזר או חללית UFO
+ */
+function drawAlienGraphic(ctx, a) {
+    ctx.save();
+    ctx.translate(a.x, a.y);
+
+    // צל על הקרקע
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 26, a.radius * 0.85, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (a.type === 'UFO') {
+        // אלומת אור ירוקה מתחת לחללית
+        const beamGrad = ctx.createLinearGradient(0, 6, 0, 28);
+        beamGrad.addColorStop(0, 'rgba(74, 222, 128, 0.45)');
+        beamGrad.addColorStop(1, 'rgba(74, 222, 128, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(-12, 6);
+        ctx.lineTo(12, 6);
+        ctx.lineTo(22, 28);
+        ctx.lineTo(-22, 28);
+        ctx.closePath();
+        ctx.fill();
+
+        // כיפת זכוכית שקופה
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.beginPath();
+        ctx.arc(0, -6, 15, Math.PI, 0);
+        ctx.fill();
+
+        // חייזר קטן בתוך הכיפה
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(0, -8, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // גוף הצלחת המעופפת
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 28, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // אורות מהבהבים על הצלחת
+        const lights = [-16, 0, 16];
+        lights.forEach((lx, idx) => {
+            ctx.fillStyle = (Math.floor(Date.now() / 180) + idx) % 2 === 0 ? '#facc15' : '#ec4899';
+            ctx.beginPath();
+            ctx.arc(lx, 0, 3, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    } else if (a.type === 'ARMORED') {
+        // חייזר סגול משוריין
+        ctx.fillStyle = '#9333ea';
+        ctx.strokeStyle = '#3b0764';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -2, 21, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // קסדת מתכת
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(0, -8, 19, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+
+        // עיניים אדומות זוהרות
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(-7, -2, 4.5, 5.5, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(7, -2, 4.5, 5.5, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // מד חיים קטן מעל חייזר משוריין
+        if (a.hp < a.maxHp) {
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(-16, -32, 32, 5);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(-16, -32, 32 * (a.hp / a.maxHp), 5);
+        }
+    } else {
+        // חייזר ירוק מרחף
+        // מחושים
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-6, -16);
+        ctx.lineTo(-10, -25);
+        ctx.moveTo(6, -16);
+        ctx.lineTo(10, -25);
+        ctx.stroke();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(-10, -25, 3, 0, Math.PI * 2);
+        ctx.arc(10, -25, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ראש וגוף החייזר
+        ctx.fillStyle = '#4ade80';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -2, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // עיניים שחורות גדולות
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.ellipse(-6, -4, 4, 6, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(6, -4, 4, 6, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // נקודת אור בעין
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-7, -6, 1.5, 0, Math.PI * 2);
+        ctx.arc(5, -6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * ============================================================================
+ * לולאת האנימציה הראשית (Main Loop)
+ * ============================================================================
+ */
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+/**
+ * ============================================================================
+ * אירועי קלט (מקלדת, עכבר, מגע)
+ * ============================================================================
+ */
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+
+    if (e.code === 'KeyU' || e.code === 'KeyB') {
+        e.preventDefault();
+        if (gameState === 'PAUSED_SHOP') {
+            closeUpgradeShop();
+        } else {
+            openUpgradeShop();
+        }
+        return;
+    }
+
+    if (e.code === 'Escape' && gameState === 'PAUSED_SHOP') {
+        closeUpgradeShop();
+        return;
+    }
+
+    if (gameState === 'PLAYING' && player) {
+        if (e.code === 'Space') {
+            e.preventDefault();
+            player.jump();
+        }
+        if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+            e.preventDefault();
+            player.dash();
+        }
+        if (e.code === 'KeyX' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+            e.preventDefault();
+            player.throwMoneyBag();
+        }
+    } else if (gameState === 'START' && e.code === 'Enter') {
+        startGame();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+// תמיכה במגע וגרירה על הקנבס (מובייל וטאבלט)
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState !== 'PLAYING') return;
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches[0];
+    touchTarget = {
+        x: t.clientX - rect.left,
+        y: t.clientY - rect.top
+    };
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (gameState !== 'PLAYING') return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches[0];
+    touchTarget = {
+        x: t.clientX - rect.left,
+        y: t.clientY - rect.top
+    };
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => {
+    touchTarget = null;
+});
+
+// כפתורי פעולה על המסך
+document.getElementById('btn-jump').addEventListener('click', () => {
+    if (gameState === 'PLAYING' && player) player.jump();
+});
+
+document.getElementById('btn-dash').addEventListener('click', () => {
+    if (gameState === 'PLAYING' && player) player.dash();
+});
+
+document.getElementById('btn-throw').addEventListener('click', () => {
+    if (gameState === 'PLAYING' && player) player.throwMoneyBag();
+});
+
+// כפתורי חנות שדרוגים
+document.getElementById('hud-upgrade-btn').addEventListener('click', openUpgradeShop);
+document.getElementById('start-upgrade-btn').addEventListener('click', openUpgradeShop);
+document.getElementById('gameover-upgrade-btn').addEventListener('click', openUpgradeShop);
+document.getElementById('close-shop-btn').addEventListener('click', closeUpgradeShop);
+
+// כפתורי התחלה, הפעלה מחדש והשתקת שמע
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+muteBtn.addEventListener('click', () => {
+    sfx.init();
+    const isMuted = sfx.toggleMute();
+    muteBtn.textContent = isMuted ? '🔇' : '🔊';
+});
+
+// אתחול ראשוני בטעינת הדף
+window.__start = function () {
+    resizeCanvas();
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

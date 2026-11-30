@@ -252,6 +252,31 @@ window.SITE = {
       "title": "מרוץ ניאון",
       "cover": "lessons/img/game-neon-race.jpg",
       "href": "games/neon-race.html"
+    },
+    {
+      "title": "שוד הסופגניות החללי",
+      "cover": "lessons/img/game-donut-heist.jpg",
+      "href": "games/donut-heist.html"
+    },
+    {
+      "title": "מגני הסופגניות בשקיעת מאדים",
+      "cover": "lessons/img/game-mars-donuts.jpg",
+      "href": "games/mars-donuts.html"
+    },
+    {
+      "title": "מגני הגלקסיה",
+      "cover": "lessons/img/game-galaxy-guards.jpg",
+      "href": "games/galaxy-guards.html"
+    },
+    {
+      "title": "מגיני הגלקסיה (ארקייד)",
+      "cover": "lessons/img/game-galaxy-arcade.jpg",
+      "href": "games/galaxy-arcade.html"
+    },
+    {
+      "title": "מכבי תל אביב 3D: פנדלים",
+      "cover": "lessons/img/game-maccabi.jpg",
+      "href": "games/maccabi.html"
     }
   ]
 };

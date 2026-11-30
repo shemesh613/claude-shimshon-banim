@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מגיני הגלקסיה - משחק ארקייד</title>
+    <!-- טעינת גופן עברי מודרני וספורטיבי -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* איפוס והגדרות בסיס */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Rubik', sans-serif;
+        }
+
+        body {
+            background-color: #050510;
+            color: #ffffff;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: none; /* מניעת גלילה או זום במגע */
+        }
+
+        /* מיכל המשחק הראשי */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 750px;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.25);
+            overflow: hidden;
+        }
+
+        /* קנבס המשחק */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* שכבת ממשק עליונה (HUD) */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            background: linear-gradient(to bottom, rgba(2, 6, 23, 0.85) 0%, rgba(2, 6, 23, 0) 100%);
+        }
+
+        .hud-box {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            backdrop-filter: blur(6px);
+            padding: 8px 16px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .hud-label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: 600;
+        }
+
+        .hud-value {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: #38bdf8;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+        }
+
+        #lives-container {
+            display: flex;
+            gap: 6px;
+            font-size: 1.3rem;
+        }
+
+        .heart {
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.7));
+        }
+
+        .heart.lost {
+            opacity: 0.2;
+            transform: scale(0.7);
+            filter: grayscale(100%);
+        }
+
+        /* כפתור השתקת סאונד */
+        #sound-btn {
+            pointer-events: auto;
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            color: #fff;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        #sound-btn:hover {
+            background: rgba(56, 189, 248, 0.3);
+            transform: scale(1.08);
+        }
+
+        /* מסכי תפריט (פתיחה וסיום) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.82);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 24px;
+            z-index: 20;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+
+        .overlay-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .game-title {
+            font-size: clamp(2.4rem, 7vw, 4rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #f472b6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 12px;
+            filter: drop-shadow(0 4px 20px rgba(56, 189, 248, 0.4));
+            animation: floatTitle 3s ease-in-out infinite;
+        }
+
+        @keyframes floatTitle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            max-width: 440px;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+
+        /* כרטיס הוראות ושיא */
+        .info-card {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            border-radius: 20px;
+            padding: 20px 28px;
+            margin-bottom: 30px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .controls-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            font-size: 0.95rem;
+            color: #e2e8f0;
+        }
+
+        .controls-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(30, 41, 59, 0.6);
+            padding: 8px 14px;
+            border-radius: 10px;
+        }
+
+        .badge {
+            background: rgba(56, 189, 248, 0.2);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            padding: 3px 10px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        /* כפתור ארקייד מרכזי */
+        .arcade-btn {
+            background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+            color: white;
+            border: none;
+            padding: 16px 44px;
+            font-size: 1.35rem;
+            font-weight: 800;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(14, 165, 233, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .arcade-btn:hover {
+            transform: translateY(-3px) scale(1.04);
+            box-shadow: 0 12px 32px rgba(99, 102, 241, 0.65), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* סטטיסטיקות מסך סיום */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 10px;
+        }
+
+        .stat-item {
+            background: rgba(30, 41, 59, 0.75);
+            padding: 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        .stat-title {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .stat-num {
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: #fbbf24;
+        }
+
+        #new-record-badge {
+            display: none;
+            background: linear-gradient(90deg, #f59e0b, #ef4444);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 0.9rem;
+            margin-bottom: 14px;
+            animation: pulseRecord 1s infinite alternate;
+        }
+
+        @keyframes pulseRecord {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+
+        /* התראת שדרוג צפה */
+        #powerup-toast {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(16, 185, 129, 0.9);
+            color: #fff;
+            padding: 8px 20px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 1rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 15;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.5);
+        }
+
+        #powerup-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- שכבת נתונים בזמן אמת (HUD) -->
+    <div id="hud">
+        <div class="hud-box">
+            <span class="hud-label">ניקוד:</span>
+            <span id="score-display" class="hud-value">0</span>
+        </div>
+
+        <button id="sound-btn" title="השתק / הפעל צלילים" aria-label="צלילים">🔊</button>
+
+        <div class="hud-box">
+            <span class="hud-label">חיים:</span>
+            <div id="lives-container">
+                <span class="heart">❤️</span>
+                <span class="heart">❤️</span>
+                <span class="heart">❤️</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- הודעת בונוס זמנית -->
+    <div id="powerup-toast">⚡ ירי משולש הופעל!</div>
+
+    <!-- מסך פתיחה -->
+    <div id="start-screen" class="overlay-screen">
+        <h1 class="game-title">מגיני הגלקסיה</h1>
+        <p class="subtitle">הגן על כדור הארץ מפני מטר מטאורים וחלליות אויב! אסוף כוכבי אנרגיה כדי לשדרג את תותחי הלייזר שלך.</p>
+        
+        <div class="info-card">
+            <ul class="controls-list">
+                <li>
+                    <span>תנועה במחשב</span>
+                    <span class="badge">חצים ◀ ▶ או A / D</span>
+                </li>
+                <li>
+                    <span>תנועה במגע / עכבר</span>
+                    <span class="badge">גרירה על המסך</span>
+                </li>
+                <li>
+                    <span>ירי לייזר</span>
+                    <span class="badge">אוטומטי רציף 🔥</span>
+                </li>
+                <li>
+                    <span>שיא נוכחי</span>
+                    <span class="badge" id="start-highscore" style="color: #fbbf24; border-color: #fbbf24;">0</span>
+                </li>
+            </ul>
+        </div>
+
+        <button id="start-btn" class="arcade-btn">🚀 התחל משחק</button>
+    </div>
+
+    <!-- מסך סיום משחק (Game Over) -->
+    <div id="gameover-screen" class="overlay-screen hidden">
+        <div id="new-record-badge">🏆 שיא אישי חדש! 🏆</div>
+        <h2 class="game-title" style="font-size: 3rem;">המשחק נגמר</h2>
+        <p class="subtitle" style="margin-bottom: 18px;">החללית שלך ספגה פגיעה קשה, אך הגלקסיה זוכרת את גבורתך!</p>
+
+        <div class="info-card">
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-title">ניקוד סופי</div>
+                    <div id="final-score" class="stat-num" style="color: #38bdf8;">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-title">שיא אישי</div>
+                    <div id="best-score" class="stat-num">0</div>
+                </div>
+            </div>
+        </div>
+
+        <button id="restart-btn" class="arcade-btn">🔄 שחק שוב</button>
+    </div>
+
+    <!-- משטח הציור של המשחק -->
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<script>
+/**
+ * מנוע סאונד מובנה באמצעות Web Audio API
+ * מייצר אפקטים קוליים ללא צורך בקבצי אודיו חיצוניים
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    // צליל ירי לייזר
+    playLaser() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(160, this.ctx.currentTime + 0.12);
+
+        gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.12);
+    }
+
+    // צליל פיצוץ אויב
+    playExplosion() {
+        if (this.muted || !this.ctx) return;
+        const bufferSize = this.ctx.sampleRate * 0.25;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(600, this.ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.25);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+    }
+
+    // צליל איסוף כוכב / שדרוג
+    playPowerup() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, this.ctx.currentTime);
+        osc.frequency.setValueAtTime(660, this.ctx.currentTime + 0.08);
+        osc.frequency.setValueAtTime(880, this.ctx.currentTime + 0.16);
+
+        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.3);
+    }
+
+    // צליל פגיעה בשחקן
+    playDamage() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(55, this.ctx.currentTime + 0.35);
+
+        gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.35);
+    }
+}
+
+// משתני DOM
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('game-container');
+const scoreDisplay = document.getElementById('score-display');
+const livesContainer = document.getElementById('lives-container');
+const startScreen = document.getElementById('start-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
+const startBtn = document.getElementById('start-btn');
+const restartBtn = document.getElementById('restart-btn');
+const soundBtn = document.getElementById('sound-btn');
+const startHighscoreEl = document.getElementById('start-highscore');
+const finalScoreEl = document.getElementById('final-score');
+const bestScoreEl = document.getElementById('best-score');
+const newRecordBadge = document.getElementById('new-record-badge');
+const powerupToast = document.getElementById('powerup-toast');
+
+const sound = new SoundEngine();
+
+// מצב המשחק
+let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER
+let score = 0;
+let highScore = parseInt(localStorage.getItem('galaxyDefendersHighScore')) || 0;
+let lives = 3;
+let frameCount = 0;
+let difficultyMultiplier = 1;
+let screenShake = 0;
+let animationId = null;
+
+startHighscoreEl.textContent = highScore;
+
+// התאמת גודל הקנבס למסך בצורה רספונסיבית
+function resizeCanvas() {
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+    if (player) {
+        player.y = canvas.height - 85;
+        player.x = Math.min(Math.max(player.x, player.width / 2), canvas.width - player.width / 2);
+    }
+}
+window.addEventListener('resize', resizeCanvas);
+
+// ישויות המשחק
+const player = {
+    x: 0,
+    y: 0,
+    width: 48,
+    height: 54,
+    speed: 7.5,
+    fireRate: 13, // כל כמה פריימים יורים
+    tripleShotTimer: 0,
+    invincibleTimer: 0
+};
+
+let bullets = [];
+let enemies = [];
+let particles = [];
+let stars = [];
+let powerups = [];
+
+// שליטה במקלדת ובמגע/עכבר
+const keys = {
+    ArrowLeft: false,
+    ArrowRight: false,
+    KeyA: false,
+    KeyD: false
+};
+
+let isPointerDown = false;
+let pointerX = null;
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.key === 'ArrowLeft') keys.ArrowLeft = true;
+    if (e.code === 'ArrowRight' || e.key === 'ArrowRight') keys.ArrowRight = true;
+    if (e.code === 'KeyA' || e.key === 'a' || e.key === 'A' || e.key === 'ש') keys.KeyA = true;
+    if (e.code === 'KeyD' || e.key === 'd' || e.key === 'D' || e.key === 'ג') keys.KeyD = true;
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.key === 'ArrowLeft') keys.ArrowLeft = false;
+    if (e.code === 'ArrowRight' || e.key === 'ArrowRight') keys.ArrowRight = false;
+    if (e.code === 'KeyA' || e.key === 'a' || e.key === 'A' || e.key === 'ש') keys.KeyA = false;
+    if (e.code === 'KeyD' || e.key === 'd' || e.key === 'D' || e.key === 'ג') keys.KeyD = false;
+});
+
+// אירועי עכבר ומגע
+function handlePointerMove(clientX) {
+    if (gameState !== 'PLAYING') return;
+    const rect = canvas.getBoundingClientRect();
+    pointerX = clientX - rect.left;
+}
+
+canvas.addEventListener('mousedown', (e) => {
+    isPointerDown = true;
+    handlePointerMove(e.clientX);
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (isPointerDown) {
+        handlePointerMove(e.clientX);
+    }
+});
+
+window.addEventListener('mouseup', () => {
+    isPointerDown = false;
+    pointerX = null;
+});
+
+canvas.addEventListener('touchstart', (e) => {
+    isPointerDown = true;
+    if (e.touches.length > 0) {
+        handlePointerMove(e.touches[0].clientX);
+    }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (isPointerDown && e.touches.length > 0) {
+        handlePointerMove(e.touches[0].clientX);
+    }
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+    isPointerDown = false;
+    pointerX = null;
+});
+
+// אתחול רקע כוכבים נע
+function initStars() {
+    stars = [];
+    for (let i = 0; i < 75; i++) {
+        stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 2.2 + 0.5,
+            speed: Math.random() * 2.5 + 0.8,
+            alpha: Math.random() * 0.8 + 0.2
+        });
+    }
+}
+
+// עדכון תצוגת חיים
+function updateLivesUI() {
+    const hearts = livesContainer.querySelectorAll('.heart');
+    hearts.forEach((h, index) => {
+        if (index < lives) {
+            h.classList.remove('lost');
+        } else {
+            h.classList.add('lost');
+        }
+    });
+}
+
+// הצגת הודעת בונוס
+function showToast(text, color = '#10b981') {
+    powerupToast.textContent = text;
+    powerupToast.style.background = color;
+    powerupToast.classList.add('show');
+    clearTimeout(powerupToast.timeout);
+    powerupToast.timeout = setTimeout(() => {
+        powerupToast.classList.remove('show');
+    }, 2200);
+}
+
+// יצירת חלקיקי פיצוץ
+function createExplosion(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5);
+        const speed = Math.random() * 5 + 1.5;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            radius: Math.random() * 4 + 2,
+            color,
+            life: 1,
+            decay: Math.random() * 0.03 + 0.02
+        });
+    }
+}
+
+// יצירת אויב חדש
+function spawnEnemy() {
+    const types = [
+        { type: 'meteor', radius: 22, hp: 1, speed: 2.8, color: '#f97316', points: 10 },
+        { type: 'ufo', radius: 24, hp: 2, speed: 3.4, color: '#ec4899', points: 25 },
+        { type: 'heavy', radius: 32, hp: 4, speed: 1.9, color: '#a855f7', points: 50 }
+    ];
+
+    // בחירת סוג אויב בהתאם לרמת הקושי
+    let rand = Math.random();
+    let chosen = types[0];
+    if (rand > 0.78 && score > 100) {
+        chosen = types[2];
+    } else if (rand > 0.45) {
+        chosen = types[1];
+    }
+
+    const x = Math.random() * (canvas.width - chosen.radius * 2) + chosen.radius;
+    enemies.push({
+        x,
+        y: -chosen.radius - 10,
+        radius: chosen.radius,
+        hp: chosen.hp,
+        maxHp: chosen.hp,
+        speed: chosen.speed * (1 + (difficultyMultiplier - 1) * 0.35),
+        color: chosen.color,
+        points: chosen.points,
+        type: chosen.type,
+        wobbleOffset: Math.random() * Math.PI * 2
+    });
+}
+
+// יצירת בונוס (כוכב שדרוג או לב)
+function spawnPowerup(x, y) {
+    const isHeart = lives < 3 && Math.random() < 0.25;
+    powerups.push({
+        x,
+        y,
+        radius: 16,
+        speed: 2.5,
+        kind: isHeart ? 'heal' : 'triple'
+    });
+}
+
+// התחלת משחק חדש
+function startGame() {
+    sound.init();
+    resizeCanvas();
+    score = 0;
+    lives = 3;
+    frameCount = 0;
+    difficultyMultiplier = 1;
+    screenShake = 0;
+
+    player.x = canvas.width / 2;
+    player.y = canvas.height - 85;
+    player.tripleShotTimer = 0;
+    player.invincibleTimer = 0;
+
+    bullets = [];
+    enemies = [];
+    particles = [];
+    powerups = [];
+
+    scoreDisplay.textContent = '0';
+    updateLivesUI();
+
+    startScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    gameState = 'PLAYING';
+}
+
+// סיום משחק
+function endGame() {
+    gameState = 'GAMEOVER';
+    sound.playExplosion();
+
+    let isNewRecord = false;
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('galaxyDefendersHighScore', highScore);
+        isNewRecord = true;
+    }
+
+    finalScoreEl.textContent = score;
+    bestScoreEl.textContent = highScore;
+    startHighscoreEl.textContent = highScore;
+    newRecordBadge.style.display = isNewRecord ? 'inline-block' : 'none';
+
+    gameoverScreen.classList.remove('hidden');
+}
+
+// עדכון לוגיקת המשחק בכל פריים
+function update() {
+    // עדכון כוכבי רקע תמיד
+    stars.forEach(star => {
+        star.y += star.speed * (gameState === 'PLAYING' ? 1.4 : 0.5);
+        if (star.y > canvas.height) {
+            star.y = 0;
+            star.x = Math.random() * canvas.width;
+        }
+    });
+
+    if (gameState !== 'PLAYING') return;
+
+    frameCount++;
+    difficultyMultiplier = 1 + Math.floor(score / 250) * 0.18;
+
+    if (screenShake > 0) screenShake *= 0.88;
+    if (player.tripleShotTimer > 0) player.tripleShotTimer--;
+    if (player.invincibleTimer > 0) player.invincibleTimer--;
+
+    // תנועת שחקן באמצעות מקלדת
+    if (keys.ArrowLeft || keys.KeyA) {
+        player.x -= player.speed;
+    }
+    if (keys.ArrowRight || keys.KeyD) {
+        player.x += player.speed;
+    }
+
+    // תנועת שחקן באמצעות מגע / עכבר
+    if (pointerX !== null) {
+        const diff = pointerX - player.x;
+        player.x += diff * 0.22;
+    }
+
+    // שמירה בתוך גבולות המסך
+    const halfW = player.width / 2;
+    if (player.x < halfW) player.x = halfW;
+    if (player.x > canvas.width - halfW) player.x = canvas.width - halfW;
+
+    // ירי אוטומטי
+    if (frameCount % player.fireRate === 0) {
+        sound.playLaser();
+        if (player.tripleShotTimer > 0) {
+            bullets.push({ x: player.x, y: player.y - 26, vx: 0, vy: -11, color: '#34d399' });
+            bullets.push({ x: player.x - 14, y: player.y - 18, vx: -1.8, vy: -10.5, color: '#34d399' });
+            bullets.push({ x: player.x + 14, y: player.y - 18, vx: 1.8, vy: -10.5, color: '#34d399' });
+        } else {
+            bullets.push({ x: player.x, y: player.y - 26, vx: 0, vy: -11, color: '#38bdf8' });
+        }
+    }
+
+    // עדכון קליעים
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.y < -20 || b.x < -20 || b.x > canvas.width + 20) {
+            bullets.splice(i, 1);
+        }
+    }
+
+    // יצירת אויבים בקצב עולה
+    const spawnInterval = Math.max(22, Math.floor(58 / difficultyMultiplier));
+    if (frameCount % spawnInterval === 0) {
+        spawnEnemy();
+    }
+
+    // עדכון אויבים ובדיקת התנגשויות
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.y += e.speed;
+        if (e.type === 'ufo') {
+            e.x += Math.sin(frameCount * 0.06 + e.wobbleOffset) * 2.2;
+        }
+
+        // בדיקת פגיעת קליע באויב
+        let destroyed = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+            const b = bullets[j];
+            const dist = Math.hypot(e.x - b.x, e.y - b.y);
+            if (dist < e.radius + 6) {
+                bullets.splice(j, 1);
+                e.hp--;
+                createExplosion(b.x, b.y, e.color, 5);
+
+                if (e.hp <= 0) {
+                    destroyed = true;
+                    score += e.points;
+                    scoreDisplay.textContent = score;
+                    sound.playExplosion();
+                    createExplosion(e.x, e.y, e.color, 20);
+                    screenShake = 6;
+
+                    // סיכוי להפיל בונוס
+                    if (Math.random() < 0.14) {
+                        spawnPowerup(e.x, e.y);
+                    }
+                    enemies.splice(i, 1);
+                }
+                break;
+            }
+        }
+
+        if (destroyed) continue;
+
+        // בדיקת התנגשות אויב בשחקן
+        const playerDist = Math.hypot(e.x - player.x, e.y - player.y);
+        if (playerDist < e.radius + 20) {
+            enemies.splice(i, 1);
+            handlePlayerHit(e.x, e.y);
+            continue;
+        }
+
+        // אויב עבר את תחתית המסך
+        if (e.y - e.radius > canvas.height) {
+            enemies.splice(i, 1);
+        }
+    }
+
+    // עדכון בונוסים
+    for (let i = powerups.length - 1; i >= 0; i--) {
+        const p = powerups[i];
+        p.y += p.speed;
+
+        const dist = Math.hypot(p.x - player.x, p.y - player.y);
+        if (dist < p.radius + 24) {
+            sound.playPowerup();
+            if (p.kind === 'triple') {
+                player.tripleShotTimer = 420; // כ-7 שניות
+                showToast('⚡ ירי לייזר משולש הופעל!', 'rgba(16, 185, 129, 0.92)');
+            } else {
+                if (lives < 3) {
+                    lives++;
+                    updateLivesUI();
+                }
+                showToast('❤️ תוספת חיים!', 'rgba(244, 63, 94, 0.92)');
+            }
+            createExplosion(p.x, p.y, '#fbbf24', 14);
+            powerups.splice(i, 1);
+            continue;
+        }
+
+        if (p.y > canvas.height + 30) {
+            powerups.splice(i, 1);
+        }
+    }
+
+    // עדכון חלקיקים
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= pt.decay;
+        if (pt.life <= 0) {
+            particles.splice(i, 1);
+        }
+    }
+}
+
+// טיפול בפגיעה בשחקן
+function handlePlayerHit(hitX, hitY) {
+    if (player.invincibleTimer > 0) return;
+
+    lives--;
+    updateLivesUI();
+    sound.playDamage();
+    screenShake = 16;
+    createExplosion(hitX, hitY, '#ef4444', 25);
+    player.invincibleTimer = 90; // הגנה זמנית לאחר פגיעה
+
+    if (lives <= 0) {
+        endGame();
+    }
+}
+
+// ציור חללית השחקן (וקטורי וצבעוני)
+function drawPlayer() {
+    if (gameState !== 'PLAYING') return;
+    // הבהוב בזמן חסינות זמנית
+    if (player.invincibleTimer > 0 && Math.floor(frameCount / 4) % 2 === 0) return;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // להבת מנוע אחורית דינמית
+    const flameHeight = 14 + Math.random() * 10;
+    const gradFlame = ctx.createLinearGradient(0, 18, 0, 18 + flameHeight);
+    gradFlame.addColorStop(0, '#38bdf8');
+    gradFlame.addColorStop(0.5, '#818cf8');
+    gradFlame.addColorStop(1, 'transparent');
+    ctx.fillStyle = gradFlame;
+    ctx.beginPath();
+    ctx.moveTo(-10, 20);
+    ctx.lineTo(10, 20);
+    ctx.lineTo(0, 20 + flameHeight);
+    ctx.closePath();
+    ctx.fill();
+
+    // כנפיים צדדיות
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(-26, 22);
+    ctx.lineTo(-10, 18);
+    ctx.lineTo(10, 18);
+    ctx.lineTo(26, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // גוף החללית המרכזי
+    const bodyGrad = ctx.createLinearGradient(0, -28, 0, 22);
+    bodyGrad.addColorStop(0, '#f8fafc');
+    bodyGrad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(-13, 20);
+    ctx.lineTo(13, 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // תא טייס זוהר
+    ctx.fillStyle = player.tripleShotTimer > 0 ? '#34d399' : '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 5, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// ציור אויבים
+function drawEnemies() {
+    enemies.forEach(e => {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        if (e.type === 'meteor') {
+            // מטאור מסתובב
+            ctx.rotate(frameCount * 0.03 + e.wobbleOffset);
+            ctx.fillStyle = e.color;
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = e.color;
+            ctx.beginPath();
+            const spikes = 8;
+            for (let i = 0; i < spikes; i++) {
+                const angle = (i / spikes) * Math.PI * 2;
+                const r = e.radius * (i % 2 === 0 ? 1 : 0.82);
+                const px = Math.cos(angle) * r;
+                const py = Math.sin(angle) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+        } else if (e.type === 'ufo') {
+            // חללית אויב מהירה
+            ctx.fillStyle = e.color;
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = e.color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, e.radius, e.radius * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fbcfe8';
+            ctx.beginPath();
+            ctx.arc(0, -5, e.radius * 0.45, Math.PI, 0);
+            ctx.fill();
+        } else {
+            // משחתת כבדה
+            ctx.fillStyle = e.color;
+            ctx.shadowBlur = 16;
+            ctx.shadowColor = e.color;
+            ctx.beginPath();
+            ctx.moveTo(0, e.radius);
+            ctx.lineTo(-e.radius, -e.radius * 0.6);
+            ctx.lineTo(0, -e.radius * 0.3);
+            ctx.lineTo(e.radius, -e.radius * 0.6);
+            ctx.closePath();
+            ctx.fill();
+
+            // מד חיים קטן מעל אויב משוריין
+            if (e.hp < e.maxHp) {
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(-20, -e.radius - 10, 40, 5);
+                ctx.fillStyle = '#4ade80';
+                ctx.fillRect(-20, -e.radius - 10, 40 * (e.hp / e.maxHp), 5);
+            }
+        }
+
+        ctx.restore();
+    });
+}
+
+// ציור כל אלמנטי המסך
+function draw() {
+    ctx.save();
+
+    // אפקט רעידת מסך בפיצוץ
+    if (screenShake > 0.5) {
+        const dx = (Math.random() - 0.5) * screenShake;
+        const dy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(dx, dy);
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // ציור כוכבים ברקע
+    stars.forEach(star => {
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // ציור בונוסים
+    powerups.forEach(p => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = p.kind === 'triple' ? '#fbbf24' : '#f43f5e';
+        ctx.font = '26px Rubik';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.kind === 'triple' ? '⭐' : '💖', 0, 0);
+        ctx.restore();
+    });
+
+    // ציור קליעי לייזר
+    bullets.forEach(b => {
+        ctx.save();
+        ctx.fillStyle = b.color;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = b.color;
+        ctx.beginPath();
+        ctx.roundRect(b.x - 3, b.y - 10, 6, 20, 3);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    drawEnemies();
+    drawPlayer();
+
+    // ציור חלקיקים
+    particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+// לולאת המשחק הראשית
+function gameLoop() {
+    update();
+    draw();
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+// מאזיני כפתורים
+startBtn.addEventListener('click', startGame);
+restartBtn.addEventListener('click', startGame);
+
+soundBtn.addEventListener('click', () => {
+    sound.init();
+    const isMuted = sound.toggleMute();
+    soundBtn.textContent = isMuted ? '🔇' : '🔊';
+});
+
+// אתחול ראשוני בעליית העמוד
+window.__start = function () {
+    resizeCanvas();
+    initStars();
+    gameLoop();
+};
+</script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

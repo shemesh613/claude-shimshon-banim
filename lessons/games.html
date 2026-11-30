@@ -116,7 +116,12 @@
     {"title": "מלחמת המסילה", "img": "img/game-rail-war.jpg", "world": "rail-war", "prompt": "צור לי בקוד עולם של משחק שבו אני רכבת שצריכה להישאר על הפסים, בזמן שרכבות אחרות מנסות להסיט אותה"},
     {"title": "מרוץ האור של חנוכה", "img": "img/game-hanukkah-light.jpg", "world": "hanukkah-light", "prompt": "תיצור לי משחק מדהים בקוד לחנוכה"},
     {"title": "ניאון דאש", "img": "img/game-neon-dash.jpg", "world": "neon-dash", "prompt": "צור בקוד משחק תלת מימדי מדהים", "more": "ואחר כך: תעשה שיש 10 שלבים שונים, ותעשה גם מטוס"},
-    {"title": "מרוץ ניאון", "img": "img/game-neon-race.jpg", "world": "neon-race", "prompt": "צור בקוד משחק מרוץ מכוניות", "more": "ואחר כך: תעשה שאי אפשר לעבור את שולי הכביש"}
+    {"title": "מרוץ ניאון", "img": "img/game-neon-race.jpg", "world": "neon-race", "prompt": "צור בקוד משחק מרוץ מכוניות", "more": "ואחר כך: תעשה שאי אפשר לעבור את שולי הכביש"},
+    {"title": "שוד הסופגניות החללי", "img": "img/game-donut-heist.jpg", "world": "donut-heist", "prompt": "צור משחק בקוד של חייזרים, כסף, ודמות של גנב שרוצה לאכול סופגניות", "more": "ואחר כך: צור כפתור שדרוג שיעשה את המשחק הרבה יותר טוב"},
+    {"title": "מגני הסופגניות בשקיעת מאדים", "img": "img/game-mars-donuts.jpg", "world": "mars-donuts", "prompt": "צור משחק בקוד של חייזרים, סופגניות, חלליות, שקיעה במאדים וסביבונים", "more": "ואחר כך: הוסף הרבה אויבים"},
+    {"title": "מגני הגלקסיה", "img": "img/game-galaxy-guards.jpg", "world": "galaxy-guards", "prompt": "צור בקוד משחק חלל", "more": "ואחר כך: הוסף כפתור הקפאה"},
+    {"title": "מגיני הגלקסיה (ארקייד)", "img": "img/game-galaxy-arcade.jpg", "world": "galaxy-arcade", "prompt": "צור משחק בקוד"},
+    {"title": "מכבי תל אביב 3D: פנדלים", "img": "img/game-maccabi.jpg", "world": "maccabi", "prompt": "תצור לי את מכבי תל אביב"}
   ];
   const host = document.getElementById("examples");
   host.innerHTML = EX.map((e, i) => `<div class="ex"><h3>${e.title}</h3><div class="live" data-world="${e.world}"><img src="${e.img}" alt="${e.title}, משחק שנבנה בגמיני" loading="lazy" width="1019" height="361"><button class="live-play" type="button"><span aria-hidden="true">▶</span><b>לשחק במשחק</b></button></div><a class="open-full" href="../games/${e.world}.html" target="_blank" rel="noopener">⛶ לפתוח במסך מלא</a><p class="prompt" id="p${i}">${e.prompt}</p>${e.more ? `<p class="more">${e.more}</p>` : ""}<button class="btn ghost copy" type="button" data-i="${i}">העתקה</button></div>`).join("");
