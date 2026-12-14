@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>חדר בריחה תלת-מימדי: שיעבוד מצרים</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #140d07;
+            font-family: 'Heebo', sans-serif;
+            color: #f5e6c8;
+        }
+        h1, h2, h3, .egypt-title {
+            font-family: 'Frank Ruhl Libre', serif;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        /* Papyrus & Gold UI styling */
+        .papyrus-panel {
+            background: linear-gradient(145deg, rgba(42, 27, 16, 0.95), rgba(26, 16, 9, 0.97));
+            border: 2px solid #c8963e;
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.85), inset 0 0 20px rgba(200, 150, 62, 0.15);
+        }
+        .gold-btn {
+            background: linear-gradient(180deg, #d9a74a 0%, #a67422 100%);
+            color: #1a1008;
+            font-weight: 800;
+            border: 1px solid #f7d58b;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transition: all 0.18s ease;
+        }
+        .gold-btn:hover {
+            background: linear-gradient(180deg, #ecc068 0%, #bd862b 100%);
+            transform: translateY(-1px);
+        }
+        .gold-btn:active {
+            transform: translateY(1px);
+        }
+        .stone-btn {
+            background: linear-gradient(180deg, #4b3828 0%, #2e2117 100%);
+            border: 1px solid #8c6a3b;
+            color: #f5e6c8;
+            transition: all 0.15s ease;
+        }
+        .stone-btn:hover {
+            border-color: #e2b154;
+            background: linear-gradient(180deg, #5e4733 0%, #3a2a1d 100%);
+        }
+        /* Crosshair */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 14px;
+            height: 14px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 10;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(245, 222, 168, 0.75);
+            border-radius: 2px;
+        }
+        #crosshair::before {
+            top: 6px; left: 0; width: 14px; height: 2px;
+        }
+        #crosshair::after {
+            left: 6px; top: 0; width: 2px; height: 14px;
+        }
+        #crosshair.active {
+            transform: translate(-50%, -50%) scale(1.45);
+        }
+        #crosshair.active::before, #crosshair.active::after {
+            background: #ffd166;
+            box-shadow: 0 0 8px #ffd166;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1c120a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #9c722c;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Center Reticle -->
+    <div id="crosshair"></div>
+
+    <!-- Hover Tooltip -->
+    <div id="hover-tooltip" class="fixed top-1/2 left-1/2 -translate-x-1/2 translate-y-6 z-20 pointer-events-none hidden">
+        <div class="px-4 py-1.5 rounded-full bg-black/80 border border-amber-400/80 text-amber-200 text-sm font-bold shadow-lg flex items-center gap-2 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <span id="tooltip-text">לחץ לבדיקה</span>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div class="papyrus-panel px-6 py-3 rounded-xl text-center shadow-2xl border-amber-400">
+            <p id="toast-text" class="text-amber-200 font-bold text-base md:text-lg"></p>
+        </div>
+    </div>
+
+    <!-- Top HUD -->
+    <header id="hud-top" class="fixed top-0 inset-x-0 z-20 p-3 md:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none hidden">
+        <!-- Room Indicator -->
+        <div class="papyrus-panel px-4 py-2 rounded-xl pointer-events-auto flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 font-bold text-lg" id="room-badge">א'</div>
+            <div>
+                <div class="text-xs text-amber-400/90 font-medium">מיקום נוכחי</div>
+                <div class="text-sm md:text-base font-bold text-amber-100" id="room-title">חדר 1: מחנה הלבנים - פיתום ורעמסס</div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-journal" class="stone-btn px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg">
+                <span>📜</span>
+                <span>יומן רמזים</span>
+                <span id="clue-count-badge" class="bg-amber-500 text-stone-950 text-xs font-extrabold px-1.5 py-0.5 rounded-full">0</span>
+            </button>
+            <button id="btn-audio" class="stone-btn p-2.5 rounded-xl text-sm font-bold shadow-lg" title="הפעל/השתק צלילים">
+                🔊
+            </button>
+            <button id="btn-help" class="stone-btn p-2.5 rounded-xl text-sm font-bold shadow-lg" title="עזרה ומקשים">
+                ❔
+            </button>
+        </div>
+    </header>
+
+    <!-- Bottom Controls Hint & Touch Joystick/D-Pad -->
+    <div id="hud-bottom" class="fixed bottom-3 inset-x-3 z-20 flex items-end justify-between pointer-events-none hidden">
+        <!-- Desktop Controls Legend -->
+        <div class="hidden md:flex papyrus-panel px-4 py-2 rounded-xl text-xs text-amber-200/90 gap-4 pointer-events-auto">
+            <span><strong class="text-amber-400">W A S D / חצים:</strong> הליכה</span>
+            <span><strong class="text-amber-400">גרירת עכבר:</strong> סיבוב מבט</span>
+            <span><strong class="text-amber-400">לחיצה (קליק):</strong> אינטראקציה עם חפצים</span>
+        </div>
+
+        <!-- Touch / Click Movement Pad (Works on Mobile & Desktop) -->
+        <div class="pointer-events-auto flex flex-col items-center gap-1 mr-auto md:mr-0 opacity-85 hover:opacity-100">
+            <button data-move="forward" class="move-btn stone-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold active:bg-amber-600">▲</button>
+            <div class="flex gap-1">
+                <button data-move="left" class="move-btn stone-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold active:bg-amber-600">▶</button>
+                <button data-move="backward" class="move-btn stone-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold active:bg-amber-600">▼</button>
+                <button data-move="right" class="move-btn stone-btn w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold active:bg-amber-600">◀</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive Modal Dialog -->
+    <div id="modal-overlay" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="papyrus-panel w-full max-w-xl rounded-2xl p-5 md:p-7 relative max-h-[90vh] overflow-y-auto">
+            <button id="modal-close" class="absolute top-4 left-4 w-9 h-9 rounded-full bg-stone-800/90 border border-amber-500/40 text-amber-200 hover:bg-amber-600 hover:text-stone-950 font-bold flex items-center justify-center transition">✕</button>
+            
+            <div class="flex items-center gap-3 mb-3 border-b border-amber-500/30 pb-3">
+                <span id="modal-icon" class="text-3xl">🏺</span>
+                <div>
+                    <div id="modal-subtitle" class="text-xs text-amber-400 font-bold tracking-wide">רמז עתיק</div>
+                    <h2 id="modal-title" class="text-xl md:text-2xl font-bold text-amber-100">כותרת החידה</h2>
+                </div>
+            </div>
+
+            <div id="modal-body" class="text-amber-100/95 text-base leading-relaxed space-y-4">
+                <!-- Dynamic content injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Start / Intro Screen -->
+    <div id="start-screen" class="fixed inset-0 z-50 bg-gradient-to-b from-stone-950/90 via-stone-900/85 to-amber-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="papyrus-panel max-w-2xl w-full rounded-3xl p-6 md:p-10 text-center space-y-6">
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs md:text-sm font-bold">
+                חוויה תלת-מימדית אינטראקטיבית • יציאת מצרים
+            </div>
+            <h1 class="text-3xl md:text-5xl font-black text-amber-200 drop-shadow-lg leading-tight">
+                מבית עבדים לחירות:<br>
+                <span class="text-amber-400">חדר הבריחה של מצרים</span>
+            </h1>
+            <p class="text-amber-100/90 text-base md:text-lg leading-relaxed max-w-xl mx-auto">
+                ננעלתם בתוך מבוך מקדשי פרעה. כדי לצאת לחופשי, עליכם לעבור דרך <strong>שלושה חדרים שונים</strong>, לחקור את הממצאים העתיקים, לפענח את כתב החרטומים ולפתוח את השערים הנעולים.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-right text-sm">
+                <div class="bg-black/40 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="text-amber-400 font-bold mb-1">🧱 חדר א׳: מחנה הלבנים</div>
+                    <div class="text-amber-100/80 text-xs">חשבו את מכסת הלבנים והתבן של פיתום ורעמסס.</div>
+                </div>
+                <div class="bg-black/40 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="text-amber-400 font-bold mb-1">🌊 חדר ב׳: היכל היאור</div>
+                    <div class="text-amber-100/80 text-xs">גלו את סוד תיבת הגומא וסובבו את עמודי המקדש.</div>
+                </div>
+                <div class="bg-black/40 border border-amber-500/30 rounded-xl p-3.5">
+                    <div class="text-amber-400 font-bold mb-1">🔥 חדר ג׳: שער הגאולה</div>
+                    <div class="text-amber-100/80 text-xs">פענחו את הסנה הבוער ופתחו את שער היציאה.</div>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button id="btn-start-game" class="gold-btn px-10 py-4 rounded-2xl text-xl tracking-wide shadow-2xl cursor-pointer">
+                    התחל במסע לחירות 🗝️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victory-screen" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="papyrus-panel max-w-xl w-full rounded-3xl p-8 text-center space-y-5 border-amber-300">
+            <div class="text-6xl animate-bounce">🕊️✨</div>
+            <h1 class="text-3xl md:text-4xl font-black text-amber-300">
+                מעבדות לחירות!
+            </h1>
+            <p class="text-amber-100 text-lg leading-relaxed">
+                הצלחתם לפתור את כל חידות השיעבוד, לפרוץ את שערי פרעה ולצאת לחופשי!
+            </p>
+            <div class="bg-black/45 border border-amber-500/40 rounded-2xl p-4 text-sm text-amber-200 space-y-1">
+                <div>זמן הבריחה שלכם: <strong id="final-time" class="text-amber-400 text-base">00:00</strong></div>
+                <div>רמזים שנאספו: <strong id="final-clues" class="text-amber-400 text-base">0</strong></div>
+            </div>
+            <button onclick="location.reload()" class="gold-btn px-8 py-3.5 rounded-xl text-lg mt-2 cursor-pointer">
+                שחק שוב 🔄
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. SOUND ENGINE (Web Audio API - No external files required)
+         * ============================================================================
+         */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+            playTone(freq, type = 'sine', duration = 0.25, vol = 0.15, slideTo = null) {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+                }
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            playClick() {
+                this.playTone(520, 'triangle', 0.1, 0.12, 340);
+            }
+            playStoneSlide() {
+                if (this.muted || !this.ctx) return;
+                // Low rumble for stone doors / pillars
+                this.playTone(110, 'sawtooth', 0.65, 0.16, 65);
+                this.playTone(85, 'triangle', 0.7, 0.2, 55);
+            }
+            playSuccess() {
+                if (this.muted || !this.ctx) return;
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'triangle', 0.45, 0.18), idx * 110);
+                });
+            }
+            playError() {
+                this.playTone(190, 'sawtooth', 0.3, 0.15, 130);
+            }
+        }
+        const sfx = new SoundManager();
+
+        /**
+         * ============================================================================
+         * 2. PROCEDURAL TEXTURES GENERATOR (HTML5 Canvas -> Three.js Textures)
+         * ============================================================================
+         */
+        function createSandstoneTexture(baseColor = '#b88a52', darkColor = '#8c6232', withHieroglyphs = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Stone grain noise
+            for (let i = 0; i < 4500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,235,190,0.08)' : 'rgba(40,20,5,0.12)';
+                ctx.fillRect(x, y, 3, 3);
+            }
+
+            // Stone block mortar lines
+            ctx.strokeStyle = darkColor;
+            ctx.lineWidth = 4;
+            const rows = 4;
+            const rowH = 512 / rows;
+            for (let r = 0; r < rows; r++) {
+                const y = r * rowH;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(512, y);
+                ctx.stroke();
+
+                const offset = (r % 2) * 128;
+                for (let c = 0; c < 3; c++) {
+                    const x = (c * 256 + offset) % 512;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, y + rowH);
+                    ctx.stroke();
+                }
+            }
+
+            if (withHieroglyphs) {
+                const glyphs = ['𓂀', '𓆣', '𓋹', '𓇳', '𓅃', '𓆙', '𓈗', '𓉐'];
+                ctx.fillStyle = 'rgba(55, 32, 12, 0.55)';
+                ctx.font = 'bold 34px serif';
+                ctx.textAlign = 'center';
+                for (let y = 65; y < 512; y += 128) {
+                    for (let x = 64; x < 512; x += 128) {
+                        const g = glyphs[(x + y) % glyphs.length];
+                        ctx.fillText(g, x, y);
+                    }
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createMudBrickTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#7c4d2b';
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Straw specks
+            ctx.strokeStyle = '#e3be6b';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 160; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                const ang = Math.random() * Math.PI;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + Math.cos(ang) * 12, y + Math.sin(ang) * 12);
+                ctx.stroke();
+            }
+            // Brick borders
+            ctx.strokeStyle = '#472812';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(4, 4, 248, 120);
+            ctx.strokeRect(4, 132, 248, 120);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createWaterTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 512, 512);
+            grad.addColorStop(0, '#0f5e6e');
+            grad.addColorStop(0.5, '#167d8c');
+            grad.addColorStop(1, '#0b4654');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.strokeStyle = 'rgba(165, 243, 252, 0.25)';
+            ctx.lineWidth = 3;
+            for (let y = 20; y < 512; y += 36) {
+                ctx.beginPath();
+                for (let x = 0; x <= 512; x += 32) {
+                    const waveY = y + Math.sin(x * 0.05 + y) * 6;
+                    if (x === 0) ctx.moveTo(x, waveY);
+                    else ctx.lineTo(x, waveY);
+                }
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createPillarSymbolTexture(symbol, bg = '#c79b5b') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = '#5c3b14';
+            ctx.lineWidth = 12;
+            ctx.strokeRect(10, 10, 236, 236);
+
+            ctx.fillStyle = '#2b1806';
+            ctx.font = 'bold 120px serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(symbol, 128, 136);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        /**
+         * ============================================================================
+         * 3. GAME STATE & PUZZLE DATA (IN HEBREW)
+         * ============================================================================
+         */
+        const gameState = {
+            started: false,
+            startTime: 0,
+            currentRoom: 1,
+            solvedRooms: { 1: false, 2: false, 3: false },
+            discoveredClues: [],
+            // Room 2 Pillar states (indices into PILLAR_SYMBOLS)
+            pillars: [0, 2, 1],
+            // Room 3 Dial states
+            templeGlyphs: [0, 0, 0, 0],
+            isModalOpen: false
+        };
+
+        const PILLAR_OPTIONS = [
+            { symbol: '🌊', name: 'מי היאור' },
+            { symbol: '🧺', name: 'תיבת הגומא' },
+            { symbol: '👶', name: 'הילד משה' },
+            { symbol: '☀️', name: 'שמש מצרים' }
+        ];
+
+        const TEMPLE_OPTIONS = [
+            { symbol: '🔥', label: 'סנה' },
+            { symbol: '🐍', label: 'מטה' },
+            { symbol: '🧱', label: 'טיט' },
+            { symbol: '🕊️', label: 'חירות' },
+            { symbol: '👑', label: 'פרעה' }
+        ];
+
+        function addClue(id, roomTitle, title, text) {
+            if (!gameState.discoveredClues.some(c => c.id === id)) {
+                gameState.discoveredClues.push({ id, roomTitle, title, text });
+                document.getElementById('clue-count-badge').textContent = gameState.discoveredClues.length;
+                showToast(`📜 רמז חדש נשמר ביומן: ${title}`);
+            }
+        }
+
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-text').textContent = msg;
+            banner.classList.remove('opacity-0');
+            banner.classList.add('opacity-100');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                banner.classList.remove('opacity-100');
+                banner.classList.add('opacity-0');
+            }, 3400);
+        }
+
+        /**
+         * ============================================================================
+         * 4. THREE.JS SCENE SETUP & ARCHITECTURE (3 DISTINCT CONNECTED ROOMS)
+         * ============================================================================
+         */
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x160e07);
+        scene.fog = new THREE.FogExp2(0x1a1109, 0.022);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 120);
+        // Start in Room 1 (Z = 6, looking toward North -Z)
+        camera.position.set(0, 1.75, 6.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Textures
+        const wallTex = createSandstoneTexture('#b5844c', '#734d24', false);
+        wallTex.repeat.set(3, 2);
+        const hieroWallTex = createSandstoneTexture('#c29155', '#6e491f', true);
+        hieroWallTex.repeat.set(3, 2);
+        const floorTex = createSandstoneTexture('#8c6336', '#54381a', false);
+        floorTex.repeat.set(6, 6);
+        const brickTex = createMudBrickTexture();
+        const waterTex = createWaterTexture();
+        waterTex.repeat.set(4, 2);
+
+        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
+        const hieroMat = new THREE.MeshStandardMaterial({ map: hieroWallTex, roughness: 0.8 });
+        const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a13b, metalness: 0.65, roughness: 0.3 });
+        const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2210, roughness: 0.85 });
+
+        // Interactive objects list for Raycasting
+        const interactables = [];
+        // Collision bounding boxes (walls + closed doors)
+        const colliders = [];
+
+        function addWall(x, y, z, w, h, d, mat = wallMat, addCollision = true) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.receiveShadow = true;
+            mesh.castShadow = true;
+            scene.add(mesh);
+            if (addCollision) {
+                colliders.push(new THREE.Box3().setFromObject(mesh));
+            }
+            return mesh;
+        }
+
+        function registerInteractive(mesh, label, onInteract) {
+            mesh.userData.interactive = true;
+            mesh.userData.label = label;
+            mesh.userData.onInteract = onInteract;
+            interactables.push(mesh);
+        }
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffdfb0, 0.55);
+        scene.add(ambientLight);
+
+        const torchLights = [];
+        function addTorch(x, y, z, color = 0xff8c2b, intensity = 1.6) {
+            const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.03, 0.5, 8), darkWoodMat);
+            holder.position.set(x, y - 0.2, z);
+            scene.add(holder);
+
+            const flame = new THREE.Mesh(
+                new THREE.ConeGeometry(0.11, 0.28, 8),
+                new THREE.MeshBasicMaterial({ color: 0xffb733 })
+            );
+            flame.position.set(x, y + 0.12, z);
+            scene.add(flame);
+
+            const light = new THREE.PointLight(color, intensity, 15);
+            light.position.set(x, y + 0.25, z);
+            scene.add(light);
+            torchLights.push({ light, flame, baseY: y + 0.12, phase: Math.random() * 10 });
+        }
+
+        /**
+         * ----------------------------------------------------------------------------
+         * BUILD ROOM 1: מחנה העבודה ואתר הלבנים (Z from +10 to -6, X from -7 to +7)
+         * ----------------------------------------------------------------------------
+         */
+        // Floor & Ceiling
+        addWall(0, -0.25, 2, 14, 0.5, 16, floorMat, false);
+        addWall(0, 5.25, 2, 14, 0.5, 16, wallMat, false);
+        // Outer Walls
+        addWall(0, 2.5, 10, 14, 5, 0.6, wallMat); // South back wall
+        addWall(-7, 2.5, 2, 0.6, 5, 16, wallMat); // West wall
+        addWall(7, 2.5, 2, 0.6, 5, 16, wallMat);  // East wall
+        // North Divider Wall with Doorway (Opening X: -1.6 to +1.6 at Z = -6)
+        addWall(-4.3, 2.5, -6, 5.4, 5, 0.8, hieroMat);
+        addWall(4.3, 2.5, -6, 5.4, 5, 0.8, hieroMat);
+        addWall(0, 4.1, -6, 3.2, 1.8, 0.8, hieroMat); // Lintel above door
+
+        addTorch(-6.5, 2.8, 5);
+        addTorch(6.5, 2.8, 5);
+        addTorch(-3.2, 2.8, -5.4);
+        addTorch(3.2, 2.8, -5.4);
+
+        // Door 1 (Connects Room 1 to Room 2 at Z = -6)
+        const door1Pivot = new THREE.Group();
+        door1Pivot.position.set(-1.55, 0, -6);
+        scene.add(door1Pivot);
+        const door1Mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(3.1, 3.2, 0.35),
+            new THREE.MeshStandardMaterial({ map: brickTex, color: 0x8a5a36, roughness: 0.7 })
+        );
+        door1Mesh.position.set(1.55, 1.6, 0);
+        door1Pivot.add(door1Mesh);
+        // Gold lock plate on Door 1
+        const lock1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.42), goldMat);
+        lock1.position.set(1.55, 1.5, 0);
+        door1Pivot.add(lock1);
+
+        const door1Collider = new THREE.Box3(
+            new THREE.Vector3(-1.6, 0, -6.3),
+            new THREE.Vector3(1.6, 3.2, -5.7)
+        );
+        colliders.push(door1Collider);
+
+        registerInteractive(door1Mesh, '🔒 שער מחנה הלבנים (נדרש קוד בן 3 ספרות)', openRoom1LockModal);
+        registerInteractive(lock1, '🔒 הזן קוד לפתיחת השער להיכל היאור', openRoom1LockModal);
+
+        // Room 1 Interactive Props:
+        // 1. Brick Stacks (ערמות לבני טיט)
+        const brickMat = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.9 });
+        const brickStackGroup = new THREE.Group();
+        brickStackGroup.position.set(-4.5, 0, 2.5);
+        scene.add(brickStackGroup);
+        for (let y = 0; y < 4; y++) {
+            for (let x = 0; x < 3; x++) {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 0.55), brickMat);
+                b.position.set(x * 0.9, 0.21 + y * 0.43, (y % 2) * 0.15);
+                b.castShadow = true;
+                brickStackGroup.add(b);
+            }
+        }
+        const brickHitbox = new THREE.Mesh(
+            new THREE.BoxGeometry(2.8, 1.9, 1.2),
+            new THREE.MeshBasicMaterial({ visible: false })
+        );
+        brickHitbox.position.set(-3.6, 0.9, 2.5);
+        scene.add(brickHitbox);
+        registerInteractive(brickHitbox, '🧱 בדוק את ערמת לבני הטיט (רמז א׳)', () => {
+            sfx.playClick();
+            addClue('r1_bricks', 'חדר 1: מחנה הלבנים', 'מכסת הלבנים היומית', 'על הלבנים חרוטה הספרה הראשונה: 7 (שבעה ימי עבודה ללא מנוחה). תבניות הלבנים מסודרות ב-7 שורות.');
+            openModal('🧱', 'ערמת לבני הטיט', 'ממצא מחנה העבודה', `
+                <p>אתם בוחנים מקרוב את לבני הטיט הכבדות שיצרו בני ישראל תחת עינם הפקוחה של נוגשי פרעה.</p>
+                <div class="bg-amber-950/70 border border-amber-500/50 rounded-xl p-4 text-amber-200">
+                    <p class="font-bold text-amber-400 mb-1">חריתה בתחתית התבנית:</p>
+                    <p>"כל נוגש ממונה על <span class="text-2xl font-black text-amber-300">7</span> שורות לבנים ביום. בלעדי תבן – המכסה אינה פוחתת!"</p>
+                </div>
+                <p class="text-sm text-amber-300/80">💡 הספרה הראשונה בקוד השער היא <strong>7</strong>.</p>
+            `);
+        });
+
+        // 2. Straw Bundles (ערימת תבן וקש)
+        const strawGroup = new THREE.Group();
+        strawGroup.position.set(4.5, 0, 3.2);
+        scene.add(strawGroup);
+        const strawMat = new THREE.MeshStandardMaterial({ color: 0xd9a83e, roughness: 0.95 });
+        for (let i = 0; i < 5; i++) {
+            const bundle = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 1.3, 10), strawMat);
+            bundle.rotation.z = Math.PI / 2;
+            bundle.rotation.y = i * 0.4;
+            bundle.position.set((i % 2) * 0.5, 0.35 + Math.floor(i / 2) * 0.45, (i - 2) * 0.35);
+            strawGroup.add(bundle);
+        }
+        const strawHitbox = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 2.2), new THREE.MeshBasicMaterial({ visible: false }));
+        strawHitbox.position.set(4.6, 0.75, 3.2);
+        scene.add(strawHitbox);
+        registerInteractive(strawHitbox, '🌾 חפש בתוך אלומות התבן (רמז ב׳)', () => {
+            sfx.playClick();
+            addClue('r1_straw', 'חדר 1: מחנה הלבנים', 'פקודת התבן של פרעה', 'בין אלומות הקש מוסתר לוח חרס: "תבן אין ניתן לעבדיכם" – קשורים יחד ב-4 אגודות.');
+            openModal('🌾', 'אלומות התבן והקש', 'ממצא מחנה העבודה', `
+                <p>פרעה ציווה: <em>"לא תאסיפון לתת תבן לעם ללבון הלבנים כתמול שלשום, הם ילכו וקוששו להם תבן"</em>.</p>
+                <div class="bg-amber-950/70 border border-amber-500/50 rounded-xl p-4 text-amber-200">
+                    <p class="font-bold text-amber-400 mb-1">לוח חרס מוסתר בקש:</p>
+                    <p>"נותרו רק <span class="text-2xl font-black text-amber-300">4</span> אלומות תבן אחרונות במחסן פיתום."</p>
+                </div>
+                <p class="text-sm text-amber-300/80">💡 הספרה השנייה בקוד השער היא <strong>4</strong>.</p>
+            `);
+        });
+
+        // 3. Taskmaster's Pedestal & Scroll (שולחן הנוגש ומגילת הערים)
+        const table1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.0), darkWoodMat);
+        table1.position.set(0, 0.5, 0.5);
+        scene.add(table1);
+        const scroll1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xf2dcb3 }));
+        scroll1.rotation.z = Math.PI / 2;
+        scroll1.rotation.y = 0.3;
+        scroll1.position.set(0, 1.12, 0.5);
+        scene.add(scroll1);
+        registerInteractive(scroll1, '📜 קרא את מגילת הנוגש (רמז ג׳)', () => {
+            sfx.playClick();
+            addClue('r1_cities', 'חדר 1: מחנה הלבנים', 'ערי המסכנות', 'במגילה כתוב: "ויבן ערי מסכנות לפרעה את פיתום ואת רעמסס" – 2 ערי מסכנות גדולות.');
+            openModal('📜', 'מגילת הנוגש המצרי', 'רשימת הבנייה המלכותית', `
+                <p>על השולחן מונחת מגילת פפירוס עם חותמת בית פרעה:</p>
+                <div class="bg-amber-950/70 border border-amber-500/50 rounded-xl p-4 text-amber-200">
+                    <p class="italic mb-2">"וישימו עליו שרי מסים למען ענותו בסבלותם, ויבן ערי מסכנות לפרעה..."</p>
+                    <p class="font-bold text-amber-300">מספר ערי המסכנות שנבנו: <span class="text-2xl font-black">2</span> (פיתום ורעמסס).</p>
+                </div>
+                <p class="text-sm text-amber-300/80">💡 הספרה השלישית בקוד השער היא <strong>2</strong>. (הקוד המלא משמאל לימין: 7 - 4 - 2)</p>
+            `);
+        });
+
+        /**
+         * ----------------------------------------------------------------------------
+         * BUILD ROOM 2: היכל הנילוס והיאור (Z from -6 to -24, X from -8 to +8)
+         * ----------------------------------------------------------------------------
+         */
+        // Floor & Ceiling
+        addWall(0, -0.25, -15, 16, 0.5, 18, floorMat, false);
+        addWall(0, 5.75, -15, 16, 0.5, 18, hieroMat, false);
+        // Side walls
+        addWall(-8, 2.75, -15, 0.6, 6, 18, hieroMat);
+        addWall(8, 2.75, -15, 0.6, 6, 18, hieroMat);
+        // North Divider Wall to Room 3 (Opening X: -1.6 to +1.6 at Z = -24)
+        addWall(-4.8, 2.75, -24, 6.4, 6, 0.8, hieroMat);
+        addWall(4.8, 2.75, -24, 6.4, 6, 0.8, hieroMat);
+        addWall(0, 4.6, -24, 3.2, 2.3, 0.8, hieroMat);
+
+        addTorch(-7.4, 3.0, -10, 0x4cc9f0, 1.5);
+        addTorch(7.4, 3.0, -10, 0x4cc9f0, 1.5);
+        addTorch(-7.4, 3.0, -20, 0xff9f1c, 1.6);
+        addTorch(7.4, 3.0, -20, 0xff9f1c, 1.6);
+
+        // Nile Water Channel running across Room 2 (with stone bridge in middle)
+        const waterMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(15.4, 4.2),
+            new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.2, metalness: 0.3 })
+        );
+        waterMesh.rotation.x = -Math.PI / 2;
+        waterMesh.position.set(0, 0.03, -13.5);
+        scene.add(waterMesh);
+
+        // Stone bridge over the Nile stream
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 4.4), floorMat);
+        bridge.position.set(0, 0.12, -13.5);
+        scene.add(bridge);
+
+        // Papyrus Reeds along the river banks
+        const reedMat = new THREE.MeshStandardMaterial({ color: 0x3b7a3a, roughness: 0.7 });
+        const reedPositions = [
+            [-5.5, -12.0], [-5.2, -14.8], [-3.5, -11.8], [-6.2, -13.5],
+            [3.8, -12.2], [5.4, -14.5], [6.0, -12.0], [4.5, -15.0]
+        ];
+        reedPositions.forEach(([rx, rz]) => {
+            for (let k = 0; k < 5; k++) {
+                const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.6 + Math.random() * 0.6, 6), reedMat);
+                stalk.position.set(rx + (Math.random() - 0.5) * 0.6, 0.8, rz + (Math.random() - 0.5) * 0.6);
+                stalk.rotation.z = (Math.random() - 0.5) * 0.15;
+                scene.add(stalk);
+            }
+        });
+
+        // Moses' Papyrus Basket (תיבת משה) hidden among reeds on the left bank
+        const basketGroup = new THREE.Group();
+        basketGroup.position.set(-4.6, 0.22, -13.2);
+        scene.add(basketGroup);
+        const basketBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.4, 0.45, 14),
+            new THREE.MeshStandardMaterial({ color: 0xc9963e, roughness: 0.85 })
+        );
+        basketBody.scale.set(1.3, 1, 0.85);
+        basketGroup.add(basketBody);
+        const blanket = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 12, 12),
+            new THREE.MeshStandardMaterial({ color: 0xf4f1de })
+        );
+        blanket.position.set(0, 0.15, 0);
+        basketGroup.add(blanket);
+
+        registerInteractive(basketBody, '🧺 בדוק את תיבת הגומא שעל פני היאור', () => {
+            sfx.playClick();
+            addClue('r2_basket', 'חדר 2: היכל היאור', 'סוד תיבת הגומא', 'סדר ההצלה ביאור: 1. מי היאור (🌊) -> 2. תיבת הגומא (🧺) -> 3. הצלת הילד משה (👶).');
+            openModal('🧺', 'תיבת הגומא בין קני הסוף', 'ממצא היכל היאור', `
+                <p><em>"ותקח לו תיבת גומא ותחמרה בחמר ובזפת, ותשם בה את הילד ותשם בסוף על שפת היאור."</em></p>
+                <div class="bg-cyan-950/70 border border-cyan-400/50 rounded-xl p-4 text-cyan-100 space-y-2">
+                    <p class="font-bold text-amber-300">כתובת חרוטה על דופן התיבה:</p>
+                    <p>כדי לפתוח את שער המקדש, סובבו את <strong>שלושת העמודים</strong> שבהמשך האולם לפי סדר ההצלה (מימין לשמאל):</p>
+                    <div class="flex items-center justify-center gap-4 text-2xl font-bold py-2 bg-black/40 rounded-lg">
+                        <span>1️⃣ 🌊 מי היאור</span>
+                        <span>⬅️</span>
+                        <span>2️⃣ 🧺 תיבת גומא</span>
+                        <span>⬅️</span>
+                        <span>3️⃣ 👶 הילד משה</span>
+                    </div>
+                </div>
+                <p class="text-sm text-amber-300/80">💡 לחצו על כל אחד משלושת העמודים שלפני השער כדי לסובב אותו לסמל המתאים!</p>
+            `);
+        });
+
+        // 3 Rotating Egyptian Pillars in Room 2 (Right to Left: Pillar 0 at X=+3.2, Pillar 1 at X=0, Pillar 2 at X=-3.2)
+        const pillarMeshes = [];
+        const pillarXPositions = [3.2, 0, -3.2]; // Right to Left in Hebrew reading order!
+        pillarXPositions.forEach((px, idx) => {
+            const pGroup = new THREE.Group();
+            pGroup.position.set(px, 0, -19.5);
+            scene.add(pGroup);
+
+            // Base & Top
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), goldMat);
+            base.position.y = 0.25;
+            pGroup.add(base);
+
+            const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), goldMat);
+            top.position.y = 3.75;
+            pGroup.add(top);
+
+            // Rotating Symbol Drum
+            const initialSym = PILLAR_OPTIONS[gameState.pillars[idx]].symbol;
+            const symTex = createPillarSymbolTexture(initialSym);
+            const drumMat = new THREE.MeshStandardMaterial({ map: symTex, roughness: 0.5 });
+            const drum = new THREE.Mesh(new THREE.BoxGeometry(1.25, 3.0, 1.25), drumMat);
+            drum.position.y = 2.0;
+            pGroup.add(drum);
+            pillarMeshes.push(drum);
+
+            colliders.push(new THREE.Box3().setFromObject(base));
+
+            const posNames = ['עמוד ימני (ראשון)', 'עמוד אמצעי (שני)', 'עמוד שמאלי (שלישי)'];
+            registerInteractive(drum, `🗿 סובב ${posNames[idx]} (נוכחי: ${PILLAR_OPTIONS[gameState.pillars[idx]].name})`, () => {
+                if (gameState.solvedRooms[2]) {
+                    showToast('העמודים כבר נעולים במקומם הנכון והשער פתוח!');
+                    return;
+                }
+                sfx.playStoneSlide();
+                gameState.pillars[idx] = (gameState.pillars[idx] + 1) % PILLAR_OPTIONS.length;
+                const currentOpt = PILLAR_OPTIONS[gameState.pillars[idx]];
+                drum.material.map = createPillarSymbolTexture(currentOpt.symbol);
+                drum.material.needsUpdate = true;
+                drum.rotation.y += Math.PI / 2;
+
+                // Update tooltip immediately
+                drum.userData.label = `🗿 סובב ${posNames[idx]} (נוכחי: ${currentOpt.name})`;
+                document.getElementById('tooltip-text').textContent = drum.userData.label;
+
+                checkRoom2Solution();
+            });
+        });
+
+        // Door 2 (Connects Room 2 to Room 3 at Z = -24)
+        const door2Pivot = new THREE.Group();
+        door2Pivot.position.set(-1.55, 0, -24);
+        scene.add(door2Pivot);
+        const door2Mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(3.1, 3.4, 0.4),
+            new THREE.MeshStandardMaterial({ color: 0x1d4e5f, metalness: 0.4, roughness: 0.5 })
+        );
+        door2Mesh.position.set(1.55, 1.7, 0);
+        door2Pivot.add(door2Mesh);
+
+        const door2Collider = new THREE.Box3(
+            new THREE.Vector3(-1.6, 0, -24.4),
+            new THREE.Vector3(1.6, 3.4, -23.6)
+        );
+        colliders.push(door2Collider);
+
+        registerInteractive(door2Mesh, '🔒 שער היכל היאור (סובב את 3 העמודים לרצף הנכון)', () => {
+            sfx.playClick();
+            showToast('כדי לפתוח שער זה, סובב את שלושת העמודים: מי היאור 🌊 -> תיבת גומא 🧺 -> ילד 👶');
+        });
+
+        function checkRoom2Solution() {
+            // Correct sequence: Pillar 0 (Right) = 0 (🌊), Pillar 1 (Mid) = 1 (🧺), Pillar 2 (Left) = 2 (👶)
+            if (gameState.pillars[0] === 0 && gameState.pillars[1] === 1 && gameState.pillars[2] === 2) {
+                gameState.solvedRooms[2] = true;
+                sfx.playSuccess();
+                showToast('✨ רצף היאור הושלם! שער מקדש פרעה נפתח!');
+                // Remove collision so player can walk into Room 3
+                const idx = colliders.indexOf(door2Collider);
+                if (idx > -1) colliders.splice(idx, 1);
+            }
+        }
+
+        /**
+         * ----------------------------------------------------------------------------
+         * BUILD ROOM 3: מקדש פרעה ושער הגאולה (Z from -24 to -42, X from -9 to +9)
+         * ----------------------------------------------------------------------------
+         */
+        addWall(0, -0.25, -33, 18, 0.5, 18, floorMat, false);
+        addWall(0, 6.25, -33, 18, 0.5, 18, hieroMat, false);
+        addWall(-9, 3.0, -33, 0.6, 6.5, 18, hieroMat);
+        addWall(9, 3.0, -33, 0.6, 6.5, 18, hieroMat);
+        // Final Exodus North Wall at Z = -42
+        addWall(-5.2, 3.0, -42, 7.6, 6.5, 0.9, hieroMat);
+        addWall(5.2, 3.0, -42, 7.6, 6.5, 0.9, hieroMat);
+        addWall(0, 5.0, -42, 2.8, 2.5, 0.9, hieroMat);
+
+        addTorch(-8.4, 3.2, -28, 0xffaa00, 1.8);
+        addTorch(8.4, 3.2, -28, 0xffaa00, 1.8);
+        addTorch(-8.4, 3.2, -38, 0xff5500, 1.8);
+        addTorch(8.4, 3.2, -38, 0xff5500, 1.8);
+
+        // Burning Bush Altar (הסנה הבוער) on Left side of Room 3
+        const bushAltar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.8, 12), wallMat);
+        bushAltar.position.set(-5.2, 0.4, -32);
+        scene.add(bushAltar);
+        const bushLeaves = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.95, 1),
+            new THREE.MeshStandardMaterial({ color: 0x2d5a27, emissive: 0xd94e1f, emissiveIntensity: 0.45 })
+        );
+        bushLeaves.position.set(-5.2, 1.35, -32);
+        scene.add(bushLeaves);
+        addTorch(-5.2, 1.8, -32, 0xff6b00, 2.2);
+
+        registerInteractive(bushLeaves, '🔥 התבונן בסנה הבוער ואיננו אוכל (רמז גאולה)', () => {
+            sfx.playClick();
+            addClue('r3_bush', 'חדר 3: מקדש פרעה', 'חזון הסנה הבוער', 'סדר הגאולה על שער היציאה (מימין לשמאל): 1. טיט העבדות (🧱) -> 2. הסנה הבוער (🔥) -> 3. מטה האלוהים (🐍) -> 4. יציאה לחירות (🕊️).');
+            openModal('🔥', 'הסנה הבוער ואיננו אוכל', 'התגלות בהר חורב', `
+                <p><em>"וירא והנה הסנה בוער באש והסנה איננו אוכל... ויאמר: ראה ראיתי את עני עמי אשר במצרים, וארד להצילו מיד מצרים."</em></p>
+                <div class="bg-amber-950/80 border border-amber-400/60 rounded-xl p-4 text-amber-100 space-y-2">
+                    <p class="font-bold text-amber-300">סדר חותמות הגאולה לפתיחת שער היציאה (מימין לשמאל):</p>
+                    <ol class="list-decimal list-inside space-y-1 text-amber-200 font-bold">
+                        <li>🧱 <strong>טיט:</strong> זיכרון השיעבוד במצרים</li>
+                        <li>🔥 <strong>סנה:</strong> התגלות ה׳ למשה</li>
+                        <li>🐍 <strong>מטה:</strong> האותות והמופתים לפני פרעה</li>
+                        <li>🕊️ <strong>חירות:</strong> היציאה מעבדות לחירות</li>
+                    </ol>
+                </div>
+            `);
+        });
+
+        // Pharaoh's Golden Throne & Tablet on Right side of Room 3
+        const throneBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.2), goldMat);
+        throneBase.position.set(5.2, 0.25, -32);
+        scene.add(throneBase);
+        const throneSeat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 1.2), goldMat);
+        throneSeat.position.set(5.2, 1.1, -32.3);
+        scene.add(throneSeat);
+        registerInteractive(throneSeat, '👑 בחן את כס פרעה (כתובת מלכותית)', () => {
+            sfx.playClick();
+            addClue('r3_throne', 'חדר 3: מקדש פרעה', 'כתובת כס פרעה', 'פרעה הקשה את לבו מפני המטה שהפך לנחש, אך לבסוף נאלץ לשלח את העם לחירות.');
+            openModal('👑', 'כס מלכות פרעה', 'ארמון מלך מצרים', `
+                <p>כס הזהב המפואר של פרעה נותר ריק. על משענת הכס חקוקים דבריו:</p>
+                <div class="bg-stone-900/90 border border-amber-500/40 rounded-xl p-4 text-amber-200">
+                    <p>"מי ה׳ אשר אשמע בקולו לשלח את ישראל? לא ידעתי את ה׳ וגם את ישראל לא אשלח!"</p>
+                    <p class="mt-2 text-sm text-amber-400">רק לאחר שהמטה (🐍) הכה במצרים, נפתח השער אל החירות (🕊️).</p>
+                </div>
+            `);
+        });
+
+        // Final Exodus Gate (שער הגאולה הגדול at Z = -42)
+        const door3Pivot = new THREE.Group();
+        door3Pivot.position.set(-1.4, 0, -42);
+        scene.add(door3Pivot);
+        const door3Mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(2.8, 3.8, 0.45),
+            goldMat
+        );
+        door3Mesh.position.set(1.4, 1.9, 0);
+        door3Pivot.add(door3Mesh);
+
+        // Bright Desert Freedom Light beyond Door 3
+        const freedomLight = new THREE.PointLight(0xfff3b0, 3.5, 20);
+        freedomLight.position.set(0, 2.5, -45);
+        scene.add(freedomLight);
+
+        const door3Collider = new THREE.Box3(
+            new THREE.Vector3(-1.5, 0, -42.5),
+            new THREE.Vector3(1.5, 3.8, -41.5)
+        );
+        colliders.push(door3Collider);
+
+        registerInteractive(door3Mesh, '🚪 שער היציאה לחירות (לחץ להזנת חותמות הגאולה)', openRoom3LockModal);
+
+        // Floating Golden Dust Particles across all rooms
+        const particleCount = 350;
+        const pGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            pPos[i * 3] = (Math.random() - 0.5) * 16;
+            pPos[i * 3 + 1] = Math.random() * 5.2;
+            pPos[i * 3 + 2] = 8 - Math.random() * 48;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const pMat = new THREE.PointsMaterial({ color: 0xffd97d, size: 0.06, transparent: true, opacity: 0.65 });
+        const dustParticles = new THREE.Points(pGeo, pMat);
+        scene.add(dustParticles);
+
+        /**
+         * ============================================================================
+         * 5. PUZZLE MODALS & UI INTERACTIONS
+         * ============================================================================
+         */
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalTitle = document.getElementById('modal-title');
+        const modalSubtitle = document.getElementById('modal-subtitle');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalBody = document.getElementById('modal-body');
+
+        function openModal(icon, title, subtitle, htmlContent) {
+            gameState.isModalOpen = true;
+            modalIcon.textContent = icon;
+            modalTitle.textContent = title;
+            modalSubtitle.textContent = subtitle;
+            modalBody.innerHTML = htmlContent;
+            modalOverlay.classList.remove('hidden');
+            modalOverlay.classList.add('flex');
+        }
+
+        function closeModal() {
+            gameState.isModalOpen = false;
+            modalOverlay.classList.add('hidden');
+            modalOverlay.classList.remove('flex');
+        }
+
+        document.getElementById('modal-close').addEventListener('click', () => {
+            sfx.playClick();
+            closeModal();
+        });
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+
+        // Room 1 Lock Modal (3-digit keypad: 7 - 4 - 2)
+        function openRoom1LockModal() {
+            if (gameState.solvedRooms[1]) {
+                showToast('השער כבר פתוח! צעדו קדימה אל היכל היאור.');
+                return;
+            }
+            sfx.playClick();
+            let digits = [0, 0, 0];
+
+            openModal('🔐', 'מנעול שער מחנה הלבנים', 'חדר 1 • הזינו את הקוד בן 3 הספרות', `
+                <p class="text-sm text-amber-200/90">אספו את שלושת הרמזים בחדר (הלבנים, התבן ומגילת הנוגש) והזינו את הקוד מימין לשמאל או משמאל לימין לפי ההוראות:</p>
+                <div class="text-center text-xs text-amber-400 font-bold">סדר הספרות: [לבנים] - [תבן] - [ערי מסכנות]</div>
+                <div dir="ltr" class="flex justify-center gap-4 my-4">
+                    ${[0, 1, 2].map(i => `
+                        <div class="flex flex-col items-center gap-2 bg-black/50 p-3 rounded-xl border border-amber-500/40">
+                            <button type="button" class="dial-up stone-btn w-12 h-10 rounded-lg font-bold text-lg" data-idx="${i}">▲</button>
+                            <div id="r1-digit-${i}" class="text-4xl font-black text-amber-300 w-12 text-center">0</div>
+                            <button type="button" class="dial-down stone-btn w-12 h-10 rounded-lg font-bold text-lg" data-idx="${i}">▼</button>
+                        </div>
+                    `).join('')}
+                </div>
+                <div id="r1-feedback" class="text-center text-sm font-bold h-5 text-red-400"></div>
+                <div class="flex justify-center pt-2">
+                    <button id="r1-submit" class="gold-btn px-8 py-3 rounded-xl text-lg cursor-pointer">פתח את השער 🗝️</button>
+                </div>
+            `);
+
+            modalBody.querySelectorAll('.dial-up').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfx.playClick();
+                    const i = parseInt(btn.dataset.idx);
+                    digits[i] = (digits[i] + 1) % 10;
+                    document.getElementById(`r1-digit-${i}`).textContent = digits[i];
+                });
+            });
+            modalBody.querySelectorAll('.dial-down').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfx.playClick();
+                    const i = parseInt(btn.dataset.idx);
+                    digits[i] = (digits[i] + 9) % 10;
+                    document.getElementById(`r1-digit-${i}`).textContent = digits[i];
+                });
+            });
+            document.getElementById('r1-submit').addEventListener('click', () => {
+                if (digits[0] === 7 && digits[1] === 4 && digits[2] === 2) {
+                    gameState.solvedRooms[1] = true;
+                    sfx.playSuccess();
+                    const idx = colliders.indexOf(door1Collider);
+                    if (idx > -1) colliders.splice(idx, 1);
+                    closeModal();
+                    showToast('🎉 הקוד נכון (742)! שער מחנה הלבנים נפתח אל היכל היאור!');
+                } else {
+                    sfx.playError();
+                    document.getElementById('r1-feedback').textContent = 'הקוד שגוי! בדקו שוב את הלבנים, התבן והמגילה בחדר.';
+                }
+            });
+        }
+
+        // Room 3 Final Lock Modal (4-symbol sequence: 🧱 -> 🔥 -> 🐍 -> 🕊️)
+        function openRoom3LockModal() {
+            if (gameState.solvedRooms[3]) {
+                showToast('שער הגאולה פתוח! צעדו החוצה אל האור!');
+                return;
+            }
+            sfx.playClick();
+
+            openModal('🚪', 'חותם שער היציאה לחירות', 'חדר 3 • סדרו את ארבעת שלבי הגאולה', `
+                <p class="text-sm text-amber-200">בחרו את הסמל הנכון בכל משבצת לפי סדר ההתרחשות (מימין לשמאל, שלב 1 עד 4):</p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
+                    ${[0, 1, 2, 3].map(i => `
+                        <div class="bg-black/50 border border-amber-500/40 rounded-xl p-3 flex flex-col items-center gap-2">
+                            <span class="text-xs text-amber-400 font-bold">שלב ${i + 1}</span>
+                            <div id="r3-sym-${i}" class="text-4xl py-1">${TEMPLE_OPTIONS[gameState.templeGlyphs[i]].symbol}</div>
+                            <div id="r3-lbl-${i}" class="text-xs font-bold text-amber-200">${TEMPLE_OPTIONS[gameState.templeGlyphs[i]].label}</div>
+                            <button type="button" class="r3-cycle stone-btn w-full py-1.5 rounded-lg text-xs font-bold" data-idx="${i}">החלף סמל 🔄</button>
+                        </div>
+                    `).join('')}
+                </div>
+                <div id="r3-feedback" class="text-center text-sm font-bold h-5 text-red-400"></div>
+                <div class="flex justify-center pt-2">
+                    <button id="r3-submit" class="gold-btn px-8 py-3 rounded-xl text-lg cursor-pointer">פרוץ את שער הגאולה ✨</button>
+                </div>
+            `);
+
+            modalBody.querySelectorAll('.r3-cycle').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfx.playClick();
+                    const i = parseInt(btn.dataset.idx);
+                    gameState.templeGlyphs[i] = (gameState.templeGlyphs[i] + 1) % TEMPLE_OPTIONS.length;
+                    const opt = TEMPLE_OPTIONS[gameState.templeGlyphs[i]];
+                    document.getElementById(`r3-sym-${i}`).textContent = opt.symbol;
+                    document.getElementById(`r3-lbl-${i}`).textContent = opt.label;
+                });
+            });
+
+            document.getElementById('r3-submit').addEventListener('click', () => {
+                // Correct indices in TEMPLE_OPTIONS: 0:🔥(סנה), 1:🐍(מטה), 2:🧱(טיט), 3:🕊️(חירות)
+                // Sequence: [2 (טיט), 0 (סנה), 1 (מטה), 3 (חירות)]
+                const g = gameState.templeGlyphs;
+                if (g[0] === 2 && g[1] === 0 && g[2] === 1 && g[3] === 3) {
+                    gameState.solvedRooms[3] = true;
+                    sfx.playSuccess();
+                    const idx = colliders.indexOf(door3Collider);
+                    if (idx > -1) colliders.splice(idx, 1);
+                    closeModal();
+                    showToast('🕊️ שער היציאה נפתח לרווחה! צאו אל החירות!');
+                    setTimeout(() => {
+                        triggerVictory();
+                    }, 2200);
+                } else {
+                    sfx.playError();
+                    document.getElementById('r3-feedback').textContent = 'החותם לא נפתח. בדקו את הרמז בסנה הבוער!';
+                }
+            });
+        }
+
+        // Clue Journal Button
+        document.getElementById('btn-journal').addEventListener('click', () => {
+            sfx.playClick();
+            if (gameState.discoveredClues.length === 0) {
+                openModal('📜', 'יומן הרמזים שלך', 'טרם נאספו רמזים', `
+                    <p class="text-amber-200/85">הסתובבו בחדר והקליקו על חפצים (לבנים, תבן, מגילות, תיבת גומא ועוד) כדי לאסוף רמזים לפתרון החידות.</p>
+                `);
+                return;
+            }
+            const listHtml = gameState.discoveredClues.map(c => `
+                <div class="bg-black/45 border border-amber-500/35 rounded-xl p-3.5 space-y-1">
+                    <div class="text-xs text-amber-400 font-bold">${c.roomTitle}</div>
+                    <div class="font-bold text-amber-100">${c.title}</div>
+                    <p class="text-sm text-amber-200/90">${c.text}</p>
+                </div>
+            `).join('');
+            openModal('📜', 'יומן הרמזים שנאספו', `${gameState.discoveredClues.length} ממצאים מתועדים`, `<div class="space-y-3">${listHtml}</div>`);
+        });
+
+        // Help Button
+        document.getElementById('btn-help').addEventListener('click', () => {
+            sfx.playClick();
+            openModal('🧭', 'הוראות משחק ושליטה', 'איך משחקים בחדר הבריחה התלת-מימדי', `
+                <ul class="space-y-2.5 text-amber-100">
+                    <li><strong>🚶 תנועה בחדרים:</strong> השתמשו במקשי <span class="text-amber-300 font-bold">W A S D</span> או <span class="text-amber-300 font-bold">מקשי החצים</span> (או בכפתורי החצים שעל המסך).</li>
+                    <li><strong>👀 סיבוב המצלמה:</strong> לחצו וגררו עם העכבר (או החליקו באצבע) לכל כיוון כדי להביט סביב.</li>
+                    <li><strong>🔍 חקירה ואינטראקציה:</strong> כוונו את הצלב שבמרכז המסך לעבר חפץ מעניין – כשהצלב מאיר בזהב, לחצו עליו (קליק קצר) כדי לבדוק אותו או לפתור חידה.</li>
+                    <li><strong>🚪 מעבר בין חדרים:</strong> לכל חדר חידה משלו. פתרון החידה פותח את השער לחדר הבא!</li>
+                </ul>
+            `);
+        });
+
+        // Audio Toggle
+        document.getElementById('btn-audio').addEventListener('click', (e) => {
+            sfx.init();
+            const isMuted = sfx.toggleMute();
+            e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        // Start Game
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            sfx.init();
+            sfx.playSuccess();
+            gameState.started = true;
+            gameState.startTime = Date.now();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('hud-top').classList.remove('hidden');
+            document.getElementById('hud-bottom').classList.remove('hidden');
+            showToast('ברוכים הבאים למחנה הלבנים! חקרו את החדר כדי למצוא את קוד השער.');
+        });
+
+        function triggerVictory() {
+            const elapsedSec = Math.floor((Date.now() - gameState.startTime) / 1000);
+            const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+            const secs = String(elapsedSec % 60).padStart(2, '0');
+            document.getElementById('final-time').textContent = `${mins}:${secs}`;
+            document.getElementById('final-clues').textContent = gameState.discoveredClues.length;
+            const vic = document.getElementById('victory-screen');
+            vic.classList.remove('hidden');
+            vic.classList.add('flex');
+        }
+
+        /**
+         * ============================================================================
+         * 6. FIRST-PERSON NAVIGATION (SMOOTH DRAG-LOOK + KEYBOARD + TOUCH D-PAD)
+         * ============================================================================
+         */
+        let yaw = 0;   // Looking straight North (-Z)
+        let pitch = 0;
+        let isDragging = false;
+        let dragDistance = 0;
+        let prevPointer = { x: 0, y: 0 };
+
+        const keys = { forward: false, backward: false, left: false, right: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (gameState.isModalOpen) {
+                if (e.key === 'Escape') closeModal();
+                return;
+            }
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') keys.forward = true;
+            if (k === 's' || e.key === 'ArrowDown') keys.backward = true;
+            if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+            if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') keys.forward = false;
+            if (k === 's' || e.key === 'ArrowDown') keys.backward = false;
+            if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+            if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+        });
+
+        // On-screen D-Pad buttons
+        document.querySelectorAll('.move-btn').forEach(btn => {
+            const dir = btn.dataset.move;
+            const startMove = (e) => { e.preventDefault(); keys[dir] = true; };
+            const endMove = (e) => { e.preventDefault(); keys[dir] = false; };
+            btn.addEventListener('mousedown', startMove);
+            btn.addEventListener('mouseup', endMove);
+            btn.addEventListener('mouseleave', endMove);
+            btn.addEventListener('touchstart', startMove, { passive: false });
+            btn.addEventListener('touchend', endMove);
+        });
+
+        // Mouse & Touch Look + Click Raycast
+        const raycaster = new THREE.Raycaster();
+        raycaster.far = 7.5;
+        let hoveredObject = null;
+
+        function onPointerDown(clientX, clientY) {
+            if (!gameState.started || gameState.isModalOpen) return;
+            isDragging = true;
+            dragDistance = 0;
+            prevPointer = { x: clientX, y: clientY };
+        }
+
+        function onPointerMove(clientX, clientY) {
+            if (!gameState.started || gameState.isModalOpen) return;
+            if (isDragging) {
+                const dx = clientX - prevPointer.x;
+                const dy = clientY - prevPointer.y;
+                dragDistance += Math.hypot(dx, dy);
+                prevPointer = { x: clientX, y: clientY };
+
+                yaw -= dx * 0.0042;
+                pitch -= dy * 0.0035;
+                pitch = Math.max(-Math.PI / 2.6, Math.min(Math.PI / 2.6, pitch));
+            }
+        }
+
+        function onPointerUp() {
+            if (!gameState.started || gameState.isModalOpen) {
+                isDragging = false;
+                return;
+            }
+            // Treat as a click if pointer barely moved
+            if (isDragging && dragDistance < 8 && hoveredObject) {
+                hoveredObject.userData.onInteract();
+            }
+            isDragging = false;
+        }
+
+        container.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', onPointerUp);
+
+        container.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1) {
+                onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        window.addEventListener('touchend', onPointerUp);
+
+        // Collision check helper
+        function canMoveTo(newPos) {
+            const playerBox = new THREE.Box3(
+                new THREE.Vector3(newPos.x - 0.45, 0.2, newPos.z - 0.45),
+                new THREE.Vector3(newPos.x + 0.45, 1.8, newPos.z + 0.45)
+            );
+            for (let i = 0; i < colliders.length; i++) {
+                if (playerBox.intersectsBox(colliders[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Room Location Updater
+        function updateCurrentRoomHUD() {
+            const z = camera.position.z;
+            let roomNum = 1;
+            if (z < -24) roomNum = 3;
+            else if (z < -6) roomNum = 2;
+
+            if (roomNum !== gameState.currentRoom) {
+                gameState.currentRoom = roomNum;
+                const badge = document.getElementById('room-badge');
+                const title = document.getElementById('room-title');
+                if (roomNum === 1) {
+                    badge.textContent = "א'";
+                    title.textContent = "חדר 1: מחנה הלבנים - פיתום ורעמסס";
+                } else if (roomNum === 2) {
+                    badge.textContent = "ב'";
+                    title.textContent = "חדר 2: היכל היאור ותיבת הגומא";
+                    showToast('נכנסתם להיכל היאור! חקרו את תיבת הגומא ואת שלושת העמודים.');
+                } else if (roomNum === 3) {
+                    badge.textContent = "ג'";
+                    title.textContent = "חדר 3: מקדש פרעה ושער הגאולה";
+                    showToast('הגעתם למקדש פרעה! פענחו את הסנה הבוער כדי לפתוח את שער היציאה.');
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. MAIN ANIMATION LOOP & RESIZE HANDLING
+         * ============================================================================
+         */
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        const crosshairEl = document.getElementById('crosshair');
+        const tooltipEl = document.getElementById('hover-tooltip');
+        const tooltipTextEl = document.getElementById('tooltip-text');
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Apply camera rotation (YXZ order prevents roll)
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+
+            // Player Movement
+            if (gameState.started && !gameState.isModalOpen) {
+                const moveSpeed = 5.4 * dt;
+                const forwardVec = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+                const moveDelta = new THREE.Vector3();
+
+                if (keys.forward) moveDelta.add(forwardVec);
+                if (keys.backward) moveDelta.sub(forwardVec);
+                if (keys.right) moveDelta.add(rightVec);
+                if (keys.left) moveDelta.sub(rightVec);
+
+                if (moveDelta.lengthSq() > 0) {
+                    moveDelta.normalize().multiplyScalar(moveSpeed);
+                    const nextX = camera.position.clone();
+                    nextX.x += moveDelta.x;
+                    if (canMoveTo(nextX)) camera.position.x = nextX.x;
+
+                    const nextZ = camera.position.clone();
+                    nextZ.z += moveDelta.z;
+                    if (canMoveTo(nextZ)) camera.position.z = nextZ.z;
+
+                    // Subtle head bobbing while walking
+                    camera.position.y = 1.75 + Math.sin(elapsed * 10) * 0.04;
+                } else {
+                    camera.position.y += (1.75 - camera.position.y) * 0.15;
+                }
+
+                updateCurrentRoomHUD();
+
+                // Center-screen Raycast for Interactive Objects
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+                const hits = raycaster.intersectObjects(interactables, false);
+                if (hits.length > 0) {
+                    hoveredObject = hits[0].object;
+                    crosshairEl.classList.add('active');
+                    tooltipTextEl.textContent = hoveredObject.userData.label;
+                    tooltipEl.classList.remove('hidden');
+                } else {
+                    hoveredObject = null;
+                    crosshairEl.classList.remove('active');
+                    tooltipEl.classList.add('hidden');
+                }
+            }
+
+            // Smooth 3D Door Opening Animations
+            if (gameState.solvedRooms[1] && door1Pivot.rotation.y > -Math.PI * 0.48) {
+                door1Pivot.rotation.y -= dt * 1.4;
+            }
+            if (gameState.solvedRooms[2] && door2Pivot.rotation.y > -Math.PI * 0.48) {
+                door2Pivot.rotation.y -= dt * 1.4;
+            }
+            if (gameState.solvedRooms[3] && door3Pivot.rotation.y > -Math.PI * 0.48) {
+                door3Pivot.rotation.y -= dt * 1.4;
+            }
+
+            // Torch Flicker & Water Animation
+            torchLights.forEach(t => {
+                const flicker = Math.sin(elapsed * 12 + t.phase) * 0.15 + Math.cos(elapsed * 19 + t.phase) * 0.1;
+                t.light.intensity = 1.5 + flicker;
+                t.flame.scale.y = 1 + flicker * 0.6;
+            });
+            waterTex.offset.x = elapsed * 0.08;
+            dustParticles.rotation.y = elapsed * 0.015;
+
+            renderer.render(scene, camera);
+        }
+
+        window.__start = function () {
+            animate();
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

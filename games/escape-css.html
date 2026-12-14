@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>אקדמיית ה-CSS 3D: 3 עולמות ו-12 חדרי בריחה</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Rubik for Hebrew & Fira Code for CSS -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Rubik', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #030712;
+            color: #f1f5f9;
+            user-select: none;
+        }
+        code, pre, textarea, input[type="text"], .code-font {
+            font-family: 'Fira Code', monospace;
+            direction: ltr;
+            text-align: left;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #38bdf8;
+            border-radius: 9999px;
+        }
+        .glass-panel {
+            background: rgba(9, 14, 28, 0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+        }
+        .cyber-glow {
+            text-shadow: 0 0 16px rgba(56, 189, 248, 0.75);
+        }
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1e293b;
+            height: 8px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container" class="absolute inset-0 z-0"></div>
+
+    <!-- Top Navigation & World HUD -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Left/Start: World & Room Info -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span id="world-indicator-dot" class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
+                <div>
+                    <div id="hud-world-title" class="text-xs font-bold text-cyan-400">עולם 1: מעבדת הסייבר והריווח</div>
+                    <div id="hud-room-title" class="text-sm sm:text-base font-extrabold text-white">חדר 1.1: הגשר המרחף</div>
+                </div>
+            </div>
+            <div class="h-7 w-px bg-slate-700 mx-1"></div>
+            <div class="text-xs">
+                <div class="text-slate-400">התקדמות כוללת</div>
+                <div class="font-bold text-emerald-400 text-sm"><span id="total-solved-count">0</span> / 12 חדרים</div>
+            </div>
+        </div>
+
+        <!-- Center/End: Action & World Map Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button onclick="openWorldMap()" class="glass-panel hover:bg-cyan-950/90 border border-cyan-400/50 text-cyan-200 text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition">
+                <span>🗺️ מפת עולמות וחדרים</span>
+            </button>
+            <button onclick="toggleTerminal()" id="btn-toggle-term" class="glass-panel hover:bg-indigo-950/90 border border-indigo-400/50 text-indigo-200 text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 transition">
+                <span>💻 מסוף לימוד וקוד</span>
+            </button>
+            <button onclick="resetCameraView()" class="glass-panel hover:bg-slate-800 text-slate-300 text-xs sm:text-sm px-3 py-2.5 rounded-xl transition" title="מרכז מצלמה">
+                🎯
+            </button>
+            <button onclick="toggleMute()" id="mute-btn" class="glass-panel hover:bg-slate-800 text-cyan-300 text-xs sm:text-sm px-3 py-2.5 rounded-xl transition" title="צלילים">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-panel px-5 py-2.5 rounded-2xl text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-all duration-300"></div>
+
+    <!-- Bottom Movement & Camera Bar -->
+    <div class="fixed bottom-4 left-4 z-20 glass-panel rounded-2xl px-3.5 py-2 hidden md:flex items-center gap-3 text-xs text-slate-300">
+        <span class="text-slate-400">תנועה בחדר: <b class="text-cyan-300">WASD / חצים</b> או גרירת עכבר לסיבוב</span>
+        <div class="flex gap-1">
+            <button onclick="nudgeCameraYaw(0.3)" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-cyan-300 font-bold">⟲</button>
+            <button onclick="nudgeCameraYaw(-0.3)" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-cyan-300 font-bold">⟳</button>
+        </div>
+    </div>
+
+    <!-- Main Interactive Learning & Hacking Terminal Panel -->
+    <aside id="terminal-panel" class="fixed bottom-3 right-3 left-3 sm:left-auto sm:w-[460px] md:w-[500px] max-h-[84vh] overflow-y-auto z-30 glass-panel rounded-3xl p-5 border-2 border-cyan-400/50 shadow-2xl transition-all duration-300">
+        
+        <!-- Header: Room Badge & Mode Tabs -->
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-700/80">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span id="term-world-badge" class="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-bold px-2.5 py-0.5 rounded-lg">עולם 1</span>
+                    <span id="term-room-status" class="text-xs font-bold text-amber-400">● חדר נעול</span>
+                </div>
+                <h2 id="term-title" class="text-lg sm:text-xl font-extrabold text-white mt-1">כותרת החדר</h2>
+            </div>
+            <button onclick="toggleTerminal(false)" class="bg-slate-800/90 hover:bg-rose-950 text-slate-300 hover:text-rose-300 rounded-xl px-3 py-1.5 text-sm font-bold transition">
+                מזער ✕
+            </button>
+        </div>
+
+        <!-- Two-Stage Learning Tabs: 1. Learn & Experiment (Sandbox) -> 2. Solve Puzzle -->
+        <div class="grid grid-cols-2 gap-2 mt-3 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80">
+            <button id="tab-learn" onclick="switchMode('learn')" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-cyan-500 text-slate-950 shadow">
+                <span>🧪 1. התנסות ולמידה חיה</span>
+            </button>
+            <button id="tab-solve" onclick="switchMode('solve')" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+                <span>🔓 2. פריצת המנעול (קוד)</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: INTERACTIVE SANDBOX & CONCEPT EXPLANATION -->
+        <div id="panel-learn" class="mt-3.5 space-y-3.5">
+            <!-- Clear Hebrew Explanation -->
+            <div class="bg-indigo-950/50 border border-indigo-400/30 rounded-2xl p-3.5 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-indigo-300">📚 איך התכונה הזו עובדת?</span>
+                    <code id="learn-prop-tag" class="bg-slate-900 text-cyan-300 px-2 py-0.5 rounded text-xs font-bold">margin-top</code>
+                </div>
+                <p id="learn-explanation" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+            </div>
+
+            <!-- Interactive Live Controls (Sliders / Buttons that move the 3D object immediately!) -->
+            <div class="bg-slate-900/90 border border-cyan-500/30 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-cyan-300">🎛️ ארגז חול: הזז את הפקדים וראה את ההשפעה בחדר!</span>
+                </div>
+                
+                <!-- Dynamic Controls Container -->
+                <div id="sandbox-controls" class="space-y-3"></div>
+
+                <!-- Live CSS Preview Readout -->
+                <div class="bg-[#060a14] border border-slate-800 rounded-xl p-2.5 code-font text-xs text-emerald-300">
+                    <div class="text-slate-500 text-[11px] mb-1">/* הקוד שנוצר כרגע בזמן אמת: */</div>
+                    <pre id="sandbox-live-css" class="whitespace-pre-wrap"></pre>
+                </div>
+            </div>
+
+            <!-- Button to Proceed to Puzzle Mode -->
+            <button onclick="switchMode('solve')" class="w-full bg-gradient-to-l from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-extrabold text-sm py-3 rounded-2xl shadow-lg transition flex items-center justify-center gap-2">
+                <span>הבנתי איך זה עובד! עבור למשימת הפריצה</span>
+                <span>⬅️</span>
+            </button>
+        </div>
+
+        <!-- TAB 2: PUZZLE SOLVING CODE EDITOR -->
+        <div id="panel-solve" class="hidden mt-3.5 space-y-3">
+            <!-- Story & Specific Target -->
+            <div class="bg-cyan-950/40 border border-cyan-400/40 rounded-2xl p-3 text-xs sm:text-sm space-y-1">
+                <p id="solve-story" class="text-slate-300"></p>
+                <div class="text-cyan-200 font-bold pt-1">
+                    <span class="text-cyan-400">🎯 היעד לפתיחת הדלת: </span>
+                    <span id="solve-goal"></span>
+                </div>
+            </div>
+
+            <!-- Code Editor -->
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs text-slate-400">כתוב או השלם את חוקי ה-CSS כאן:</span>
+                    <button onclick="resetPuzzleCode()" class="text-xs text-slate-400 hover:text-cyan-300 underline">איפוס קוד</button>
+                </div>
+                <div class="bg-[#060a14] border border-slate-700 rounded-2xl p-3 code-font text-sm">
+                    <div id="solve-prefix" class="text-slate-400"></div>
+                    <textarea id="solve-input" rows="4" spellcheck="false" autocomplete="off"
+                        class="w-full bg-slate-900/95 text-emerald-300 border border-cyan-500/40 focus:border-cyan-400 focus:outline-none rounded-xl p-2.5 my-1.5 text-sm leading-relaxed resize-none"
+                        placeholder="הקלד כאן CSS..."></textarea>
+                    <div id="solve-suffix" class="text-slate-400"></div>
+                </div>
+            </div>
+
+            <!-- Quick Insert Chips -->
+            <div>
+                <div class="text-[11px] text-slate-400 mb-1">הוספה מהירה (לחץ להכנסת שורת קוד):</div>
+                <div id="solve-chips" class="flex flex-wrap gap-1.5" dir="ltr"></div>
+            </div>
+
+            <!-- Hint Box -->
+            <div id="solve-hint-box" class="hidden bg-amber-950/60 border border-amber-500/40 rounded-2xl p-3 text-xs text-amber-200"></div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <button onclick="toggleHint()" class="bg-slate-800 hover:bg-amber-900/50 border border-amber-500/30 text-amber-300 text-xs font-bold px-3.5 py-2.5 rounded-xl transition">
+                    💡 רמז
+                </button>
+                <button onclick="checkSolution()" class="flex-1 bg-gradient-to-l from-emerald-400 to-cyan-500 hover:from-emerald-300 hover:to-cyan-400 text-slate-950 font-black text-sm py-2.5 px-5 rounded-xl shadow-lg transition transform active:scale-95">
+                    הפעל קוד ופתח את השער ⚡
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- WORLD & ROOM SELECTOR MODAL -->
+    <div id="world-map-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="glass-panel max-w-4xl w-full rounded-3xl p-5 sm:p-7 border-2 border-cyan-400/50 space-y-5 my-auto">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <div>
+                    <h2 class="text-2xl font-black text-white cyber-glow">🗺️ מפת העולמות והחדרים (3 עולמות • 12 חדרים)</h2>
+                    <p class="text-xs sm:text-sm text-slate-300">בחר כל עולם או חדר שתרצה ללמוד ולפרוץ, או התקדם ברצף!</p>
+                </div>
+                <button onclick="closeWorldMap()" class="bg-slate-800 hover:bg-rose-900 text-slate-200 px-3.5 py-2 rounded-xl font-bold text-sm">סגור ✕</button>
+            </div>
+
+            <!-- 3 Worlds Grid -->
+            <div id="worlds-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>
+    </div>
+
+    <!-- WELCOME / START MODAL -->
+    <div id="welcome-modal" class="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 sm:p-8 border-2 border-cyan-400/60 text-center space-y-5">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-cyan-500/20 border border-cyan-400/50 text-3xl">
+                🚀
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-white cyber-glow">אקדמיית ה-CSS התלת-מימדית</h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                ברוך הבא להרפתקת תכנות תלת-מימדית! המסע שלך עובר דרך <span class="text-cyan-300 font-bold">3 עולמות מרהיבים</span> ו-<span class="text-emerald-300 font-bold">12 חדרי בריחה</span>.
+            </p>
+            
+            <!-- How it works cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-right text-xs sm:text-sm">
+                <div class="bg-slate-900/90 border border-cyan-500/30 rounded-2xl p-3.5">
+                    <div class="font-bold text-cyan-300 mb-1">🧪 שלב 1: התנסות חיה (Sandbox)</div>
+                    <p class="text-slate-300 text-xs leading-relaxed">בכל חדר תוכל קודם לשחק עם סליידרים וכפתורים ולראות בעיניים איך <code class="text-cyan-200">margin</code>, <code class="text-cyan-200">flex</code> או <code class="text-cyan-200">rotate</code> מזיזים אובייקטים בתלת-מימד.</p>
+                </div>
+                <div class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-3.5">
+                    <div class="font-bold text-emerald-300 mb-1">🔓 שלב 2: פריצה והתקדמות</div>
+                    <p class="text-slate-300 text-xs leading-relaxed">לאחר שהבנת איך התכונה עובדת, כתוב את הקוד המדויק כדי לפתוח את שער החדר ולהתקדם לעולם הבא!</p>
+                </div>
+            </div>
+
+            <!-- 3 Worlds Preview -->
+            <div class="grid grid-cols-3 gap-2 text-xs pt-1">
+                <div class="bg-cyan-950/50 border border-cyan-500/40 rounded-xl p-2.5">
+                    <div class="font-bold text-cyan-300">עולם 1: סייבר</div>
+                    <div class="text-slate-400 text-[11px]">margin, padding, width, height</div>
+                </div>
+                <div class="bg-fuchsia-950/50 border border-fuchsia-500/40 rounded-xl p-2.5">
+                    <div class="font-bold text-fuchsia-300">עולם 2: קריסטלים</div>
+                    <div class="text-slate-400 text-[11px]">radius, color, opacity, transform</div>
+                </div>
+                <div class="bg-amber-950/50 border border-amber-500/40 rounded-xl p-2.5">
+                    <div class="font-bold text-amber-300">עולם 3: חלל</div>
+                    <div class="text-slate-400 text-[11px]">flex, justify, align, gap</div>
+                </div>
+            </div>
+
+            <button onclick="startExperience()" class="w-full sm:w-auto bg-gradient-to-l from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-base sm:text-lg px-9 py-3.5 rounded-2xl shadow-xl shadow-cyan-500/30 transition transform hover:scale-105">
+                התחל את המסע בעולם 1 ⚡
+            </button>
+        </div>
+    </div>
+
+    <!-- GRAND VICTORY MODAL -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 border-2 border-emerald-400/70 text-center space-y-5">
+            <div class="text-5xl">🏆</div>
+            <h2 class="text-2xl sm:text-4xl font-black text-emerald-300">מאסטר CSS אמיתי!</h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                השלמת את כל <span class="text-emerald-300 font-bold">12 החדרים בכל 3 העולמות</span>! שלטת בריווח, מידות, עיצוב צורות, טרנספורמציות ופריסת Flexbox בתלת-מימד.
+            </p>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+                <button onclick="openWorldMap(); document.getElementById('victory-modal').classList.add('hidden');" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-6 py-3 rounded-2xl">
+                    חזור למפת העולמות 🗺️
+                </button>
+                <button onclick="location.reload()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-6 py-3 rounded-2xl border border-slate-600">
+                    התחל מחדש 🔄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. WEB AUDIO API SYNTHESIZER (SOUND EFFECTS WITHOUT EXTERNAL FILES)
+        // =========================================================================
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSFX(type) {
+            if (isMuted) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(540, now);
+                osc.frequency.exponentialRampToValueAtTime(820, now + 0.07);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'slide') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320 + Math.random() * 160, now);
+                gain.gain.setValueAtTime(0.03, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                osc.start(now);
+                osc.stop(now + 0.04);
+            } else if (type === 'win') {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, now + i * 0.08);
+                    g.gain.setValueAtTime(0.13, now + i * 0.08);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.4);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + i * 0.08);
+                    o.stop(now + i * 0.08 + 0.4);
+                });
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(165, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.22);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            } else if (type === 'portal') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(660, now + 0.45);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').textContent = isMuted ? '🔇' : '🔊';
+        }
+
+        // =========================================================================
+        // 2. CURRICULUM DATA: 3 WORLDS & 12 INTERACTIVE 3D ROOMS
+        // =========================================================================
+        const worldsData = [
+            {
+                id: 0,
+                name: 'עולם 1: מעבדת הסייבר והריווח',
+                shortName: 'עולם 1: סייבר וריווח',
+                themeColor: 0x06b6d4, // Cyan
+                fogColor: 0x040914,
+                floorColor: 0x081226,
+                accentHex: '#22d3ee',
+                description: 'שליטה במיקום ובממדים של אלמנטים במרחב: מרווחים חיצוניים, פנימיים, רוחב וגובה.'
+            },
+            {
+                id: 1,
+                name: 'עולם 2: היכל הקריסטלים והעיצוב',
+                shortName: 'עולם 2: קריסטלים ועיצוב',
+                themeColor: 0xd946ef, // Fuchsia/Purple
+                fogColor: 0x0d0417,
+                floorColor: 0x160829,
+                accentHex: '#e879f9',
+                description: 'עיצוב צורות, עיגול פינות, צבעי אנרגיה, שקיפות וסיבוב אובייקטים במרחב.'
+            },
+            {
+                id: 2,
+                name: 'עולם 3: תחנת החלל והפריסה (Flexbox)',
+                shortName: 'עולם 3: תחנת החלל (Flex)',
+                themeColor: 0xf59e0b, // Amber/Gold
+                fogColor: 0x0c0904,
+                floorColor: 0x1a1308,
+                accentHex: '#fbbf24',
+                description: 'סידור חכם של מערכי לוויינים וקריסטלים באמצעות מנוע הפריסה הגמיש Flexbox.'
+            }
+        ];
+
+        const roomsData = [
+            // ================= WORLD 1: CYBER LAB (SPACING & BOX MODEL) =================
+            {
+                id: 0, worldId: 0,
+                title: 'חדר 1.1: הגשר המרחף (margin-top)',
+                propTag: 'margin-top',
+                explanation: 'התכונה margin-top מוסיפה מרווח חיצוני מעל האלמנט ודוחפת אותו כלפי מטה. ככל שהערך בפיקסלים (px) גדול יותר, האלמנט יורד נמוך יותר.',
+                sandboxControls: [
+                    { type: 'slider', prop: 'margin-top', label: 'מרווח עליון (margin-top)', min: 0, max: 160, step: 10, unit: 'px', initial: 0 }
+                ],
+                story: 'גשר הפלדה של מעבדת הסייבר תקוע למעלה. דחוף אותו כלפי מטה אל גובה הרציפים!',
+                goal: 'הגדר margin-top: 120px; כדי להוריד את הגשר בדיוק למסילה.',
+                prefix: '#cyber-bridge {',
+                defaultCode: 'margin-top: 0px;',
+                suffix: '}',
+                chips: ['margin-top: 120px;', 'margin-top: 60px;'],
+                hint: 'הקלד: margin-top: 120px; בתוך הסוגריים המסולסלים.',
+                visualType: 'bridge_y',
+                validate: (r) => {
+                    const v = parseFloat(r['margin-top']);
+                    return (r['margin-top'] || '').includes('px') && v >= 115 && v <= 125;
+                },
+                solved: false
+            },
+            {
+                id: 1, worldId: 0,
+                title: 'חדר 1.2: מסילת הלייזר האופקית (margin-left)',
+                propTag: 'margin-left',
+                explanation: 'התכונה margin-left דוחפת את האלמנט מצד שמאל לכיוון ימין. כך אנו ממקמים בלוקים לאורך ציר הרוחב.',
+                sandboxControls: [
+                    { type: 'slider', prop: 'margin-left', label: 'מרווח משמאל (margin-left)', min: 0, max: 200, step: 10, unit: 'px', initial: 0 }
+                ],
+                story: 'קרון האנרגיה נמצא בצד שמאל של המסילה וצריך להגיע לתחנת הטעינה שבמרכז.',
+                goal: 'הזז את הקרון ימינה בעזרת margin-left: 150px;',
+                prefix: '#energy-cart {',
+                defaultCode: 'margin-left: 0px;',
+                suffix: '}',
+                chips: ['margin-left: 150px;', 'margin-left: 80px;'],
+                hint: 'כתוב: margin-left: 150px;',
+                visualType: 'cart_x',
+                validate: (r) => {
+                    const v = parseFloat(r['margin-left']);
+                    return (r['margin-left'] || '').includes('px') && v >= 145 && v <= 155;
+                },
+                solved: false
+            },
+            {
+                id: 2, worldId: 0,
+                title: 'חדר 1.3: שער הכוח (width & height)',
+                propTag: 'width & height',
+                explanation: 'התכונות width (רוחב) ו-height (גובה) קובעות את הממדים המדויקים של האלמנט. הגדלתן מרחיבה ומגביהה את המבנה.',
+                sandboxControls: [
+                    { type: 'slider', prop: 'width', label: 'רוחב השער (width)', min: 60, max: 240, step: 10, unit: 'px', initial: 80 },
+                    { type: 'slider', prop: 'height', label: 'גובה השער (height)', min: 60, max: 240, step: 10, unit: 'px', initial: 80 }
+                ],
+                story: 'מגן האנרגיה קטן מדי ולא מכסה את פתח הכור! עליך להרחיב ולהגביה אותו.',
+                goal: 'הגדר width: 200px; וגם height: 180px; כדי לאטום את המסגרת.',
+                prefix: '#force-shield {',
+                defaultCode: 'width: 80px;\nheight: 80px;',
+                suffix: '}',
+                chips: ['width: 200px;', 'height: 180px;'],
+                hint: 'הגדר שתי שורות: width: 200px; ו- height: 180px;',
+                visualType: 'box_size',
+                validate: (r) => {
+                    const w = parseFloat(r['width']);
+                    const h = parseFloat(r['height']);
+                    return w >= 195 && w <= 205 && h >= 175 && h <= 185;
+                },
+                solved: false
+            },
+            {
+                id: 3, worldId: 0,
+                title: 'חדר 1.4: כור הבידוד (padding)',
+                propTag: 'padding',
+                explanation: 'התכונה padding יוצרת ריווח פנימי (כרית הגנה) בין תוכן האלמנט לבין המסגרת החיצונית שלו.',
+                sandboxControls: [
+                    { type: 'slider', prop: 'padding', label: 'ריווח פנימי (padding)', min: 0, max: 50, step: 5, unit: 'px', initial: 0 }
+                ],
+                story: 'ליבת הכור נוגעת בדפנות המתכת ועלולה להתחמם! הוסף שכבת ריווח פנימי (padding) מסביב לליבה.',
+                goal: 'הגדר padding: 30px; כדי ליצור מעטפת בידוד מושלמת.',
+                prefix: '.reactor-core {',
+                defaultCode: 'padding: 0px;',
+                suffix: '}',
+                chips: ['padding: 30px;', 'padding: 15px;'],
+                hint: 'הקלד: padding: 30px;',
+                visualType: 'core_padding',
+                validate: (r) => {
+                    const p = parseFloat(r['padding']);
+                    return (r['padding'] || '').includes('px') && p >= 28 && p <= 35;
+                },
+                solved: false
+            },
+
+            // ================= WORLD 2: CRYSTAL HALL (SHAPES, COLORS & TRANSFORM) =================
+            {
+                id: 4, worldId: 1,
+                title: 'חדר 2.1: קפסולת הקריסטל (border-radius)',
+                propTag: 'border-radius',
+                explanation: 'התכונה border-radius מעגלת את הפינות של האלמנט. ערך של 50% הופך קובייה או ריבוע לכדור או עיגול מושלם!',
+                sandboxControls: [
+                    { type: 'slider', prop: 'border-radius', label: 'עיגול פינות (border-radius)', min: 0, max: 50, step: 5, unit: '%', initial: 0 }
+                ],
+                story: 'השקע הקריסטלי הוא כדורי, אך אבן האנרגיה היא קובייה בעלת פינות חדות. עגל אותה לכדור!',
+                goal: 'הפוך את האבן לכדור בעזרת border-radius: 50%;',
+                prefix: '.crystal-orb {',
+                defaultCode: 'border-radius: 0%;',
+                suffix: '}',
+                chips: ['border-radius: 50%;', 'border-radius: 25%;'],
+                hint: 'כתוב: border-radius: 50%;',
+                visualType: 'morph_sphere',
+                validate: (r) => {
+                    const br = r['border-radius'] || '';
+                    return br === '50%' || parseFloat(br) >= 50;
+                },
+                solved: false
+            },
+            {
+                id: 5, worldId: 1,
+                title: 'חדר 2.2: ספקטרום הצבעים (background-color)',
+                propTag: 'background-color',
+                explanation: 'התכונה background-color קובעת את צבע הרקע של האלמנט. אפשר להשתמש בשמות צבעים באנגלית כמו cyan, purple, green או בקוד הקסדצימלי.',
+                sandboxControls: [
+                    { type: 'buttons', prop: 'background-color', label: 'בחר צבע אנרגיה:', options: ['red', 'cyan', 'purple', 'green'], initial: 'red' }
+                ],
+                story: 'חיישן הקריסטל דורש תדר אנרגיה סגול (purple) או טורקיז (cyan) — כרגע הוא תקוע על אדום אזהרה.',
+                goal: 'שנה את צבע הרקע לטורקיז עם background-color: cyan;',
+                prefix: '.prism-crystal {',
+                defaultCode: 'background-color: red;',
+                suffix: '}',
+                chips: ['background-color: cyan;', 'background-color: purple;', 'background-color: green;'],
+                hint: 'הקלד: background-color: cyan;',
+                visualType: 'crystal_color',
+                validate: (r) => {
+                    const bg = r['background-color'] || '';
+                    return bg.includes('cyan') || bg.includes('22d3ee') || bg.includes('06b6d4');
+                },
+                solved: false
+            },
+            {
+                id: 6, worldId: 1,
+                title: 'חדר 2.3: גשר ההולוגרמה (opacity)',
+                propTag: 'opacity',
+                explanation: 'התכונה opacity שולטת ברמת השקיפות של האלמנט, בין 0 (שקוף ובלתי נראה) לבין 1 (אטום ומוצק לחלוטין).',
+                sandboxControls: [
+                    { type: 'slider', prop: 'opacity', label: 'רמת אטימות (opacity)', min: 0.1, max: 1.0, step: 0.1, unit: '', initial: 0.2 }
+                ],
+                story: 'גשר ההולוגרמה שקוף מדי (0.2) ואי אפשר לדרוך עליו! הגבר את האטימות שלו למקסימום.',
+                goal: 'הפוך את הגשר למוצק לחלוטין עם opacity: 1;',
+                prefix: '#holo-bridge {',
+                defaultCode: 'opacity: 0.2;',
+                suffix: '}',
+                chips: ['opacity: 1;', 'opacity: 0.5;'],
+                hint: 'הגדר: opacity: 1;',
+                visualType: 'holo_opacity',
+                validate: (r) => {
+                    const op = parseFloat(r['opacity']);
+                    return !isNaN(op) && op >= 0.95 && op <= 1;
+                },
+                solved: false
+            },
+            {
+                id: 7, worldId: 1,
+                title: 'חדר 2.4: מראה הלייזר (transform: rotate)',
+                propTag: 'transform: rotate',
+                explanation: 'התכונה transform: rotate(deg) מסובבת אלמנט בזווית מסוימת במעלות (למשל 45deg או 90deg).',
+                sandboxControls: [
+                    { type: 'slider', prop: 'transform', label: 'זווית סיבוב (rotate)', min: 0, max: 180, step: 15, unit: 'deg', wrapFunc: 'rotate', initial: 0 }
+                ],
+                story: 'מראת הקריסטל פונה לכיוון הלא נכון! סובב אותה ב-90 מעלות כדי להחזיר את קרן האור אל שער העולם הבא.',
+                goal: 'סובב את המראה בעזרת transform: rotate(90deg);',
+                prefix: '#laser-mirror {',
+                defaultCode: 'transform: rotate(0deg);',
+                suffix: '}',
+                chips: ['transform: rotate(90deg);', 'transform: rotate(45deg);'],
+                hint: 'הקלד: transform: rotate(90deg);',
+                visualType: 'mirror_rotate',
+                validate: (r) => {
+                    const t = r['transform'] || '';
+                    return t.includes('rotate') && t.includes('90deg');
+                },
+                solved: false
+            },
+
+            // ================= WORLD 3: SPACE STATION (FLEXBOX LAYOUT) =================
+            {
+                id: 8, worldId: 2,
+                title: 'חדר 3.1: שורת הלוויינים (display: flex)',
+                propTag: 'display: flex',
+                explanation: 'כאשר מגדירים display: flex על מיכל, כל האלמנטים שבתוכו מסתדרים זה לצד זה בשורה אופקית במקום לעמוד זה מתחת לזה (block).',
+                sandboxControls: [
+                    { type: 'buttons', prop: 'display', label: 'סוג תצוגה (display):', options: ['block', 'flex'], initial: 'block' }
+                ],
+                story: 'שלושה תאי אנרגיה תקועים בערימה אנכית (block) וחוסמים את המעבר. סדר אותם בשורה אופקית!',
+                goal: 'שנה את התצוגה ל- display: flex;',
+                prefix: '.satellite-bay {',
+                defaultCode: 'display: block;',
+                suffix: '}',
+                chips: ['display: flex;', 'display: block;'],
+                hint: 'הקלד: display: flex;',
+                visualType: 'flex_row',
+                validate: (r) => (r['display'] || '') === 'flex',
+                solved: false
+            },
+            {
+                id: 9, worldId: 2,
+                title: 'חדר 3.2: מרכוז המשגרים (justify-content)',
+                propTag: 'justify-content',
+                explanation: 'בתוך מיכל flex, התכונה justify-content שולטת בפיזור האופקי: flex-start (התחלה), center (מרכז), או space-between (פיזור שווה).',
+                sandboxControls: [
+                    { type: 'buttons', prop: 'justify-content', label: 'יישור אופקי (justify-content):', options: ['flex-start', 'center', 'space-between'], initial: 'flex-start' }
+                ],
+                story: 'שלושת משגרי הלייזר צמודים לצד שמאל ואינם פוגעים במטרה שבמרכז תחנת החלל.',
+                goal: 'מרכז את המשגרים בעזרת justify-content: center;',
+                prefix: '.thruster-row {',
+                defaultCode: 'display: flex;\njustify-content: flex-start;',
+                suffix: '}',
+                chips: ['justify-content: center;', 'justify-content: space-between;'],
+                hint: 'הגדר: justify-content: center;',
+                visualType: 'flex_justify',
+                validate: (r) => (r['justify-content'] || '') === 'center',
+                solved: false
+            },
+            {
+                id: 10, worldId: 2,
+                title: 'חדר 3.3: יישור אנכי במסלול (align-items)',
+                propTag: 'align-items',
+                explanation: 'בתוך מיכל flex, התכונה align-items מיישרת את האלמנטים לגובה (ציר אנכי): flex-start (למעלה), center (אמצע), או flex-end (למטה).',
+                sandboxControls: [
+                    { type: 'buttons', prop: 'align-items', label: 'יישור אנכי (align-items):', options: ['flex-start', 'center', 'flex-end'], initial: 'flex-start' }
+                ],
+                story: 'קפסולות החמצן מרחפות בתקרת התחנה (flex-start) במקום להתחבר למסילת האמצע!',
+                goal: 'יישר אותן למרכז הגובה בעזרת align-items: center;',
+                prefix: '.oxygen-pods {',
+                defaultCode: 'display: flex;\nalign-items: flex-start;',
+                suffix: '}',
+                chips: ['align-items: center;', 'align-items: flex-end;'],
+                hint: 'הגדר: align-items: center;',
+                visualType: 'flex_align',
+                validate: (r) => (r['align-items'] || '') === 'center',
+                solved: false
+            },
+            {
+                id: 11, worldId: 2,
+                title: 'חדר 3.4: השער הסופי (gap)',
+                propTag: 'gap',
+                explanation: 'התכונה gap קובעת את המרווח המדויק שבין האלמנטים בתוך מיכל flex, מבלי להוסיף מרווחים חיצוניים מיותרים.',
+                sandboxControls: [
+                    { type: 'slider', prop: 'gap', label: 'מרווח בין אלמנטים (gap)', min: 0, max: 80, step: 10, unit: 'px', initial: 0 }
+                ],
+                story: 'אתגר הגמר! שלושת מפתחות הכור צמודים זה לזה (gap: 0px) וצריכים להיכנס לשלושת החריצים המרוחקים.',
+                goal: 'הפרד ביניהם בעזרת gap: 60px; כדי לפתוח את שער הניצחון של האקדמיה!',
+                prefix: '.master-keys {',
+                defaultCode: 'display: flex;\njustify-content: center;\ngap: 0px;',
+                suffix: '}',
+                chips: ['gap: 60px;', 'gap: 30px;'],
+                hint: 'הוסף או שנה ל- gap: 60px;',
+                visualType: 'flex_gap',
+                validate: (r) => {
+                    const g = parseFloat(r['gap']);
+                    return (r['gap'] || '').includes('px') && g >= 55 && g <= 65;
+                },
+                solved: false
+            }
+        ];
+
+        // =========================================================================
+        // 3. STATE MANAGEMENT & CSS PARSER
+        // =========================================================================
+        let currentRoomIdx = 0;
+        let currentMode = 'learn'; // 'learn' | 'solve'
+        let sandboxState = {};
+
+        function parseCSS(cssText) {
+            const rules = {};
+            cssText.split(';').forEach(line => {
+                const idx = line.indexOf(':');
+                if (idx !== -1) {
+                    const prop = line.slice(0, idx).trim().toLowerCase();
+                    const val = line.slice(idx + 1).trim().toLowerCase();
+                    if (prop && val) rules[prop] = val;
+                }
+            });
+            return rules;
+        }
+
+        // =========================================================================
+        // 4. THREE.JS 3D SCENE ENGINE (DYNAMIC MULTI-WORLD STAGE)
+        // =========================================================================
+        let scene, camera, renderer;
+        let ambientLight, pointLight, spotLight;
+        let floorMat, gridHelper, wallMats = [], neonMats = [];
+        let stageGroup; // Holds the active room's 3D puzzle contraption
+        let stageActors = {}; // References to meshes manipulated by CSS
+        let portalGate = {}; // Exit door at the back of every room
+        let clock = new THREE.Clock();
+
+        // Camera control state
+        let camPos = new THREE.Vector3(0, 4.0, 8.2);
+        let camLook = new THREE.Vector3(0, 2.2, -2.5);
+        let yawAngle = 0;
+        let isDragging = false;
+        let prevPointer = { x: 0, y: 0 };
+        const keysPressed = {};
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x040914);
+            scene.fog = new THREE.FogExp2(0x040914, 0.032);
+
+            camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.copy(camPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            ambientLight = new THREE.AmbientLight(0x38bdf8, 0.55);
+            scene.add(ambientLight);
+
+            pointLight = new THREE.PointLight(0x38bdf8, 1.4, 28);
+            pointLight.position.set(0, 7.2, 1);
+            scene.add(pointLight);
+
+            spotLight = new THREE.SpotLight(0xffffff, 1.1);
+            spotLight.position.set(0, 8, 5);
+            spotLight.angle = Math.PI / 4;
+            spotLight.penumbra = 0.4;
+            scene.add(spotLight);
+
+            buildPermanentRoomShell();
+
+            stageGroup = new THREE.Group();
+            scene.add(stageGroup);
+
+            setupEvents();
+        }
+
+        function buildPermanentRoomShell() {
+            // Floor
+            floorMat = new THREE.MeshStandardMaterial({ color: 0x081226, metalness: 0.55, roughness: 0.35 });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            gridHelper = new THREE.GridHelper(20, 20, 0x06b6d4, 0x1e293b);
+            gridHelper.position.y = 0.01;
+            scene.add(gridHelper);
+
+            // Walls
+            const wMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.4, roughness: 0.65 });
+            wallMats.push(wMat);
+
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(20, 8.5, 0.4), wMat);
+            backWall.position.set(0, 4.25, -8.5);
+            scene.add(backWall);
+
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 8.5, 20), wMat);
+            leftWall.position.set(-9.5, 4.25, 0);
+            scene.add(leftWall);
+
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 8.5, 20), wMat);
+            rightWall.position.set(9.5, 4.25, 0);
+            scene.add(rightWall);
+
+            // Neon Accent Strips
+            const neonMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
+            neonMats.push(neonMat);
+
+            const leftStrip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 18), neonMat);
+            leftStrip.position.set(-9.2, 0.25, 0);
+            scene.add(leftStrip);
+
+            const rightStrip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 18), neonMat);
+            rightStrip.position.set(9.2, 0.25, 0);
+            scene.add(rightStrip);
+
+            // Exit Portal Gate on Back Wall (Opens when room is solved!)
+            const frame = new THREE.Mesh(
+                new THREE.BoxGeometry(3.4, 4.4, 0.5),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 })
+            );
+            frame.position.set(0, 2.2, -8.25);
+            scene.add(frame);
+
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+            const doorL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4.0, 0.3), doorMat);
+            doorL.position.set(-0.75, 2.0, -8.15);
+            scene.add(doorL);
+
+            const doorR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4.0, 0.3), doorMat);
+            doorR.position.set(0.75, 2.0, -8.15);
+            scene.add(doorR);
+
+            const portalGlow = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.9, 3.9),
+                new THREE.MeshBasicMaterial({ color: 0x10b981 })
+            );
+            portalGlow.position.set(0, 2.0, -8.32);
+            scene.add(portalGlow);
+
+            portalGate = { doorL, doorR, isOpen: false };
+        }
+
+        function applyWorldTheme(worldId) {
+            const w = worldsData[worldId];
+            scene.background.setHex(w.fogColor);
+            scene.fog.color.setHex(w.fogColor);
+            floorMat.color.setHex(w.floorColor);
+            ambientLight.color.setHex(w.themeColor);
+            pointLight.color.setHex(w.themeColor);
+            neonMats.forEach(m => m.color.setHex(w.themeColor));
+
+            // Rebuild grid color
+            scene.remove(gridHelper);
+            gridHelper = new THREE.GridHelper(20, 20, w.themeColor, 0x1e293b);
+            gridHelper.position.y = 0.01;
+            scene.add(gridHelper);
+        }
+
+        // Builds the specific 3D educational contraption for the active room
+        function buildRoomStage(room) {
+            // Clear previous objects
+            while (stageGroup.children.length > 0) {
+                stageGroup.remove(stageGroup.children[0]);
+            }
+            stageActors = {};
+            portalGate.isOpen = room.solved;
+            if (!room.solved) {
+                portalGate.doorL.position.x = -0.75;
+                portalGate.doorR.position.x = 0.75;
+            }
+
+            const targetWireMat = new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true });
+
+            if (room.visualType === 'bridge_y') {
+                // Two side ledges + floating bridge in center
+                const ledgeMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6 });
+                const l1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.2), ledgeMat);
+                l1.position.set(-2.5, 1.3, -2.5);
+                stageGroup.add(l1);
+
+                const l2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 2.2), ledgeMat);
+                l2.position.set(2.5, 1.3, -2.5);
+                stageGroup.add(l2);
+
+                // Target ghost outline at Y = 1.3
+                const ghost = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 2.1), targetWireMat);
+                ghost.position.set(0, 1.3, -2.5);
+                stageGroup.add(ghost);
+
+                // Moving bridge
+                const bridge = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.55, 0.45, 2.0),
+                    new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.5 })
+                );
+                bridge.position.set(0, 4.3, -2.5);
+                stageGroup.add(bridge);
+                stageActors = { bridge, targetY: 4.3 };
+            }
+            else if (room.visualType === 'cart_x') {
+                // Horizontal rail
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.15, 1.2), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                rail.position.set(0, 1.0, -2.5);
+                stageGroup.add(rail);
+
+                // Target zone at X = +0.75 (corresponds to margin-left: 150px)
+                const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.3), targetWireMat);
+                ghost.position.set(0.75, 1.6, -2.5);
+                stageGroup.add(ghost);
+
+                // Moving cart starts at X = -3.0
+                const cart = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.3, 0.9, 1.2),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6 })
+                );
+                cart.position.set(-3.0, 1.6, -2.5);
+                stageGroup.add(cart);
+                stageActors = { cart, targetX: -3.0 };
+            }
+            else if (room.visualType === 'box_size') {
+                // Target frame (width: 200px -> 4.0 units, height: 180px -> 3.6 units)
+                const ghost = new THREE.Mesh(new THREE.BoxGeometry(4.0, 3.6, 0.35), targetWireMat);
+                ghost.position.set(0, 2.4, -3.0);
+                stageGroup.add(ghost);
+
+                // Scalable shield
+                const shield = new THREE.Mesh(
+                    new THREE.BoxGeometry(1, 1, 0.3),
+                    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 })
+                );
+                shield.position.set(0, 2.4, -3.0);
+                shield.scale.set(1.6, 1.6, 1);
+                stageGroup.add(shield);
+                stageActors = { shield, targetW: 1.6, targetH: 1.6 };
+            }
+            else if (room.visualType === 'core_padding') {
+                // Inner glowing core (fixed size)
+                const core = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.85, 1),
+                    new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.8 })
+                );
+                core.position.set(0, 2.3, -2.8);
+                stageGroup.add(core);
+
+                // Target padding shell (scale = 2.4)
+                const ghost = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 2.5), targetWireMat);
+                ghost.position.set(0, 2.3, -2.8);
+                stageGroup.add(ghost);
+
+                // Outer transparent padding containment box
+                const shell = new THREE.Mesh(
+                    new THREE.BoxGeometry(1, 1, 1),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32, roughness: 0.1 })
+                );
+                shell.position.set(0, 2.3, -2.8);
+                shell.scale.set(1.3, 1.3, 1.3);
+                stageGroup.add(shell);
+                stageActors = { core, shell, targetScale: 1.3 };
+            }
+            else if (room.visualType === 'morph_sphere') {
+                // Circular ring socket
+                const socket = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.35, 0.1, 16, 48),
+                    new THREE.MeshBasicMaterial({ color: 0x10b981 })
+                );
+                socket.position.set(0, 2.4, -2.8);
+                stageGroup.add(socket);
+
+                const mat = new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0xa21caf, emissiveIntensity: 0.65, metalness: 0.3, roughness: 0.2 });
+                const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 2.0), mat);
+                boxMesh.position.set(0, 2.4, -2.8);
+                stageGroup.add(boxMesh);
+
+                const sphereMesh = new THREE.Mesh(new THREE.SphereGeometry(1.22, 32, 32), mat);
+                sphereMesh.position.set(0, 2.4, -2.8);
+                sphereMesh.visible = false;
+                stageGroup.add(sphereMesh);
+
+                stageActors = { boxMesh, sphereMesh, mat };
+            }
+            else if (room.visualType === 'crystal_color') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.7, roughness: 0.15 });
+                const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), mat);
+                crystal.position.set(0, 2.5, -2.8);
+                stageGroup.add(crystal);
+
+                // Pedestal
+                const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                ped.position.set(0, 0.4, -2.8);
+                stageGroup.add(ped);
+
+                stageActors = { crystal, mat };
+            }
+            else if (room.visualType === 'holo_opacity') {
+                const mat = new THREE.MeshStandardMaterial({
+                    color: 0xe879f9, emissive: 0xc026d3, emissiveIntensity: 0.6,
+                    transparent: true, opacity: 0.2
+                });
+                const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.35, 3.2), mat);
+                bridge.position.set(0, 1.4, -2.8);
+                stageGroup.add(bridge);
+                stageActors = { bridge, mat };
+            }
+            else if (room.visualType === 'mirror_rotate') {
+                // Emitter on left
+                const emitter = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                emitter.position.set(-3.2, 2.4, -2.8);
+                stageGroup.add(emitter);
+
+                // Target sensor on right
+                const target = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 12, 24), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+                target.rotation.y = Math.PI / 2;
+                target.position.set(3.2, 2.4, -2.8);
+                stageGroup.add(target);
+
+                // Rotating Mirror Prism in center
+                const mirror = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.3, 2.2, 1.4),
+                    new THREE.MeshStandardMaterial({ color: 0xf0abfc, emissive: 0xd946ef, emissiveIntensity: 0.6, metalness: 0.8 })
+                );
+                mirror.position.set(0, 2.4, -2.8);
+                stageGroup.add(mirror);
+
+                stageActors = { mirror, targetRotY: 0 };
+            }
+            else if (room.visualType === 'flex_row' || room.visualType === 'flex_justify' || room.visualType === 'flex_align' || room.visualType === 'flex_gap') {
+                // Container frame
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.4, 0.2), targetWireMat);
+                frame.position.set(0, 2.4, -3.2);
+                stageGroup.add(frame);
+
+                const items = [];
+                const colors = [0xf59e0b, 0x38bdf8, 0x10b981];
+                for (let i = 0; i < 3; i++) {
+                    const box = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.95, 0.95, 0.95),
+                        new THREE.MeshStandardMaterial({ color: colors[i], emissive: colors[i], emissiveIntensity: 0.45 })
+                    );
+                    stageGroup.add(box);
+                    items.push({ mesh: box, targetPos: new THREE.Vector3(0, 2.4, -2.8) });
+                }
+                stageActors = { items };
+            }
+        }
+
+        // Updates the 3D objects smoothly in real-time from either Sandbox controls or Code Editor
+        function update3DFromRules(room, rules) {
+            if (room.visualType === 'bridge_y') {
+                const mt = parseFloat(rules['margin-top']);
+                const val = isNaN(mt) ? 0 : Math.max(0, Math.min(180, mt));
+                // 120px -> drop 3.0 units (from 4.3 to 1.3)
+                stageActors.targetY = 4.3 - (val / 120) * 3.0;
+            }
+            else if (room.visualType === 'cart_x') {
+                const ml = parseFloat(rules['margin-left']);
+                const val = isNaN(ml) ? 0 : Math.max(0, Math.min(220, ml));
+                // 0px -> -3.0, 150px -> +0.75
+                stageActors.targetX = -3.0 + (val / 150) * 3.75;
+            }
+            else if (room.visualType === 'box_size') {
+                const w = parseFloat(rules['width']);
+                const h = parseFloat(rules['height']);
+                stageActors.targetW = isNaN(w) ? 1.6 : Math.max(0.8, Math.min(5.0, w / 50));
+                stageActors.targetH = isNaN(h) ? 1.6 : Math.max(0.8, Math.min(4.5, h / 50));
+            }
+            else if (room.visualType === 'core_padding') {
+                const p = parseFloat(rules['padding']);
+                const val = isNaN(p) ? 0 : Math.max(0, Math.min(60, p));
+                // 0px -> scale 1.3, 30px -> scale 2.5
+                stageActors.targetScale = 1.3 + (val / 30) * 1.2;
+            }
+            else if (room.visualType === 'morph_sphere') {
+                const br = parseFloat(rules['border-radius']);
+                const isRound = !isNaN(br) && br >= 45;
+                stageActors.boxMesh.visible = !isRound;
+                stageActors.sphereMesh.visible = isRound;
+            }
+            else if (room.visualType === 'crystal_color') {
+                const bg = (rules['background-color'] || '').toLowerCase();
+                if (bg.includes('cyan') || bg.includes('22d3ee') || bg.includes('06b6d4')) {
+                    stageActors.mat.color.setHex(0x06b6d4);
+                    stageActors.mat.emissive.setHex(0x0891b2);
+                } else if (bg.includes('purple') || bg.includes('d946ef')) {
+                    stageActors.mat.color.setHex(0xc026d3);
+                    stageActors.mat.emissive.setHex(0x86198f);
+                } else if (bg.includes('green') || bg.includes('10b981')) {
+                    stageActors.mat.color.setHex(0x10b981);
+                    stageActors.mat.emissive.setHex(0x059669);
+                } else {
+                    stageActors.mat.color.setHex(0xef4444);
+                    stageActors.mat.emissive.setHex(0xdc2626);
+                }
+            }
+            else if (room.visualType === 'holo_opacity') {
+                const op = parseFloat(rules['opacity']);
+                stageActors.mat.opacity = isNaN(op) ? 0.2 : Math.max(0.1, Math.min(1.0, op));
+            }
+            else if (room.visualType === 'mirror_rotate') {
+                const tr = rules['transform'] || '';
+                const match = tr.match(/rotate\(([-\d.]+)deg\)/);
+                const deg = match ? parseFloat(match[1]) : 0;
+                stageActors.targetRotY = (deg * Math.PI) / 180;
+            }
+            else if (room.visualType === 'flex_row') {
+                const disp = rules['display'] || 'block';
+                stageActors.items.forEach((item, i) => {
+                    if (disp === 'flex') {
+                        item.targetPos.set((i - 1) * 1.4, 2.4, -2.8);
+                    } else {
+                        // Stacked vertically (block)
+                        item.targetPos.set(-1.5, 3.5 - i * 1.1, -2.8);
+                    }
+                });
+            }
+            else if (room.visualType === 'flex_justify') {
+                const jc = rules['justify-content'] || 'flex-start';
+                stageActors.items.forEach((item, i) => {
+                    if (jc === 'center') {
+                        item.targetPos.set((i - 1) * 1.35, 2.4, -2.8);
+                    } else if (jc === 'space-between') {
+                        item.targetPos.set((i - 1) * 2.4, 2.4, -2.8);
+                    } else {
+                        // flex-start (left)
+                        item.targetPos.set(-2.5 + i * 1.15, 2.4, -2.8);
+                    }
+                });
+            }
+            else if (room.visualType === 'flex_align') {
+                const ai = rules['align-items'] || 'flex-start';
+                let y = 3.4; // flex-start (top)
+                if (ai === 'center') y = 2.4;
+                else if (ai === 'flex-end') y = 1.4;
+
+                stageActors.items.forEach((item, i) => {
+                    item.targetPos.set((i - 1) * 1.4, y, -2.8);
+                });
+            }
+            else if (room.visualType === 'flex_gap') {
+                const g = parseFloat(rules['gap']);
+                const gapPx = isNaN(g) ? 0 : Math.max(0, Math.min(90, g));
+                // 0px -> spacing 0.98 (touching), 60px -> spacing 2.2
+                const spacing = 0.98 + (gapPx / 60) * 1.22;
+                stageActors.items.forEach((item, i) => {
+                    item.targetPos.set((i - 1) * spacing, 2.4, -2.8);
+                });
+            }
+        }
+
+        // =========================================================================
+        // 5. SANDBOX & PUZZLE UI CONTROLLERS
+        // =========================================================================
+        function loadRoom(idx) {
+            currentRoomIdx = idx;
+            const room = roomsData[idx];
+            const world = worldsData[room.worldId];
+
+            // Update 3D environment
+            applyWorldTheme(room.worldId);
+            buildRoomStage(room);
+
+            // Reset camera smoothly
+            camPos.set(0, 4.0, 8.2);
+            yawAngle = 0;
+
+            // Update HUD
+            document.getElementById('hud-world-title').textContent = world.name;
+            document.getElementById('hud-world-title').style.color = world.accentHex;
+            document.getElementById('hud-room-title').textContent = room.title;
+            document.getElementById('term-world-badge').textContent = world.shortName;
+            document.getElementById('term-title').textContent = room.title;
+            updateRoomSolvedBadge(room.solved);
+
+            // Populate Learn Tab (Sandbox)
+            document.getElementById('learn-prop-tag').textContent = room.propTag;
+            document.getElementById('learn-explanation').textContent = room.explanation;
+            buildSandboxControls(room);
+
+            // Populate Solve Tab
+            document.getElementById('solve-story').textContent = room.story;
+            document.getElementById('solve-goal').textContent = room.goal;
+            document.getElementById('solve-prefix').textContent = room.prefix;
+            document.getElementById('solve-suffix').textContent = room.suffix;
+            document.getElementById('solve-input').value = room.defaultCode;
+            document.getElementById('solve-hint-box').classList.add('hidden');
+
+            // Build quick chips
+            const chipsBox = document.getElementById('solve-chips');
+            chipsBox.innerHTML = '';
+            room.chips.forEach(chip => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'code-font text-xs bg-slate-800 hover:bg-cyan-900/80 text-cyan-200 border border-slate-600 px-2.5 py-1 rounded-lg transition';
+                btn.textContent = `+ ${chip}`;
+                btn.onclick = () => {
+                    playSFX('click');
+                    const input = document.getElementById('solve-input');
+                    const propName = chip.split(':')[0].trim();
+                    const lines = input.value.split('\n').filter(l => l.trim() !== '');
+                    const foundIdx = lines.findIndex(l => l.trim().startsWith(propName + ':'));
+                    if (foundIdx !== -1) lines[foundIdx] = chip;
+                    else lines.push(chip);
+                    input.value = lines.join('\n');
+                    update3DFromRules(room, parseCSS(input.value));
+                };
+                chipsBox.appendChild(btn);
+            });
+
+            // Default to Learn Mode so player sees how it works first
+            switchMode('learn');
+            toggleTerminal(true);
+        }
+
+        function buildSandboxControls(room) {
+            const container = document.getElementById('sandbox-controls');
+            container.innerHTML = '';
+            sandboxState = {};
+
+            room.sandboxControls.forEach(ctrl => {
+                sandboxState[ctrl.prop] = ctrl.wrapFunc ? `${ctrl.wrapFunc}(${ctrl.initial}${ctrl.unit})` : `${ctrl.initial}${ctrl.unit}`;
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'space-y-1.5';
+
+                if (ctrl.type === 'slider') {
+                    const topRow = document.createElement('div');
+                    topRow.className = 'flex justify-between text-xs';
+                    const lbl = document.createElement('span');
+                    lbl.className = 'text-slate-300 font-medium';
+                    lbl.textContent = ctrl.label;
+                    const valBadge = document.createElement('code');
+                    valBadge.className = 'text-cyan-300 font-bold';
+                    valBadge.textContent = `${ctrl.initial}${ctrl.unit}`;
+                    topRow.appendChild(lbl);
+                    topRow.appendChild(valBadge);
+
+                    const slider = document.createElement('input');
+                    slider.type = 'range';
+                    slider.min = ctrl.min;
+                    slider.max = ctrl.max;
+                    slider.step = ctrl.step;
+                    slider.value = ctrl.initial;
+                    slider.className = 'w-full';
+
+                    slider.oninput = () => {
+                        playSFX('slide');
+                        const formatted = ctrl.wrapFunc ? `${ctrl.wrapFunc}(${slider.value}${ctrl.unit})` : `${slider.value}${ctrl.unit}`;
+                        valBadge.textContent = `${slider.value}${ctrl.unit}`;
+                        sandboxState[ctrl.prop] = formatted;
+                        syncSandboxTo3D(room);
+                    };
+
+                    wrapper.appendChild(topRow);
+                    wrapper.appendChild(slider);
+                } else if (ctrl.type === 'buttons') {
+                    const lbl = document.createElement('div');
+                    lbl.className = 'text-xs text-slate-300 font-medium';
+                    lbl.textContent = ctrl.label;
+                    wrapper.appendChild(lbl);
+
+                    const btnRow = document.createElement('div');
+                    btnRow.className = 'flex flex-wrap gap-1.5';
+                    ctrl.options.forEach(opt => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'code-font text-xs px-3 py-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-cyan-900 text-cyan-200 font-semibold transition';
+                        b.textContent = opt;
+                        b.onclick = () => {
+                            playSFX('click');
+                            sandboxState[ctrl.prop] = opt;
+                            syncSandboxTo3D(room);
+                        };
+                        btnRow.appendChild(b);
+                    });
+                    wrapper.appendChild(btnRow);
+                }
+
+                container.appendChild(wrapper);
+            });
+
+            syncSandboxTo3D(room);
+        }
+
+        function syncSandboxTo3D(room) {
+            const lines = Object.entries(sandboxState).map(([k, v]) => `  ${k}: ${v};`);
+            const fullCSS = `${room.prefix}\n${lines.join('\n')}\n${room.suffix}`;
+            document.getElementById('sandbox-live-css').textContent = fullCSS;
+            update3DFromRules(room, sandboxState);
+        }
+
+        function switchMode(mode) {
+            playSFX('click');
+            currentMode = mode;
+            const room = roomsData[currentRoomIdx];
+            const tabLearn = document.getElementById('tab-learn');
+            const tabSolve = document.getElementById('tab-solve');
+            const panelLearn = document.getElementById('panel-learn');
+            const panelSolve = document.getElementById('panel-solve');
+
+            if (mode === 'learn') {
+                tabLearn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-cyan-500 text-slate-950 shadow';
+                tabSolve.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white';
+                panelLearn.classList.remove('hidden');
+                panelSolve.classList.add('hidden');
+                syncSandboxTo3D(room);
+            } else {
+                tabSolve.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-emerald-400 text-slate-950 shadow';
+                tabLearn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white';
+                panelSolve.classList.remove('hidden');
+                panelLearn.classList.add('hidden');
+                const codeVal = document.getElementById('solve-input').value;
+                update3DFromRules(room, parseCSS(codeVal));
+            }
+        }
+
+        function resetPuzzleCode() {
+            playSFX('click');
+            const room = roomsData[currentRoomIdx];
+            const input = document.getElementById('solve-input');
+            input.value = room.defaultCode;
+            update3DFromRules(room, parseCSS(room.defaultCode));
+        }
+
+        function toggleHint() {
+            playSFX('click');
+            const room = roomsData[currentRoomIdx];
+            const box = document.getElementById('solve-hint-box');
+            box.textContent = '💡 רמז: ' + room.hint;
+            box.classList.toggle('hidden');
+        }
+
+        function checkSolution() {
+            const room = roomsData[currentRoomIdx];
+            const codeVal = document.getElementById('solve-input').value;
+            const rules = parseCSS(codeVal);
+            update3DFromRules(room, rules);
+
+            if (room.validate(rules)) {
+                playSFX('win');
+                room.solved = true;
+                portalGate.isOpen = true;
+                updateRoomSolvedBadge(true);
+                updateTotalProgress();
+
+                const solvedTotal = roomsData.filter(r => r.solved).length;
+                if (solvedTotal === roomsData.length) {
+                    showToast('מדהים! השלמת את כל 12 החדרים בכל 3 העולמות! 🏆');
+                    setTimeout(() => {
+                        document.getElementById('victory-modal').classList.remove('hidden');
+                    }, 1100);
+                } else {
+                    const nextIdx = (currentRoomIdx + 1) % roomsData.length;
+                    const nextRoom = roomsData[nextIdx];
+                    const changingWorld = nextRoom.worldId !== room.worldId;
+                    showToast(changingWorld
+                        ? `כל הכבוד! השלמת את העולם! עובר אל ${worldsData[nextRoom.worldId].name}... 🚀`
+                        : `השער נפתח! עובר לחדר הבא: ${nextRoom.title}... ⚡`);
+
+                    setTimeout(() => {
+                        playSFX('portal');
+                        loadRoom(nextIdx);
+                    }, 1600);
+                }
+            } else {
+                playSFX('error');
+                showToast('הקוד עדיין לא תואם ליעד — בדוק את הערכים או לחץ על רמז 💡', true);
+            }
+        }
+
+        function updateRoomSolvedBadge(isSolved) {
+            const el = document.getElementById('term-room-status');
+            if (isSolved) {
+                el.textContent = '✓ חדר נפרץ';
+                el.className = 'text-xs font-bold text-emerald-400';
+            } else {
+                el.textContent = '● חדר נעול';
+                el.className = 'text-xs font-bold text-amber-400';
+            }
+        }
+
+        function updateTotalProgress() {
+            const count = roomsData.filter(r => r.solved).length;
+            document.getElementById('total-solved-count').textContent = count;
+        }
+
+        function toggleTerminal(forceOpen) {
+            const panel = document.getElementById('terminal-panel');
+            if (typeof forceOpen === 'boolean') {
+                panel.classList.toggle('hidden', !forceOpen);
+            } else {
+                playSFX('click');
+                panel.classList.toggle('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 6. WORLD MAP MODAL & NAVIGATION
+        // =========================================================================
+        function openWorldMap() {
+            playSFX('click');
+            const grid = document.getElementById('worlds-grid');
+            grid.innerHTML = '';
+
+            worldsData.forEach(world => {
+                const worldRooms = roomsData.filter(r => r.worldId === world.id);
+                const solvedInWorld = worldRooms.filter(r => r.solved).length;
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900/95 border border-slate-700 rounded-2xl p-4 flex flex-col justify-between space-y-3';
+
+                let roomsHTML = '';
+                worldRooms.forEach(r => {
+                    const isCurrent = r.id === currentRoomIdx;
+                    roomsHTML += `
+                        <button onclick="selectRoomFromMap(${r.id})"
+                            class="w-full text-right px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                                isCurrent
+                                    ? 'bg-cyan-500/25 border border-cyan-400 text-white'
+                                    : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                            }">
+                            <span>${r.title}</span>
+                            <span>${r.solved ? '✅' : (isCurrent ? '📍' : '🔒')}</span>
+                        </button>
+                    `;
+                });
+
+                card.innerHTML = `
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold" style="color: ${world.accentHex}">${world.name}</span>
+                            <span class="text-xs text-slate-400 font-bold">${solvedInWorld}/4</span>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">${world.description}</p>
+                    </div>
+                    <div class="space-y-1.5 pt-1">${roomsHTML}</div>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.getElementById('world-map-modal').classList.remove('hidden');
+        }
+
+        function closeWorldMap() {
+            playSFX('click');
+            document.getElementById('world-map-modal').classList.add('hidden');
+        }
+
+        function selectRoomFromMap(roomIdx) {
+            playSFX('portal');
+            closeWorldMap();
+            loadRoom(roomIdx);
+        }
+
+        function startExperience() {
+            initAudio();
+            playSFX('win');
+            document.getElementById('welcome-modal').classList.add('hidden');
+            loadRoom(0);
+        }
+
+        function showToast(msg, isError = false) {
+            const banner = document.getElementById('toast-banner');
+            banner.textContent = msg;
+            banner.className = `fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-panel px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${
+                isError ? 'border-rose-400/80 text-rose-200' : 'border-emerald-400/80 text-emerald-200'
+            }`;
+            banner.style.opacity = '1';
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => { banner.style.opacity = '0'; }, 3500);
+        }
+
+        // =========================================================================
+        // 7. INPUT HANDLING & 3D ANIMATION LOOP
+        // =========================================================================
+        function resetCameraView() {
+            playSFX('click');
+            camPos.set(0, 4.0, 8.2);
+            yawAngle = 0;
+        }
+
+        function nudgeCameraYaw(delta) {
+            yawAngle += delta;
+        }
+
+        function setupEvents() {
+            // Live typing in code editor
+            document.getElementById('solve-input').addEventListener('input', (e) => {
+                playSFX('slide');
+                if (currentMode === 'solve') {
+                    update3DFromRules(roomsData[currentRoomIdx], parseCSS(e.target.value));
+                }
+            });
+
+            // Resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Pointer drag to look around
+            const canvas = renderer.domElement;
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevPointer = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                yawAngle -= (e.clientX - prevPointer.x) * 0.0045;
+                prevPointer = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    prevPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchmove', (e) => {
+                if (!isDragging || e.touches.length !== 1) return;
+                yawAngle -= (e.touches[0].clientX - prevPointer.x) * 0.0055;
+                prevPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }, { passive: true });
+            canvas.addEventListener('touchend', () => { isDragging = false; });
+
+            // Keyboard WASD / Arrow movement
+            window.addEventListener('keydown', (e) => {
+                if (document.activeElement.tagName === 'TEXTAREA') return;
+                keysPressed[e.key.toLowerCase()] = true;
+            });
+            window.addEventListener('keyup', (e) => {
+                keysPressed[e.key.toLowerCase()] = false;
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Keyboard camera movement
+            const moveSpeed = 0.09;
+            if (keysPressed['w'] || keysPressed['arrowup']) camPos.z = Math.max(-1.0, camPos.z - moveSpeed);
+            if (keysPressed['s'] || keysPressed['arrowdown']) camPos.z = Math.min(8.8, camPos.z + moveSpeed);
+            if (keysPressed['a'] || keysPressed['arrowleft']) camPos.x = Math.max(-6.5, camPos.x - moveSpeed);
+            if (keysPressed['d'] || keysPressed['arrowright']) camPos.x = Math.min(6.5, camPos.x + moveSpeed);
+
+            camera.position.lerp(camPos, 0.1);
+            const lookDir = new THREE.Vector3(0, -0.25, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yawAngle);
+            camera.lookAt(camera.position.clone().add(lookDir));
+
+            // Animate active room's 3D contraption smoothly
+            const room = roomsData[currentRoomIdx];
+            if (room) {
+                if (room.visualType === 'bridge_y' && stageActors.bridge) {
+                    stageActors.bridge.position.y += (stageActors.targetY - stageActors.bridge.position.y) * 0.1;
+                }
+                else if (room.visualType === 'cart_x' && stageActors.cart) {
+                    stageActors.cart.position.x += (stageActors.targetX - stageActors.cart.position.x) * 0.1;
+                }
+                else if (room.visualType === 'box_size' && stageActors.shield) {
+                    stageActors.shield.scale.x += (stageActors.targetW - stageActors.shield.scale.x) * 0.12;
+                    stageActors.shield.scale.y += (stageActors.targetH - stageActors.shield.scale.y) * 0.12;
+                }
+                else if (room.visualType === 'core_padding' && stageActors.shell) {
+                    stageActors.core.rotation.y = t * 1.2;
+                    const s = stageActors.shell.scale.x + (stageActors.targetScale - stageActors.shell.scale.x) * 0.12;
+                    stageActors.shell.scale.set(s, s, s);
+                }
+                else if (room.visualType === 'morph_sphere' && stageActors.boxMesh) {
+                    stageActors.boxMesh.rotation.y = t * 0.8;
+                    stageActors.sphereMesh.rotation.y = t * 0.8;
+                }
+                else if (room.visualType === 'crystal_color' && stageActors.crystal) {
+                    stageActors.crystal.rotation.y = t * 1.1;
+                    stageActors.crystal.position.y = 2.5 + Math.sin(t * 2.5) * 0.12;
+                }
+                else if (room.visualType === 'mirror_rotate' && stageActors.mirror) {
+                    stageActors.mirror.rotation.y += (stageActors.targetRotY - stageActors.mirror.rotation.y) * 0.12;
+                }
+                else if (stageActors.items) {
+                    stageActors.items.forEach((item, idx) => {
+                        item.mesh.position.lerp(item.targetPos, 0.12);
+                        item.mesh.rotation.y = Math.sin(t * 1.5 + idx) * 0.25;
+                    });
+                }
+            }
+
+            // Animate Exit Portal Doors opening
+            if (portalGate.isOpen) {
+                portalGate.doorL.position.x += (-2.2 - portalGate.doorL.position.x) * 0.06;
+                portalGate.doorR.position.x += (2.2 - portalGate.doorR.position.x) * 0.06;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.__start = function () {
+            init3D();
+            loadRoom(0);
+            animate();
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

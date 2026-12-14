@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>חדר בריחה תלת מימדי — המעבדה הנעולה</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Heebo', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .game-btn {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      box-shadow: 0 6px 20px rgba(79, 70, 229, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .game-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(79, 70, 229, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      filter: brightness(1.06);
+    }
+
+    .game-btn:active {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    .secondary-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: rgba(148, 163, 184, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .move-pad-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    .move-pad-btn:active {
+      transform: scale(0.92);
+      background: rgba(37, 99, 235, 0.65);
+    }
+
+    .crosshair-dot {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      margin-top: -5px;
+      border-radius: 9999px;
+      background: rgba(56, 189, 248, 0.85);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.95);
+      pointer-events: none;
+      z-index: 15;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .crosshair-dot.active {
+      transform: scale(1.75);
+      background: #34d399;
+      box-shadow: 0 0 16px rgba(52, 211, 153, 1);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.75; }
+      50% { opacity: 1; }
+    }
+
+    .glow-pulse {
+      animation: pulseGlow 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- מיכל התצוגה התלת מימדית -->
+  <div id="canvas-container" aria-label="סביבת חדר בריחה תלת מימדית"></div>
+
+  <!-- נקודת כיוון מרכזית -->
+  <div id="crosshair" class="crosshair-dot" title="כיוון מבט"></div>
+
+  <!-- סרגל עליון: כותרת, טיימר וסטטוס -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+      <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-bold text-lg">
+        🔐
+      </span>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">חדר בריחה תלת מימדי</h1>
+        <p id="objective-text" class="text-xs text-sky-300">מטרה: עבור בין 3 החדרים, אסוף 4 רמזים ופתח את הדלת</p>
+        <p id="room-indicator" class="text-[11px] text-emerald-300 font-semibold">אזור נוכחי: חדר 1 — אולם הכניסה</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2">
+        <span class="text-xs text-slate-400">זמן:</span>
+        <span id="timer-display" class="text-sm sm:text-base font-bold font-mono text-amber-300">06:00</span>
+      </div>
+
+      <button id="toggle-inventory-btn" type="button" class="secondary-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-100 flex items-center gap-1.5">
+        <span>🎒</span>
+        <span>רמזים (<span id="clues-count">0</span>/4)</span>
+      </button>
+
+      <button id="reset-game-btn" type="button" class="secondary-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-200 hover:text-white">
+        איפוס
+      </button>
+    </div>
+  </header>
+
+  <!-- תיבת הודעות / משוב למשתמש (ללא alert) -->
+  <div id="message-banner" class="fixed top-24 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-xl pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+    <div id="message-box" class="glass-panel rounded-2xl px-4 py-3 text-center text-sm font-medium text-sky-100 border border-sky-400/35">
+      ברוך הבא למתחם הבריחה!
+    </div>
+  </div>
+
+  <!-- לוח כיווני הליכה למגע / עכבר -->
+  <div id="walk-pad" class="fixed bottom-24 right-4 z-20 glass-panel rounded-2xl p-2.5 flex flex-col items-center gap-1.5" aria-label="כפתורי הליכה">
+    <button type="button" data-move="forward" class="move-pad-btn w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold text-sky-200" title="הליכה קדימה (W / חץ למעלה)">▲</button>
+    <div class="flex items-center gap-1.5">
+      <button type="button" data-move="left" class="move-pad-btn w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold text-sky-200" title="הליכה שמאלה (A / חץ שמאלה)">▶</button>
+      <button type="button" data-move="backward" class="move-pad-btn w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold text-sky-200" title="הליכה אחורה (S / חץ למטה)">▼</button>
+      <button type="button" data-move="right" class="move-pad-btn w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold text-sky-200" title="הליכה ימינה (D / חץ ימינה)">◀</button>
+    </div>
+  </div>
+
+  <!-- אינדיקטור חפץ ממוקד -->
+  <div id="target-tooltip" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold text-emerald-300 border border-emerald-400/40 hidden pointer-events-none">
+    לחץ או הקש כדי לבדוק חפץ
+  </div>
+
+  <!-- שורת כפתורי פעולה מהירים מחוץ לקנבס (בתחתית המסך) -->
+  <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-2xl flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+    <button id="btn-inspect-focused" type="button" class="game-btn rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold text-white">
+      🔍 בדיקת חפץ ממוקד
+    </button>
+    <button id="btn-open-keypad" type="button" class="game-btn rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold text-white">
+      🔢 לוח קודים (4 ספרות)
+    </button>
+    <button id="btn-hint" type="button" class="secondary-btn rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200">
+      💡 רמז
+    </button>
+  </footer>
+
+  <!-- חלונית רמזים ופריטים שנאספו -->
+  <aside id="inventory-modal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-lg p-6 space-y-4 border border-slate-600/40">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-3">
+        <h2 class="text-lg font-extrabold text-white">🎒 יומן חקירה ורמזים</h2>
+        <button id="close-inventory-btn" type="button" class="secondary-btn rounded-xl px-3 py-1 text-sm font-bold text-slate-300">✕</button>
+      </div>
+      <div id="clues-list" class="space-y-3 max-h-72 overflow-y-auto text-sm">
+        <p class="text-slate-400">עדיין לא אספת רמזים. לך בין 3 החדרים ולחץ על חפצים זוהרים.</p>
+      </div>
+      <div class="bg-slate-900/70 rounded-2xl p-3.5 border border-slate-700/60 text-xs text-slate-300 space-y-1">
+        <p class="font-bold text-sky-300">שליטה והליכה בתלת-ממד:</p>
+        <p>• הליכה: מקשי WASD או חצים במקלדת, או כפתורי החצים בפינה הימנית התחתונה.</p>
+        <p>• מבט: גרור עם העכבר או האצבע כדי לסובב את המבט בחדרים.</p>
+        <p>• בדיקה: לחץ על חפץ בחדר או השתמש בכפתור "בדיקת חפץ ממוקד".</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- חלונית לוח הקודים (4 ספרות) -->
+  <div id="keypad-modal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-sm p-6 space-y-5 border border-indigo-400/35">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-white">🔢 לוח מקשים לדלת</h2>
+          <p class="text-xs text-slate-400">הזן קוד בן 4 ספרות לפתיחת דלת היציאה</p>
+        </div>
+        <button id="close-keypad-btn" type="button" class="secondary-btn rounded-xl px-3 py-1 text-sm font-bold text-slate-300">✕</button>
+      </div>
+
+      <div id="keypad-screen" class="bg-slate-950/90 border border-indigo-500/40 rounded-2xl py-3 px-4 text-center font-mono text-2xl tracking-[0.45em] text-emerald-400">
+        ----
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center" dir="ltr">
+        <button type="button" data-digit="1" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">1</button>
+        <button type="button" data-digit="2" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">2</button>
+        <button type="button" data-digit="3" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">3</button>
+        <button type="button" data-digit="4" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">4</button>
+        <button type="button" data-digit="5" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">5</button>
+        <button type="button" data-digit="6" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">6</button>
+        <button type="button" data-digit="7" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">7</button>
+        <button type="button" data-digit="8" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">8</button>
+        <button type="button" data-digit="9" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">9</button>
+        <button type="button" id="keypad-clear" class="secondary-btn rounded-2xl py-3 text-sm font-bold text-rose-300">נקה</button>
+        <button type="button" data-digit="0" class="keypad-digit secondary-btn rounded-2xl py-3 text-lg font-bold text-white">0</button>
+        <button type="button" id="keypad-submit" class="game-btn rounded-2xl py-3 text-sm font-bold text-white">אישור</button>
+      </div>
+
+      <p id="keypad-feedback" class="text-center text-xs min-h-[1.25rem] text-amber-300"></p>
+    </div>
+  </div>
+
+  <!-- חלונית סיום משחק (ניצחון או סיום זמן) -->
+  <div id="end-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-md p-7 text-center space-y-5 border border-emerald-400/40">
+      <div id="end-icon" class="text-5xl">🎉</div>
+      <h2 id="end-title" class="text-2xl font-extrabold text-white">ברכות! נמלטת מהחדר</h2>
+      <p id="end-desc" class="text-sm text-slate-300 leading-relaxed">
+        פתרת את כל הרמזים ופתחת את דלת המעבדה בהצלחה.
+      </p>
+      <div class="bg-slate-900/75 rounded-2xl p-3.5 text-xs text-slate-300 flex justify-around border border-slate-700/60">
+        <div>
+          <span class="block text-slate-400">רמזים שנמצאו</span>
+          <strong id="end-clues" class="text-base text-sky-300">4/4</strong>
+        </div>
+        <div>
+          <span class="block text-slate-400">זמן שנותר</span>
+          <strong id="end-time" class="text-base text-emerald-300">03:20</strong>
+        </div>
+      </div>
+      <button id="play-again-btn" type="button" class="game-btn w-full rounded-2xl py-3 text-sm font-extrabold text-white">
+        שחק שוב
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * חדר בריחה תלת מימדי בן 3 חדרים מחוברים מבוסס Three.js
+     * תומך בהליכה חופשית עם מניעת חדירה לקירות, סיבוב מבט בעכבר/מגע, ו-4 רמזים לקוד הדלת.
+     */
+    (function () {
+      "use strict";
+
+      // קוד הפתיחה של הדלת (4 ספרות): מורכב מ-4 רמזים הפזורים ב-3 החדרים
+      const SECRET_CODE = "7392";
+      const INITIAL_SECONDS = 360; // 6 דקות למתחם בן 3 חדרים
+      const PLAYER_RADIUS = 0.42;
+      const WALK_SPEED = 4.4;
+
+      // מצב המשחק המרכזי
+      const state = {
+        secondsLeft: INITIAL_SECONDS,
+        isGameOver: false,
+        doorUnlocked: false,
+        enteredCode: "",
+        discoveredClues: new Set(),
+        focusedObject: null,
+        isDragging: false,
+        lastPointerX: 0,
+        lastPointerY: 0,
+        yaw: 0,
+        pitch: 0.03,
+        fov: 62,
+        touchStartDist: null,
+        keysPressed: new Set(),
+        padDirection: null,
+        currentRoomName: "חדר 1 — אולם הכניסה"
+      };
+
+      // הפניות לאלמנטים בממשק
+      const container = document.getElementById("canvas-container");
+      const crosshair = document.getElementById("crosshair");
+      const timerDisplay = document.getElementById("timer-display");
+      const cluesCountEl = document.getElementById("clues-count");
+      const cluesListEl = document.getElementById("clues-list");
+      const objectiveTextEl = document.getElementById("objective-text");
+      const roomIndicatorEl = document.getElementById("room-indicator");
+      const targetTooltipEl = document.getElementById("target-tooltip");
+      const messageBannerEl = document.getElementById("message-banner");
+      const messageBoxEl = document.getElementById("message-box");
+
+      const inventoryModal = document.getElementById("inventory-modal");
+      const keypadModal = document.getElementById("keypad-modal");
+      const keypadScreenEl = document.getElementById("keypad-screen");
+      const keypadFeedbackEl = document.getElementById("keypad-feedback");
+      const endModal = document.getElementById("end-modal");
+
+      let messageTimeout = null;
+      let timerInterval = null;
+      let lastFrameTime = performance.now();
+
+      // משתני Three.js
+      let scene, camera, renderer, raycaster, pointerNDC;
+      let interactiveMeshes = [];
+      let obstacleBoxes = []; // תיבות התנגשות (קירות, כנים, רהיטים)
+      let doorPanelMesh, doorStatusLight, cubeCoreMesh, generatorCoreMesh, safeMesh;
+      let lastPointerNDC = { x: 0, y: 0 };
+
+      /**
+       * הצגת הודעת משוב זמנית בראש המסך
+       */
+      function showMessage(text, tone = "info") {
+        try {
+          if (!messageBannerEl || !messageBoxEl) return;
+          messageBoxEl.textContent = text;
+
+          messageBoxEl.classList.remove(
+            "text-sky-100", "border-sky-400/35",
+            "text-emerald-200", "border-emerald-400/45",
+            "text-amber-200", "border-amber-400/45",
+            "text-rose-200", "border-rose-400/45"
+          );
+
+          if (tone === "success") {
+            messageBoxEl.classList.add("text-emerald-200", "border-emerald-400/45");
+          } else if (tone === "warning") {
+            messageBoxEl.classList.add("text-amber-200", "border-amber-400/45");
+          } else if (tone === "error") {
+            messageBoxEl.classList.add("text-rose-200", "border-rose-400/45");
+          } else {
+            messageBoxEl.classList.add("text-sky-100", "border-sky-400/35");
+          }
+
+          messageBannerEl.classList.remove("opacity-0", "-translate-y-2");
+          messageBannerEl.classList.add("opacity-100", "translate-y-0");
+
+          if (messageTimeout) clearTimeout(messageTimeout);
+          messageTimeout = setTimeout(() => {
+            messageBannerEl.classList.remove("opacity-100", "translate-y-0");
+            messageBannerEl.classList.add("opacity-0", "-translate-y-2");
+          }, 3600);
+        } catch (err) {
+          console.error("שגיאה בהצגת הודעה:", err);
+        }
+      }
+
+      /**
+       * עיצוב שניות לפורמט MM:SS
+       */
+      function formatTime(totalSec) {
+        const safeSec = Math.max(0, totalSec);
+        const mins = Math.floor(safeSec / 60);
+        const secs = safeSec % 60;
+        return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+
+      /**
+       * עדכון תצוגת הטיימר
+       */
+      function updateTimerDisplay() {
+        timerDisplay.textContent = formatTime(state.secondsLeft);
+        if (state.secondsLeft <= 60) {
+          timerDisplay.classList.remove("text-amber-300");
+          timerDisplay.classList.add("text-rose-400");
+        } else {
+          timerDisplay.classList.remove("text-rose-400");
+          timerDisplay.classList.add("text-amber-300");
+        }
+      }
+
+      /**
+       * זיהוי החדר שבו נמצא השחקן לפי מיקום Z
+       * חדר 1 (אולם כניסה): z > -3
+       * חדר 2 (חדר בקרה): -13 <= z <= -3
+       * חדר 3 (חדר יציאה): z < -13
+       */
+      function updateCurrentRoomIndicator() {
+        if (!camera) return;
+        const z = camera.position.z;
+        let nextRoom = "חדר 1 — אולם הכניסה";
+        if (z < -13) {
+          nextRoom = "חדר 3 — חדר היציאה הנעול";
+        } else if (z <= -3) {
+          nextRoom = "חדר 2 — חדר הבקרה והאנרגיה";
+        }
+
+        if (nextRoom !== state.currentRoomName) {
+          state.currentRoomName = nextRoom;
+          roomIndicatorEl.textContent = `אזור נוכחי: ${nextRoom}`;
+          showMessage(`נכנסת אל ${nextRoom}`, "info");
+        }
+      }
+
+      /**
+       * הוספת רמז חדש ליומן ועדכון הממשק
+       */
+      function addClue(id, title, detail) {
+        if (!state.discoveredClues.has(id)) {
+          state.discoveredClues.add(id);
+          renderCluesList();
+          showMessage(`נמצא רמז חדש: ${title}`, "success");
+        } else {
+          showMessage(`${title}: ${detail}`, "info");
+        }
+        cluesCountEl.textContent = String(state.discoveredClues.size);
+
+        if (state.discoveredClues.size === 4 && !state.doorUnlocked) {
+          objectiveTextEl.textContent = "מטרה: הגע לחדר 3 והזן את הקוד 7392 בלוח המקשים!";
+        }
+      }
+
+      /**
+       * רינדור רשימת הרמזים ביומן
+       */
+      function renderCluesList() {
+        const clueDefinitions = {
+          desk_note: {
+            title: "חדר 1 — פתק על שולחן העבודה (ספרה 1)",
+            text: "כתוב על הפתק: 'הספרה הראשונה של הקוד היא 7'."
+          },
+          holo_cube: {
+            title: "חדר 1 — הקובייה המרחפת (ספרה 2)",
+            text: "הקובייה משדרת את הספרה השנייה: 3."
+          },
+          control_terminal: {
+            title: "חדר 2 — מסוף הבקרה האנרגטי (ספרה 3)",
+            text: "על המסך מופיע: 'הספרה השלישית היא 9'."
+          },
+          safe_terminal: {
+            title: "חדר 3 — כספת היציאה (ספרה 4)",
+            text: "חרוט על הכספת: 'הספרה הרביעית היא 2'."
+          }
+        };
+
+        if (state.discoveredClues.size === 0) {
+          cluesListEl.innerHTML = `<p class="text-slate-400">עדיין לא אספת רמזים. הלך בין 3 החדרים ולחץ על חפצים זוהרים.</p>`;
+          return;
+        }
+
+        const htmlParts = [];
+        state.discoveredClues.forEach((key) => {
+          const item = clueDefinitions[key];
+          if (item) {
+            htmlParts.push(`
+              <div class="bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-3.5 space-y-1">
+                <div class="font-bold text-emerald-300">${item.title}</div>
+                <div class="text-slate-200 text-xs leading-relaxed">${item.text}</div>
+              </div>
+            `);
+          }
+        });
+        cluesListEl.innerHTML = htmlParts.join("");
+      }
+
+      /**
+       * הוספת קיר או מכשול עם תיבת התנגשות AABB
+       */
+      function addSolidBox(x, y, z, w, h, d, material, castShadow = true, receiveShadow = true) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        scene.add(mesh);
+
+        obstacleBoxes.push({
+          minX: x - w / 2,
+          maxX: x + w / 2,
+          minZ: z - d / 2,
+          maxZ: z + d / 2
+        });
+        return mesh;
+      }
+
+      /**
+       * בדיקת התנגשות מעגל (שחקן) מול תיבות המכשולים במישור XZ
+       */
+      function collidesAtPosition(nx, nz) {
+        for (let i = 0; i < obstacleBoxes.length; i++) {
+          const box = obstacleBoxes[i];
+          const closestX = Math.max(box.minX, Math.min(nx, box.maxX));
+          const closestZ = Math.max(box.minZ, Math.min(nz, box.maxZ));
+          const dx = nx - closestX;
+          const dz = nz - closestZ;
+          if (dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      /**
+       * בניית הסצנה התלת-ממדית של 3 חדרים מחוברים לאורך ציר Z (מ-z=4 עד z=-22)
+       */
+      function initThreeScene() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x090d16);
+        scene.fog = new THREE.FogExp2(0x090d16, 0.032);
+
+        obstacleBoxes = [];
+        interactiveMeshes = [];
+
+        const width = container.clientWidth || window.innerWidth;
+        const height = container.clientHeight || window.innerHeight;
+
+        camera = new THREE.PerspectiveCamera(state.fov, width / height, 0.1, 70);
+        camera.position.set(0, 1.65, 2.2);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        container.innerHTML = "";
+        container.appendChild(renderer.domElement);
+
+        raycaster = new THREE.Raycaster();
+        pointerNDC = new THREE.Vector2(0, 0);
+
+        // תאורה לכל 3 החדרים
+        const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.62);
+        scene.add(ambientLight);
+
+        const room1Light = new THREE.PointLight(0x38bdf8, 1.5, 16);
+        room1Light.position.set(0, 3.6, 0);
+        scene.add(room1Light);
+
+        const room2Light = new THREE.PointLight(0xa855f7, 1.6, 16);
+        room2Light.position.set(0, 3.6, -8);
+        scene.add(room2Light);
+
+        const room3Light = new THREE.PointLight(0x34d399, 1.5, 16);
+        room3Light.position.set(0, 3.6, -16.5);
+        scene.add(room3Light);
+
+        const doorGlowLight = new THREE.PointLight(0xf43f5e, 1.35, 8);
+        doorGlowLight.position.set(0, 1.7, -20.5);
+        scene.add(doorGlowLight);
+        doorStatusLight = doorGlowLight;
+
+        // חומרים
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.75,
+          metalness: 0.15
+        });
+
+        const room2WallMat = new THREE.MeshStandardMaterial({
+          color: 0x1e1b4b,
+          roughness: 0.72,
+          metalness: 0.2
+        });
+
+        const room3WallMat = new THREE.MeshStandardMaterial({
+          color: 0x132a2e,
+          roughness: 0.72,
+          metalness: 0.2
+        });
+
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.45,
+          metalness: 0.35
+        });
+
+        const accentTrimMat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          roughness: 0.4,
+          metalness: 0.6
+        });
+
+        // רצפה ארוכה ותקרה לכל אורך 3 החדרים (z מ-4.5 עד -21.5)
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(11, 0.3, 27), floorMat);
+        floor.position.set(0, -0.15, -8.5);
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const gridHelper = new THREE.GridHelper(26, 26, 0x38bdf8, 0x1e293b);
+        gridHelper.position.set(0, 0.01, -8.5);
+        scene.add(gridHelper);
+
+        const ceiling = new THREE.Mesh(new THREE.BoxGeometry(11, 0.25, 27), wallMat);
+        ceiling.position.set(0, 4.1, -8.5);
+        scene.add(ceiling);
+
+        // --- קירות חיצוניים ומחיצות עם פתחי מעבר רחבים (רוחב מעבר 3.2 מטר) ---
+        // קיר אחורי של חדר 1 (מאחורי נקודת ההתחלה)
+        addSolidBox(0, 2.0, 4.2, 10.4, 4.2, 0.3, wallMat);
+
+        // קירות צד של חדר 1 (z מ-4.2 עד -3.5)
+        addSolidBox(-4.6, 2.0, 0.35, 0.3, 4.2, 8.0, wallMat);
+        addSolidBox(4.6, 2.0, 0.35, 0.3, 4.2, 8.0, wallMat);
+
+        // מחיצה בין חדר 1 לחדר 2 ב-z = -3.5 עם פתח מרכזי (x מ- -1.6 עד 1.6)
+        addSolidBox(-3.1, 2.0, -3.5, 3.2, 4.2, 0.3, wallMat);
+        addSolidBox(3.1, 2.0, -3.5, 3.2, 4.2, 0.3, wallMat);
+
+        // קירות צד של חדר 2 (z מ- -3.5 עד -12.5)
+        addSolidBox(-4.6, 2.0, -8.0, 0.3, 4.2, 9.2, room2WallMat);
+        addSolidBox(4.6, 2.0, -8.0, 0.3, 4.2, 9.2, room2WallMat);
+
+        // מחיצה בין חדר 2 לחדר 3 ב-z = -12.5 עם פתח מרכזי
+        addSolidBox(-3.1, 2.0, -12.5, 3.2, 4.2, 0.3, room2WallMat);
+        addSolidBox(3.1, 2.0, -12.5, 3.2, 4.2, 0.3, room2WallMat);
+
+        // קירות צד של חדר 3 (z מ- -12.5 עד -21.0)
+        addSolidBox(-4.6, 2.0, -16.75, 0.3, 4.2, 8.8, room3WallMat);
+        addSolidBox(4.6, 2.0, -16.75, 0.3, 4.2, 8.8, room3WallMat);
+
+        // קיר סיום של חדר 3 ב-z = -21.0
+        addSolidBox(0, 2.0, -21.0, 9.6, 4.2, 0.3, room3WallMat);
+
+        // --- חפצים ורמזים בחדר 1 ---
+        // שולחן עבודה בצד שמאל של חדר 1 (עם התנגשות)
+        addSolidBox(-3.2, 0.44, -0.5, 1.8, 0.88, 1.0, new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.65 }));
+
+        const noteMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.04, 0.35),
+          new THREE.MeshStandardMaterial({
+            color: 0xfef08a,
+            emissive: 0xca8a04,
+            emissiveIntensity: 0.3,
+            roughness: 0.5
+          })
+        );
+        noteMesh.position.set(-3.1, 0.92, -0.5);
+        noteMesh.rotation.y = 0.25;
+        noteMesh.userData = {
+          id: "desk_note",
+          label: "חדר 1: פתק צהוב על השולחן (רמז 1)",
+          action: "clue_desk"
+        };
+        scene.add(noteMesh);
+        interactiveMeshes.push(noteMesh);
+
+        // קובייה מרחפת על כן בצד ימין של חדר 1
+        addSolidBox(2.9, 0.48, -0.8, 1.0, 0.96, 1.0, accentTrimMat);
+        cubeCoreMesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.42, 0),
+          new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.72,
+            roughness: 0.2,
+            metalness: 0.5
+          })
+        );
+        cubeCoreMesh.position.set(2.9, 1.55, -0.8);
+        cubeCoreMesh.userData = {
+          id: "holo_cube",
+          label: "חדר 1: קובייה מרחפת (רמז 2)",
+          action: "clue_cube"
+        };
+        scene.add(cubeCoreMesh);
+        interactiveMeshes.push(cubeCoreMesh);
+
+        // --- חפצים ורמזים בחדר 2 (חדר הבקרה) ---
+        addSolidBox(0, 0.5, -8.2, 1.2, 1.0, 1.2, accentTrimMat);
+        generatorCoreMesh = new THREE.Mesh(
+          new THREE.TorusKnotGeometry(0.35, 0.1, 64, 12),
+          new THREE.MeshStandardMaterial({
+            color: 0xc084fc,
+            emissive: 0x7e22ce,
+            emissiveIntensity: 0.65,
+            roughness: 0.25,
+            metalness: 0.6
+          })
+        );
+        generatorCoreMesh.position.set(0, 1.65, -8.2);
+        generatorCoreMesh.userData = {
+          id: "control_terminal",
+          label: "חדר 2: ליבת הבקרה הסגולה (רמז 3)",
+          action: "clue_control"
+        };
+        scene.add(generatorCoreMesh);
+        interactiveMeshes.push(generatorCoreMesh);
+
+        // --- חפצים ודלת יציאה בחדר 3 (חדר היציאה) ---
+        safeMesh = addSolidBox(3.1, 0.45, -16.8, 0.95, 0.9, 0.85, new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          emissive: 0x10b981,
+          emissiveIntensity: 0.22,
+          metalness: 0.7,
+          roughness: 0.3
+        }));
+        safeMesh.userData = {
+          id: "safe_terminal",
+          label: "חדר 3: כספת היציאה (רמז 4)",
+          action: "clue_safe"
+        };
+        scene.add(safeMesh);
+        interactiveMeshes.push(safeMesh);
+
+        // דלת היציאה בקיר האחורי של חדר 3 (z = -20.8)
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.95, 0.24), accentTrimMat);
+        doorFrame.position.set(0, 1.48, -20.82);
+        scene.add(doorFrame);
+
+        doorPanelMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.58, 2.68, 0.16),
+          new THREE.MeshStandardMaterial({
+            color: 0x3b4252,
+            roughness: 0.35,
+            metalness: 0.75
+          })
+        );
+        doorPanelMesh.position.set(0, 1.36, -20.76);
+        doorPanelMesh.userData = {
+          id: "exit_door",
+          label: "חדר 3: דלת היציאה הנעולה (לחץ לפתיחת לוח הקודים)",
+          action: "keypad"
+        };
+        scene.add(doorPanelMesh);
+        interactiveMeshes.push(doorPanelMesh);
+
+        const keypadMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.5, 0.12),
+          new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            emissive: 0x1d4ed8,
+            emissiveIntensity: 0.5,
+            roughness: 0.25
+          })
+        );
+        keypadMesh.position.set(1.2, 1.42, -20.72);
+        keypadMesh.userData = {
+          id: "door_keypad",
+          label: "חדר 3: לוח מקשים דיגיטלי לדלת",
+          action: "keypad"
+        };
+        scene.add(keypadMesh);
+        interactiveMeshes.push(keypadMesh);
+      }
+
+      /**
+       * הפעלת פעולה על חפץ שנבחר
+       */
+      function triggerObjectAction(obj) {
+        if (!obj || !obj.userData || state.isGameOver) return;
+        const action = obj.userData.action;
+
+        if (action === "clue_desk") {
+          addClue("desk_note", "פתק על שולחן העבודה (חדר 1)", "הספרה הראשונה היא 7.");
+        } else if (action === "clue_cube") {
+          addClue("holo_cube", "הקובייה המרחפת (חדר 1)", "הספרה השנייה היא 3.");
+        } else if (action === "clue_control") {
+          addClue("control_terminal", "ליבת הבקרה (חדר 2)", "הספרה השלישית היא 9.");
+        } else if (action === "clue_safe") {
+          addClue("safe_terminal", "כספת היציאה (חדר 3)", "הספרה הרביעית היא 2.");
+        } else if (action === "keypad") {
+          if (state.doorUnlocked) {
+            finishGame(true);
+          } else {
+            openKeypadModal();
+          }
+        }
+      }
+
+      /**
+       * בדיקת קרן (Raycasting) ממרכז המסך או מנקודת לחיצה
+       */
+      function raycastFromNDC(ndcX, ndcY, shouldTrigger = false) {
+        try {
+          pointerNDC.set(ndcX, ndcY);
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObjects(interactiveMeshes, false);
+
+          if (hits.length > 0) {
+            const topObj = hits[0].object;
+            state.focusedObject = topObj;
+            targetTooltipEl.textContent = `${topObj.userData.label || "חפץ אינטראקטיבי"} — לחץ לפתיחה/בדיקה`;
+            targetTooltipEl.classList.remove("hidden");
+            crosshair.classList.add("active");
+
+            if (shouldTrigger) {
+              triggerObjectAction(topObj);
+            }
+            return true;
+          } else {
+            state.focusedObject = null;
+            targetTooltipEl.classList.add("hidden");
+            crosshair.classList.remove("active");
+            return false;
+          }
+        } catch (err) {
+          console.error("שגיאה בבדיקת חפץ בתלת-ממד:", err);
+          return false;
+        }
+      }
+
+      /**
+       * בדיקת חפץ קרוב לשחקן כגיבוי אם הלחיצה לא פגעה ישירות במודל
+       */
+      function inspectNearestOrFocusedObject(ndcX = 0, ndcY = 0) {
+        if (raycastFromNDC(ndcX, ndcY, true)) {
+          return true;
+        }
+        if (state.focusedObject) {
+          triggerObjectAction(state.focusedObject);
+          return true;
+        }
+        if (!camera || interactiveMeshes.length === 0) return false;
+
+        let closestObj = null;
+        let minDist = 4.2; // מרחק סביר לבדיקה/פתיחה בחדר
+
+        for (let i = 0; i < interactiveMeshes.length; i++) {
+          const obj = interactiveMeshes[i];
+          const dist = camera.position.distanceTo(obj.position);
+          if (dist < minDist) {
+            minDist = dist;
+            closestObj = obj;
+          }
+        }
+
+        if (closestObj) {
+          state.focusedObject = closestObj;
+          triggerObjectAction(closestObj);
+          return true;
+        }
+        return false;
+      }
+
+      /**
+       * עדכון הליכת השחקן לפי מקשים או כפתורי כיוון
+       */
+      function updatePlayerMovement(dt) {
+        if (state.isGameOver || !camera) return;
+
+        let forwardInput = 0;
+        let strafeInput = 0;
+
+        if (state.keysPressed.has("KeyW") || state.keysPressed.has("ArrowUp") || state.padDirection === "forward") {
+          forwardInput += 1;
+        }
+        if (state.keysPressed.has("KeyS") || state.keysPressed.has("ArrowDown") || state.padDirection === "backward") {
+          forwardInput -= 1;
+        }
+        if (state.keysPressed.has("KeyA") || state.keysPressed.has("ArrowLeft") || state.padDirection === "left") {
+          strafeInput -= 1;
+        }
+        if (state.keysPressed.has("KeyD") || state.keysPressed.has("ArrowRight") || state.padDirection === "right") {
+          strafeInput += 1;
+        }
+
+        if (forwardInput === 0 && strafeInput === 0) return;
+
+        // וקטור קדימה והצידה במישור האופקי לפי yaw
+        const forwardX = -Math.sin(state.yaw);
+        const forwardZ = -Math.cos(state.yaw);
+        const rightX = Math.cos(state.yaw);
+        const rightZ = -Math.sin(state.yaw);
+
+        let moveX = forwardX * forwardInput + rightX * strafeInput;
+        let moveZ = forwardZ * forwardInput + rightZ * strafeInput;
+
+        const len = Math.hypot(moveX, moveZ);
+        if (len > 0) {
+          moveX = (moveX / len) * WALK_SPEED * dt;
+          moveZ = (moveZ / len) * WALK_SPEED * dt;
+        }
+
+        const currX = camera.position.x;
+        const currZ = camera.position.z;
+
+        // בדיקת ציר X וציר Z בנפרד מאפשרת החלקה חלקה לאורך קירות
+        if (!collidesAtPosition(currX + moveX, currZ)) {
+          camera.position.x = currX + moveX;
+        }
+        if (!collidesAtPosition(camera.position.x, currZ + moveZ)) {
+          camera.position.z = currZ + moveZ;
+        }
+
+        updateCurrentRoomIndicator();
+      }
+
+      /**
+       * עדכון כיוון המצלמה לפי זוויות yaw ו-pitch
+       */
+      function applyCameraOrientation() {
+        const clampedPitch = Math.max(-0.75, Math.min(0.75, state.pitch));
+        state.pitch = clampedPitch;
+
+        const euler = new THREE.Euler(state.pitch, state.yaw, 0, "YXZ");
+        camera.quaternion.setFromEuler(euler);
+      }
+
+      /**
+       * פתיחה וסגירה של לוח הקודים
+       */
+      function openKeypadModal() {
+        if (state.isGameOver) return;
+        state.enteredCode = "";
+        keypadScreenEl.textContent = "----";
+        keypadFeedbackEl.textContent = "";
+        keypadModal.classList.remove("hidden");
+        keypadModal.classList.add("flex");
+      }
+
+      function closeKeypadModal() {
+        keypadModal.classList.add("hidden");
+        keypadModal.classList.remove("flex");
+      }
+
+      function handleDigitInput(digit) {
+        if (state.enteredCode.length >= 4) return;
+        state.enteredCode += digit;
+        keypadScreenEl.textContent = state.enteredCode.padEnd(4, "-");
+        keypadFeedbackEl.textContent = "";
+      }
+
+      function handleKeypadClear() {
+        state.enteredCode = "";
+        keypadScreenEl.textContent = "----";
+        keypadFeedbackEl.textContent = "";
+      }
+
+      function handleKeypadSubmit() {
+        if (state.enteredCode.length < 4) {
+          keypadFeedbackEl.textContent = "יש להזין 4 ספרות בדיוק.";
+          return;
+        }
+
+        if (state.enteredCode === SECRET_CODE) {
+          state.doorUnlocked = true;
+          keypadFeedbackEl.textContent = "הקוד נכון! הדלת נפתחת...";
+          if (doorStatusLight) {
+            doorStatusLight.color.setHex(0x10b981);
+            doorStatusLight.intensity = 2.0;
+          }
+          objectiveTextEl.textContent = "הדלת נפתחה! לחץ על הדלת כדי לצאת.";
+          showMessage("הקוד התקבל! דלת היציאה בחדר 3 נפתחה!", "success");
+
+          setTimeout(() => {
+            closeKeypadModal();
+            finishGame(true);
+          }, 700);
+        } else {
+          keypadFeedbackEl.textContent = "קוד שגוי. בדוק שוב את 4 הרמזים ב-3 החדרים.";
+          state.enteredCode = "";
+          keypadScreenEl.textContent = "----";
+        }
+      }
+
+      /**
+       * סיום המשחק (ניצחון או הפסד עקב זמן)
+       */
+      function finishGame(won) {
+        if (state.isGameOver) return;
+        state.isGameOver = true;
+        if (timerInterval) clearInterval(timerInterval);
+
+        const endIcon = document.getElementById("end-icon");
+        const endTitle = document.getElementById("end-title");
+        const endDesc = document.getElementById("end-desc");
+        const endClues = document.getElementById("end-clues");
+        const endTime = document.getElementById("end-time");
+
+        endClues.textContent = `${state.discoveredClues.size}/4`;
+        endTime.textContent = formatTime(state.secondsLeft);
+
+        if (won) {
+          endIcon.textContent = "🏆";
+          endTitle.textContent = "הצלחת לברוח מהמתחם!";
+          endDesc.textContent = "עברת בין 3 החדרים, פיצחת את הקוד 7392 ופתחת את דלת היציאה בזמן.";
+        } else {
+          endIcon.textContent = "⏳";
+          endTitle.textContent = "הזמן נגמר!";
+          endDesc.textContent = "המערכת ננעלה מחדש לפני שפתחת את הדלת. נסה שוב!";
+        }
+
+        endModal.classList.remove("hidden");
+        endModal.classList.add("flex");
+      }
+
+      /**
+       * אתחול / איפוס מלא של המשחק
+       */
+      function resetGame() {
+        if (timerInterval) clearInterval(timerInterval);
+
+        state.secondsLeft = INITIAL_SECONDS;
+        state.isGameOver = false;
+        state.doorUnlocked = false;
+        state.enteredCode = "";
+        state.discoveredClues.clear();
+        state.focusedObject = null;
+        state.yaw = 0;
+        state.pitch = 0.03;
+        state.fov = 62;
+        state.currentRoomName = "חדר 1 — אולם הכניסה";
+
+        if (camera) {
+          camera.position.set(0, 1.65, 2.2);
+          camera.fov = state.fov;
+          camera.updateProjectionMatrix();
+        }
+        applyCameraOrientation();
+
+        if (doorPanelMesh) {
+          doorPanelMesh.rotation.y = 0;
+        }
+        if (doorStatusLight) {
+          doorStatusLight.color.setHex(0xf43f5e);
+          doorStatusLight.intensity = 1.35;
+        }
+
+        cluesCountEl.textContent = "0";
+        objectiveTextEl.textContent = "מטרה: עבור בין 3 החדרים, אסוף 4 רמזים ופתח את הדלת";
+        roomIndicatorEl.textContent = `אזור נוכחי: ${state.currentRoomName}`;
+        renderCluesList();
+        updateTimerDisplay();
+
+        endModal.classList.add("hidden");
+        endModal.classList.remove("flex");
+        closeKeypadModal();
+
+        timerInterval = setInterval(() => {
+          if (state.isGameOver) return;
+          state.secondsLeft -= 1;
+          updateTimerDisplay();
+          if (state.secondsLeft <= 0) {
+            finishGame(false);
+          }
+        }, 1000);
+
+        showMessage("המתחם אופס! השתמש ב-WASD/חצים או בכפתורי ההליכה כדי לעבור בין החדרים.", "info");
+      }
+
+      /**
+       * רישום מאזיני אירועים (מקלדת, עכבר, מגע, גודל מסך וכפתורים)
+       */
+      function bindEvents() {
+        window.addEventListener("resize", () => {
+          const w = container.clientWidth || window.innerWidth;
+          const h = container.clientHeight || window.innerHeight;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        });
+
+        // הליכה במקלדת (WASD וחיצים)
+        window.addEventListener("keydown", (e) => {
+          state.keysPressed.add(e.code);
+        });
+
+        window.addEventListener("keyup", (e) => {
+          state.keysPressed.delete(e.code);
+        });
+
+        // כפתורי הליכה למגע ועכבר
+        document.querySelectorAll(".move-pad-btn").forEach((btn) => {
+          const dir = btn.getAttribute("data-move");
+          const startMove = (ev) => {
+            ev.preventDefault();
+            state.padDirection = dir;
+          };
+          const stopMove = () => {
+            if (state.padDirection === dir) {
+              state.padDirection = null;
+            }
+          };
+
+          btn.addEventListener("mousedown", startMove);
+          btn.addEventListener("touchstart", startMove, { passive: false });
+          window.addEventListener("mouseup", stopMove);
+          btn.addEventListener("touchend", stopMove);
+          btn.addEventListener("touchcancel", stopMove);
+        });
+
+        // סיבוב מבט בעכבר
+        let dragDistance = 0;
+
+        container.addEventListener("mousedown", (e) => {
+          if (state.isGameOver) return;
+          state.isDragging = true;
+          dragDistance = 0;
+          state.lastPointerX = e.clientX;
+          state.lastPointerY = e.clientY;
+
+          const rect = renderer.domElement.getBoundingClientRect();
+          lastPointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          lastPointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        });
+
+        window.addEventListener("mousemove", (e) => {
+          if (!state.isDragging || state.isGameOver) return;
+          const dx = e.clientX - state.lastPointerX;
+          const dy = e.clientY - state.lastPointerY;
+          dragDistance += Math.hypot(dx, dy);
+
+          state.lastPointerX = e.clientX;
+          state.lastPointerY = e.clientY;
+
+          const sensitivity = 0.0045;
+          state.yaw -= dx * sensitivity;
+          state.pitch -= dy * sensitivity;
+          applyCameraOrientation();
+        });
+
+        window.addEventListener("mouseup", (e) => {
+          if (!state.isDragging) return;
+          state.isDragging = false;
+
+          if (dragDistance < 14 && !state.isGameOver) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            inspectNearestOrFocusedObject(nx, ny);
+          }
+        });
+
+        // זום באמצעות גלגלת עכבר
+        container.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          state.fov = Math.max(40, Math.min(80, state.fov + e.deltaY * 0.02));
+          camera.fov = state.fov;
+          camera.updateProjectionMatrix();
+        }, { passive: false });
+
+        // מגע במסכים ניידים (גרירה וצביטה)
+        let touchDragDist = 0;
+
+        container.addEventListener("touchstart", (e) => {
+          if (state.isGameOver) return;
+          if (e.touches.length === 1) {
+            state.isDragging = true;
+            touchDragDist = 0;
+            state.lastPointerX = e.touches[0].clientX;
+            state.lastPointerY = e.touches[0].clientY;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            lastPointerNDC.x = ((e.touches[0].clientX - rect.left) / rect.width) * 2 - 1;
+            lastPointerNDC.y = -((e.touches[0].clientY - rect.top) / rect.height) * 2 + 1;
+          } else if (e.touches.length === 2) {
+            state.isDragging = false;
+            state.touchStartDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+          }
+        }, { passive: true });
+
+        container.addEventListener("touchmove", (e) => {
+          if (state.isGameOver) return;
+          if (e.touches.length === 1 && state.isDragging) {
+            const t = e.touches[0];
+            const dx = t.clientX - state.lastPointerX;
+            const dy = t.clientY - state.lastPointerY;
+            touchDragDist += Math.hypot(dx, dy);
+
+            state.lastPointerX = t.clientX;
+            state.lastPointerY = t.clientY;
+
+            const sensitivity = 0.0055;
+            state.yaw -= dx * sensitivity;
+            state.pitch -= dy * sensitivity;
+            applyCameraOrientation();
+          } else if (e.touches.length === 2 && state.touchStartDist) {
+            const currentDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            const delta = state.touchStartDist - currentDist;
+            state.fov = Math.max(40, Math.min(80, state.fov + delta * 0.06));
+            camera.fov = state.fov;
+            camera.updateProjectionMatrix();
+            state.touchStartDist = currentDist;
+          }
+        }, { passive: true });
+
+        container.addEventListener("touchend", (e) => {
+          if (state.isDragging && touchDragDist < 18 && e.changedTouches.length > 0 && !state.isGameOver) {
+            const touch = e.changedTouches[0];
+            const rect = renderer.domElement.getBoundingClientRect();
+            const nx = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
+            const ny = -((touch.clientY - rect.top) / rect.height) * 2 + 1;
+            inspectNearestOrFocusedObject(nx, ny);
+          }
+          state.isDragging = false;
+          state.touchStartDist = null;
+        });
+
+        // כפתורי פעולה מהירים
+        document.getElementById("btn-inspect-focused").addEventListener("click", () => {
+          const found = inspectNearestOrFocusedObject(0, 0);
+          if (!found) {
+            showMessage("התקרב לחפץ זוהר או כוון את נקודת המרכז אליו, ואז לחץ לפתיחה.", "info");
+          }
+        });
+
+        document.getElementById("btn-open-keypad").addEventListener("click", openKeypadModal);
+        document.getElementById("close-keypad-btn").addEventListener("click", closeKeypadModal);
+
+        document.getElementById("btn-hint").addEventListener("click", () => {
+          if (!state.discoveredClues.has("desk_note")) {
+            showMessage("רמז: בחדר 1, הסתובב שמאלה אל השולחן ובדוק את הפתק הצהוב.", "warning");
+          } else if (!state.discoveredClues.has("holo_cube")) {
+            showMessage("רמז: בחדר 1, בדוק את הקובייה המרחפת בצד ימין.", "warning");
+          } else if (!state.discoveredClues.has("control_terminal")) {
+            showMessage("רמז: צעד קדימה דרך המעבר לחדר 2 ובדוק את ליבת הבקרה הסגולה.", "warning");
+          } else if (!state.discoveredClues.has("safe_terminal")) {
+            showMessage("רמז: המשך לחדר 3 ובדוק את כספת היציאה.", "warning");
+          } else {
+            showMessage("יש לך את כל 4 הרמזים! פתח את לוח הקודים והזן 7392.", "success");
+          }
+        });
+
+        // יומן רמזים
+        document.getElementById("toggle-inventory-btn").addEventListener("click", () => {
+          inventoryModal.classList.remove("hidden");
+          inventoryModal.classList.add("flex");
+        });
+
+        document.getElementById("close-inventory-btn").addEventListener("click", () => {
+          inventoryModal.classList.add("hidden");
+          inventoryModal.classList.remove("flex");
+        });
+
+        // כפתורי לוח הקודים
+        document.querySelectorAll(".keypad-digit").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            handleDigitInput(btn.getAttribute("data-digit"));
+          });
+        });
+
+        document.getElementById("keypad-clear").addEventListener("click", handleKeypadClear);
+        document.getElementById("keypad-submit").addEventListener("click", handleKeypadSubmit);
+
+        // איפוס ומשחק חוזר
+        document.getElementById("reset-game-btn").addEventListener("click", resetGame);
+        document.getElementById("play-again-btn").addEventListener("click", resetGame);
+      }
+
+      /**
+       * לולאת האנימציה הראשית
+       */
+      function animateLoop(now = performance.now()) {
+        requestAnimationFrame(animateLoop);
+
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        updatePlayerMovement(dt);
+
+        const elapsed = now * 0.001;
+
+        if (cubeCoreMesh) {
+          cubeCoreMesh.rotation.y = elapsed * 0.85;
+          cubeCoreMesh.rotation.x = Math.sin(elapsed * 1.2) * 0.25;
+          cubeCoreMesh.position.y = 1.55 + Math.sin(elapsed * 2.1) * 0.08;
+        }
+
+        if (generatorCoreMesh) {
+          generatorCoreMesh.rotation.y = -elapsed * 0.9;
+          generatorCoreMesh.rotation.z = elapsed * 0.45;
+          generatorCoreMesh.position.y = 1.65 + Math.cos(elapsed * 1.8) * 0.07;
+        }
+
+        if (state.doorUnlocked && doorPanelMesh && doorPanelMesh.rotation.y > -1.35) {
+          doorPanelMesh.rotation.y -= 0.04;
+        }
+
+        if (!state.isDragging && !state.isGameOver) {
+          raycastFromNDC(0, 0, false);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // הפעלה בטעינת החלון
+      window.__start = function () {
+        try {
+          initThreeScene();
+          bindEvents();
+          resetGame();
+          animateLoop();
+        } catch (err) {
+          console.error("שגיאה באתחול חדר הבריחה:", err);
+          showMessage("אירעה שגיאה בטעינת הסביבה התלת-ממדית.", "error");
+        }
+      };
+    })();
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

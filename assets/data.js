@@ -2,14 +2,22 @@
 window.SITE = {
   "lessons": [
     {
+      "title": "שיעור: יוצרים חדר בריחה בקוד",
+      "text": "חדר בריחה תלת־ממדי עם חידות, על כל נושא: בית המקדש, כדורגל, יציאת מצרים, או מה שאוהבים.",
+      "href": "lessons/escape.html",
+      "icon": "star",
+      "color": "sun",
+      "tags": [
+        "חדש"
+      ]
+    },
+    {
       "title": "שיעור: יוצרים משחק תלת־ממד בקוד",
       "text": "מבקשים מגמיני משחק, ומקבלים משחק אמיתי עם שלבים, נקודות ודמויות.",
       "href": "lessons/games.html",
       "icon": "star",
       "color": "coral",
-      "tags": [
-        "חדש"
-      ]
+      "tags": []
     },
     {
       "title": "שיעור: בונים עולם תלת־ממד בקוד",
@@ -233,6 +241,56 @@ window.SITE = {
     }
   ],
   "games": [
+    {
+      "title": "חדר בריחה: בית המקדש",
+      "cover": "lessons/img/game-escape-mikdash.jpg",
+      "href": "games/escape-mikdash.html"
+    },
+    {
+      "title": "בריחה מכספת האליפות (כדורגל)",
+      "cover": "lessons/img/game-escape-football.jpg",
+      "href": "games/escape-football.html"
+    },
+    {
+      "title": "מבית עבדים לחירות: שעבוד מצרים",
+      "cover": "lessons/img/game-escape-egypt.jpg",
+      "href": "games/escape-egypt.html"
+    },
+    {
+      "title": "אבן הנצח (3 חדרים)",
+      "cover": "lessons/img/game-escape-eternal-stone.jpg",
+      "href": "games/escape-eternal-stone.html"
+    },
+    {
+      "title": "החותם האבוד: תל בית שמש",
+      "cover": "lessons/img/game-escape-lost-seal.jpg",
+      "href": "games/escape-lost-seal.html"
+    },
+    {
+      "title": "תעלומת פך השמן האבוד",
+      "cover": "lessons/img/game-escape-pach.jpg",
+      "href": "games/escape-pach.html"
+    },
+    {
+      "title": "המעבדה הנעולה",
+      "cover": "lessons/img/game-escape-lab.jpg",
+      "href": "games/escape-lab.html"
+    },
+    {
+      "title": "פרוטוקול ארכימדס",
+      "cover": "lessons/img/game-escape-archimedes.jpg",
+      "href": "games/escape-archimedes.html"
+    },
+    {
+      "title": "קודים ומנעולים",
+      "cover": "lessons/img/game-escape-codes.jpg",
+      "href": "games/escape-codes.html"
+    },
+    {
+      "title": "אקדמיית ה־CSS: חדר בריחה שמלמד תכנות",
+      "cover": "lessons/img/game-escape-css.jpg",
+      "href": "games/escape-css.html"
+    },
     {
       "title": "שוד פריטי חנוכה בגלקסיה",
       "cover": "lessons/img/game-galaxy-heist.jpg",

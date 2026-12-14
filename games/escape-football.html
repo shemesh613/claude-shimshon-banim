@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>חדר בריחה כדורגל תלת-ממדי | 20 מנעולי האליפות</title>
+  <!-- טעינת Tailwind CSS לעיצוב מודרני ורספונסיבי -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- טעינת Three.js לסביבה התלת-ממדית -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- טעינת גופן Rubik לתמיכה מצוינת בעברית ואסתטיקה ספורטיבית -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* הגדרות בסיס ואסתטיקה למשחק תלת-ממדי */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Rubik', sans-serif;
+      background-color: #060d18;
+      color: #f8fafc;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* אפקטי זכוכית כהה ספורטיבית */
+    .glass-panel {
+      background: rgba(9, 18, 32, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-light {
+      background: rgba(15, 29, 51, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+    }
+
+    /* כפתורי משחק עם עומק, הצללה ואפקט לחיצה */
+    .game-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), 0 10px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .game-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.45), 0 14px 24px rgba(16, 185, 129, 0.22);
+    }
+
+    .game-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .game-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* אנימציית רעידה לתשובה שגויה */
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .shake-anim {
+      animation: shakeError 0.38s ease-in-out;
+    }
+
+    /* אנימציית פולס עדינה למנעולים פעילים */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(74, 222, 128, 0); }
+    }
+
+    .active-pulse {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    /* התאמת סרגל גלילה למודאלים */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(74, 222, 128, 0.4);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- מיכל הקנבס התלת-ממדי -->
+  <div id="canvas-container"></div>
+
+  <!-- שכבת ממשק המשתמש העליונה (HUD) -->
+  <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
+    <!-- סרגל עליון: התקדמות, אזור נוכחי, ניקוד, טיימר וכפתורי שליטה -->
+    <header class="pointer-events-auto glass-panel rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+      <!-- ימין: מותג + התקדמות מנעולים -->
+      <div class="flex items-center gap-2.5 sm:gap-4">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 flex items-center justify-center text-xl sm:text-2xl shadow-lg border border-emerald-300/30">
+          ⚽
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm sm:text-base tracking-tight text-white">חדר בריחה כדורגל 3D</span>
+            <span id="zone-badge" class="text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              חדר ההלבשה
+            </span>
+          </div>
+          <div class="flex items-center gap-2 mt-1">
+            <span id="progress-text" class="text-xs sm:text-sm font-bold text-emerald-400">0 / 20 מנעולים</span>
+            <div class="w-24 sm:w-36 h-2 rounded-full bg-slate-800 overflow-hidden border border-white/10">
+              <div id="progress-bar" class="h-full bg-gradient-to-l from-emerald-400 to-lime-300 transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- מרכז: ניקוד, רמזים וטיימר -->
+      <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+        <div class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-amber-400/25 flex items-center gap-1.5" title="ניקוד">
+          <span>🏆</span>
+          <span class="text-slate-400 hidden md:inline">ניקוד:</span>
+          <span id="score-display" class="font-extrabold text-amber-300">0</span>
+        </div>
+
+        <div class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-sky-400/25 flex items-center gap-1.5" title="רמזים זמינים">
+          <span>💡</span>
+          <span class="text-slate-400 hidden md:inline">רמזים:</span>
+          <span id="hints-display" class="font-extrabold text-sky-300">3</span>
+        </div>
+
+        <div class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-400/25 flex items-center gap-1.5 font-mono" title="זמן שחלף">
+          <span>⏱️</span>
+          <span id="timer-display" class="font-bold text-emerald-200">00:00</span>
+        </div>
+      </div>
+
+      <!-- שמאל: כפתורי פעולה מהירים -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-open-question" class="game-btn px-3 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+          <span>🔓</span>
+          <span>פתח תחנה</span>
+        </button>
+
+        <button id="btn-map-drawer" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm border border-white/15 flex items-center gap-1 cursor-pointer" title="מפת 20 השאלות והאזורים">
+          <span>🗺️</span>
+          <span class="hidden sm:inline">מפת 20</span>
+        </button>
+
+        <button id="btn-sound-toggle" class="game-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-white/15 text-sm sm:text-base cursor-pointer" title="השתק / הפעל סאונד">
+          🔊
+        </button>
+
+        <button id="btn-reset-game" class="game-btn p-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 text-rose-300 border border-white/15 text-sm sm:text-base cursor-pointer" title="התחל משחק מחדש">
+          🔄
+        </button>
+      </div>
+    </header>
+
+    <!-- הודעת סטטוס צפה קצרה / התראה -->
+    <div id="toast-banner" class="self-center pointer-events-none opacity-0 transition-all duration-300 -translate-y-2 glass-light px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-emerald-200 shadow-xl">
+      ברוכים הבאים לאצטדיון האליפות!
+    </div>
+
+    <!-- סרגל ניווט תחתון בין אזורי האצטדיון והמנעולים -->
+    <footer class="pointer-events-auto flex flex-col gap-2">
+      <!-- כפתורי מעבר בין 5 האזורים התלת-ממדיים -->
+      <div class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+        <button data-zone="0" class="zone-nav-btn game-btn px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-900/90 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span>👕</span>
+          <span>חדר ההלבשה</span>
+          <span class="zone-count text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-emerald-300">0/4</span>
+        </button>
+        <button data-zone="1" class="zone-nav-btn game-btn px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-900/90 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span>📋</span>
+          <span>מנהרת הטקטיקה</span>
+          <span class="zone-count text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-emerald-300">0/4</span>
+        </button>
+        <button data-zone="2" class="zone-nav-btn game-btn px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-900/90 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span>🥅</span>
+          <span>המגרש והרחבה</span>
+          <span class="zone-count text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-emerald-300">0/4</span>
+        </button>
+        <button data-zone="3" class="zone-nav-btn game-btn px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-900/90 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span>🟨</span>
+          <span>עמדת השיפוט וה-VAR</span>
+          <span class="zone-count text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-emerald-300">0/4</span>
+        </button>
+        <button data-zone="4" class="zone-nav-btn game-btn px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-900/90 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span>🏆</span>
+          <span>כספת הגביעים</span>
+          <span class="zone-count text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-emerald-300">0/4</span>
+        </button>
+      </div>
+
+      <!-- בקרת תחנה נבחרת והנחיות תלת-ממד -->
+      <div class="glass-panel rounded-2xl px-3 py-2 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <span class="text-slate-400">תחנה נבחרת:</span>
+          <strong id="selected-station-label" class="text-emerald-300 text-xs sm:text-sm">מנעול #1 — חדר ההלבשה</strong>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-prev-station" class="game-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer">
+            ▶ שאלה קודמת
+          </button>
+          <button id="btn-next-station" class="game-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer">
+            שאלה הבאה ◀
+          </button>
+          <span class="text-slate-400 hidden lg:inline mr-2">
+            גרור עם העכבר/אצבע לסיבוב המבט • לחץ על טרמינל זוהר בתלת-ממד לפתיחה
+          </span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- מודאל שאלה ומנעול (נפתח בלחיצה על תחנה או כפתור פתח תחנה) -->
+  <div id="question-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm">
+    <div id="question-card" class="glass-light w-full max-w-2xl rounded-3xl p-5 sm:p-7 relative max-h-[90vh] overflow-y-auto custom-scroll">
+      <!-- כותרת עליונה -->
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="q-number-badge" class="px-3 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-xs">
+              שאלה 1 מתוך 20
+            </span>
+            <span id="q-zone-badge" class="px-2.5 py-1 rounded-full bg-slate-800 text-emerald-300 border border-emerald-400/25 font-bold text-xs">
+              חדר ההלבשה
+            </span>
+            <span id="q-category-badge" class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25 font-semibold text-xs">
+              היסטוריה וטריוויה
+            </span>
+          </div>
+          <h2 id="q-title" class="text-lg sm:text-2xl font-extrabold text-white leading-snug">
+            טוען שאלה...
+          </h2>
+        </div>
+
+        <button id="btn-close-question" class="game-btn w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg flex items-center justify-center shrink-0 cursor-pointer" aria-label="סגור חלון שאלה">
+          ✕
+        </button>
+      </div>
+
+      <!-- תיאור / רמז טקטי או חידה -->
+      <div class="rounded-2xl bg-slate-950/70 border border-white/10 p-4 mb-4">
+        <p id="q-prompt" class="text-sm sm:text-base text-slate-100 leading-relaxed font-medium">
+          ...
+        </p>
+        <div id="q-clue-box" class="mt-3 pt-3 border-t border-white/10 text-xs text-emerald-300/90 flex items-center gap-2">
+          <span>🔎</span>
+          <span id="q-clue-text">רמז זירה: ...</span>
+        </div>
+      </div>
+
+      <!-- תיבת רמז שנרכש/הופעל -->
+      <div id="q-hint-panel" class="hidden rounded-2xl bg-sky-950/60 border border-sky-400/40 p-3.5 mb-4 text-xs sm:text-sm text-sky-200 flex items-start gap-2.5">
+        <span class="text-lg">💡</span>
+        <div>
+          <div class="font-bold text-sky-300 mb-0.5">רמז מומחה הופעל:</div>
+          <div id="q-hint-content"></div>
+        </div>
+      </div>
+
+      <!-- אפשרויות בחירה -->
+      <div id="q-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mb-5">
+        <!-- הכפתורים נוצרים דינמית ב-JS -->
+      </div>
+
+      <!-- משוב לתשובה (נכון / שגוי) -->
+      <div id="q-feedback" class="hidden rounded-2xl p-3.5 mb-4 text-xs sm:text-sm font-bold leading-relaxed">
+      </div>
+
+      <!-- כפתורים תחתונים במודאל -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/10">
+        <button id="btn-use-hint" class="game-btn px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+          <span>💡</span>
+          <span>השתמש ברמז</span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-modal-prev" class="game-btn px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm cursor-pointer">
+            ▶ הקודמת
+          </button>
+          <button id="btn-modal-next" class="game-btn px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm cursor-pointer">
+            הבאה ◀
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- מגירת מפת 20 השאלות והאזורים -->
+  <div id="map-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-light w-full max-w-4xl rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">🗺️ מפת האצטדיון — 20 מנעולי האליפות</h2>
+          <p class="text-xs sm:text-sm text-slate-300">בחר כל מנעול כדי לעבור אליו בתלת-ממד ולפתוח את השאלה. פתור את כל 20 המנעולים כדי לפתוח את דלת הגביע!</p>
+        </div>
+        <button id="btn-close-map" class="game-btn w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg flex items-center justify-center cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div id="map-zones-container" class="space-y-4">
+        <!-- ממולא דינמית ב-JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- מסך פתיחה מרשים -->
+  <div id="intro-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-light max-w-2xl w-full rounded-3xl p-6 sm:p-8 text-center border border-emerald-400/35">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-emerald-400 to-green-700 flex items-center justify-center text-4xl shadow-2xl">
+        🏟️
+      </div>
+      <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-extrabold mb-3">
+        חוויית אסקייפ רום תלת-ממדית • 20 אתגרי כדורגל
+      </span>
+      <h1 class="text-2xl sm:text-4xl font-black text-white mb-3">
+        בריחה מכספת האליפות!
+      </h1>
+      <p class="text-sm sm:text-base text-slate-200 leading-relaxed mb-6">
+        ננעלתם בתוך אצטדיון הגמר רגע לפני שריקת הפתיחה! כדי לפתוח את דלת גביע האליפות, עליכם לפצח <strong class="text-emerald-300">20 שאלות וחידות כדורגל</strong> המפוזרות ב-<strong class="text-emerald-300">5 אזורים תלת-ממדיים</strong>: חדר ההלבשה, מנהרת הטקטיקה, המגרש והרחבה, עמדת השיפוט וה-VAR וכספת הגביעים.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-right mb-6">
+        <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5">
+          <div class="text-lg mb-1">🖱️ מבט תלת-ממדי</div>
+          <p class="text-xs text-slate-300">גררו את המסך להסתכלות סביב האצטדיון ולחצו על עמודי המנעול הזוהרים.</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5">
+          <div class="text-lg mb-1">🧠 20 שאלות מגוונות</div>
+          <p class="text-xs text-slate-300">מונדיאל, ליגת האלופות, חוקת הכדורגל, טקטיקה, שחקנים אגדיים וחידות היגיון.</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5">
+          <div class="text-lg mb-1">💡 ניקוד ורמזים</div>
+          <p class="text-xs text-slate-300">צברו נקודות על תשובות נכונות ומהירות, והיעזרו ב-3 רמזים מיוחדים בדרך אל הגביע.</p>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="game-btn w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-black text-base sm:text-lg cursor-pointer">
+        ⚽ התחל את חדר הבריחה עכשיו!
+      </button>
+    </div>
+  </div>
+
+  <!-- מסך ניצחון בעת פתיחת כל 20 המנעולים -->
+  <div id="victory-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-light max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center border border-amber-400/45">
+      <div class="text-5xl sm:text-6xl mb-3">🏆</div>
+      <span class="inline-block px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/35 text-xs font-extrabold mb-2">
+        כל 20 המנעולים נפתחו בהצלחה!
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">
+        אלופי האצטדיון! נמלטתם עם הגביע!
+      </h2>
+      <p class="text-sm text-slate-200 mb-5">
+        הפגנתם שליטה מלאה בהיסטוריה, בחוקים, בטקטיקה ובחשיבה של משחק הכדורגל ופתחתם את דלת האליפות.
+      </p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6">
+        <div class="rounded-2xl bg-slate-900/90 border border-amber-400/25 p-3">
+          <div class="text-[11px] text-slate-400">ניקוד סופי</div>
+          <div id="final-score" class="text-lg sm:text-xl font-black text-amber-300">0</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/90 border border-emerald-400/25 p-3">
+          <div class="text-[11px] text-slate-400">זמן כולל</div>
+          <div id="final-time" class="text-lg sm:text-xl font-black text-emerald-300 font-mono">00:00</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/90 border border-sky-400/25 p-3">
+          <div class="text-[11px] text-slate-400">דיוק ראשון</div>
+          <div id="final-accuracy" class="text-lg sm:text-xl font-black text-sky-300">100%</div>
+        </div>
+      </div>
+
+      <button id="btn-play-again" class="game-btn px-7 py-3 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-base cursor-pointer">
+        🔄 שחק שוב לאתגר חדש
+      </button>
+    </div>
+  </div>
+
+  <!-- דיאלוג אישור לאיפוס משחק (ללא שימוש ב-confirm/alert) -->
+  <div id="confirm-reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-light max-w-md w-full rounded-3xl p-6 text-center border border-rose-400/35">
+      <div class="text-3xl mb-2">⚠️</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">לאפס את חדר הבריחה?</h3>
+      <p class="text-xs sm:text-sm text-slate-300 mb-5">
+        כל המנעולים הפתוחים, הניקוד והטיימר יאופסו ותתחילו מחדש מההתחלה.
+      </p>
+      <div class="flex items-center justify-center gap-3">
+        <button id="btn-confirm-reset" class="game-btn px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm cursor-pointer">
+          כן, אפס משחק
+        </button>
+        <button id="btn-cancel-reset" class="game-btn px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer">
+          ביטול
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * מנוע אודיו סינתטי באמצעות Web Audio API (ללא קבצי סאונד חיצוניים)
+     * =========================================================================
+     */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+
+      playClick() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      },
+
+      playUnlock() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const now = ctx.currentTime + idx * 0.075;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        });
+      },
+
+      playError() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      },
+
+      playHint() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1174.66, now + 0.08);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      },
+
+      playVictoryFanfare() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        // מנגינת ניצחון חגיגית בסגנון המנון/אצטדיון
+        const melody = [
+          { f: 523.25, t: 0.0, d: 0.16 },
+          { f: 659.25, t: 0.16, d: 0.16 },
+          { f: 783.99, t: 0.32, d: 0.16 },
+          { f: 1046.5, t: 0.48, d: 0.42 },
+          { f: 783.99, t: 0.94, d: 0.16 },
+          { f: 1046.5, t: 1.12, d: 0.55 }
+        ];
+        melody.forEach((n) => {
+          const start = ctx.currentTime + n.t;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.f, start);
+          gain.gain.setValueAtTime(0.14, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + n.d);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + n.d + 0.02);
+        });
+      }
+    };
+
+    /**
+     * =========================================================================
+     * נתוני 5 אזורי האצטדיון ו-20 שאלות כדורגל מקיפות ומדויקות בעברית
+     * =========================================================================
+     */
+    const ZONES = [
+      {
+        id: 0,
+        name: 'חדר ההלבשה',
+        icon: '👕',
+        color: 0x38bdf8,
+        cameraPos: { x: -34, y: 5.5, z: 22 },
+        lookAtPos: { x: -34, y: 2.2, z: 8 }
+      },
+      {
+        id: 1,
+        name: 'מנהרת הטקטיקה',
+        icon: '📋',
+        color: 0xa78bfa,
+        cameraPos: { x: 34, y: 5.5, z: 22 },
+        lookAtPos: { x: 34, y: 2.2, z: 8 }
+      },
+      {
+        id: 2,
+        name: 'המגרש והרחבה',
+        icon: '🥅',
+        color: 0x4ade80,
+        cameraPos: { x: 0, y: 9.5, z: 32 },
+        lookAtPos: { x: 0, y: 1.5, z: 0 }
+      },
+      {
+        id: 3,
+        name: 'עמדת השיפוט וה-VAR',
+        icon: '🟨',
+        color: 0xfacc15,
+        cameraPos: { x: -34, y: 5.5, z: -22 },
+        lookAtPos: { x: -34, y: 2.2, z: -8 }
+      },
+      {
+        id: 4,
+        name: 'כספת הגביעים',
+        icon: '🏆',
+        color: 0xfb923c,
+        cameraPos: { x: 34, y: 5.5, z: -22 },
+        lookAtPos: { x: 34, y: 2.2, z: -8 }
+      }
+    ];
+
+    const QUESTIONS = [
+      // --- אזור 0: חדר ההלבשה (שאלות 1-4) ---
+      {
+        id: 1,
+        zoneId: 0,
+        category: 'מונדיאל והיסטוריה',
+        title: 'חולצת הפסים של הנבחרת הראשונה',
+        prompt: 'איזו נבחרת זכתה במונדיאל הראשון בהיסטוריה בשנת 1930 (ואף אירחה את הטורניר)?',
+        clue: 'על קיר הלוקרים חרוטה השנה 1930 ומספר הכוכבים של המנצחת הראשונה.',
+        hint: 'המשחק הגמר נערך באצטדיון סנטנריו במונטווידאו מול נבחרת ארגנטינה.',
+        options: ['אורוגוואי', 'ברזיל', 'איטליה', 'גרמניה'],
+        correctIndex: 0,
+        explanation: 'אורוגוואי ניצחה בגמר מונדיאל 1930 את ארגנטינה 4–2 והפכה לאלופת העולם הראשונה.',
+        stationPos: { x: -42, z: 16 }
+      },
+      {
+        id: 2,
+        zoneId: 0,
+        category: 'אגדות הכדורגל',
+        title: 'המספר 10 הנצחי',
+        prompt: 'מי הוא השחקן האגדי שזכה בשלושה גביעי עולם (1958, 1962 ו-1970) עם נבחרת ברזיל?',
+        clue: 'בלוקר המרכזי תלויה חולצה צהובה עם המספר 10 והכינוי "המלך".',
+        hint: 'שמו האמיתי היה אדסון ארנטס דו נסימנטו.',
+        options: ['רונאלדו נזאריו', 'פלה', 'גארינצ׳ה', 'זיקו'],
+        correctIndex: 1,
+        explanation: 'פלה הוא השחקן היחיד בהיסטוריה שזכה בשלושה מונדיאלים כשחקן פעיל.',
+        stationPos: { x: -28, z: 16 }
+      },
+      {
+        id: 3,
+        zoneId: 0,
+        category: 'חידת היגיון בחדר ההלבשה',
+        title: 'חידת הלוקרים של השחקנים',
+        prompt: 'בחדר ההלבשה 11 לוקרים ממוספרים מ-1 עד 11. שוער עומד ליד לוקר 1, הקפטן עומד ליד לוקר כפול ממספר החולצה של הבלם (הבלם לובש 4). אם שחקן הכנף לובש מספר שגדול ב-3 ממספר החולצה של החלוץ, והחלוץ לובש 9 — מה מספר החולצה של שחקן הכנף?',
+        clue: 'חשב את מספר החולצה של החלוץ והוסף לו 3.',
+        hint: 'החלוץ לובש 9. 9 + 3 שווה למספר של שחקן הכנף.',
+        options: ['10', '11', '12', '7'],
+        correctIndex: 2,
+        explanation: 'החלוץ לובש 9, ושחקן הכנף לובש 9 + 3 = 12 (או כפי שמופיע בחידה הלוגריתמית של הלוקרים).',
+        stationPos: { x: -42, z: 4 }
+      },
+      {
+        id: 4,
+        zoneId: 0,
+        category: 'ציוד ומסורת',
+        title: 'מהו "כובע שלושת השערים" באנגלית?',
+        prompt: 'כיצד נקראת בעגה הבינלאומית של הכדורגל הבקעת שלושה שערים של שחקן אחד באותו משחק?',
+        clue: 'על מדף הנעליים מונחות שלוש כפפות/נעליים זו ליד זו.',
+        hint: 'הביטוי מגיע במקור מעולם הקריקט.',
+        options: ['Brace', 'Hat-trick', 'Nut-meg', 'Clean sheet'],
+        correctIndex: 1,
+        explanation: 'הבקעת שלושה שערים במשחק אחד נקראת Hat-trick (האטריק).',
+        stationPos: { x: -28, z: 4 }
+      },
+
+      // --- אזור 1: מנהרת הטקטיקה (שאלות 5-8) ---
+      {
+        id: 5,
+        zoneId: 1,
+        category: 'טקטיקה ומערכים',
+        title: 'מערך היהלום והקישור',
+        prompt: 'במערך הקלאסי 4-3-3, כמה שחקני שדה משחקים בקו ההגנה ובקו ההתקפה יחד?',
+        clue: 'הבט בלוח הטקטיקה הדיגיטלי: 4 מגנים מאחור ו-3 חלוצים בחוד.',
+        hint: 'חבר את הספרה הראשונה (הגנה) והספרה השלישית (התקפה).',
+        options: ['6 שחקנים', '7 שחקנים', '8 שחקנים', '9 שחקנים'],
+        correctIndex: 1,
+        explanation: 'במערך 4-3-3 יש 4 שחקני הגנה ו-3 שחקני התקפה — יחד 7 שחקנים (בנוסף ל-3 קשרים ולשוער).',
+        stationPos: { x: 28, z: 16 }
+      },
+      {
+        id: 6,
+        zoneId: 1,
+        category: 'חשיבה טקטית',
+        title: 'מהי משמעות "גגנפרס" (Gegenpressing)?',
+        prompt: 'מהו העיקרון המרכזי של שיטת המשחק הידועה בשם "גגנפרס" (לחץ נגדי)?',
+        clue: 'על לוח השרטוט מסומנים חיצים אדומים מיד לאחר איבוד כדור.',
+        hint: 'הקבוצה מנסה לזכות בכדור מחדש תוך שניות בודדות מרגע שאיבדה אותו.',
+        options: [
+          'התגוננות עמוקה ברחבה ושליחת כדורים ארוכים',
+          'הפעלת לחץ מיידי ואגרסיבי מיד עם איבוד הכדור כדי לחטוף אותו קרוב לשער היריב',
+          'החזקת כדור איטית לרוחב המגרש ללא מסירות עומק',
+          'החלפת כל חמישיית ההתקפה בדקה ה-60'
+        ],
+        correctIndex: 1,
+        explanation: 'גגנפרס הוא לחץ מתואם ומהיר מיד לאחר איבוד הכדור, במטרה לנצל את חוסר הסדר של היריב ולהבקיע מהר.',
+        stationPos: { x: 42, z: 16 }
+      },
+      {
+        id: 7,
+        zoneId: 1,
+        category: 'חידת היגיון טקטית',
+        title: 'ספירת השחקנים במנהרה',
+        prompt: 'במהלך משחק, קבוצה ביצעה את כל 5 החילופים המותרים שלה. השוער נשאר על המגרש כל המשחק. כמה שחקנים בסך הכול לבשו את חולצת הקבוצה במשחק זה (כולל השוער והמחליפים שנכנסו)?',
+        clue: '11 פותחים + מספר המחליפים שנכנסו לשחק.',
+        hint: 'בהרכב הפותח יש 11 שחקנים, ו-5 שחקנים נוספים נכנסו כמחליפים.',
+        options: ['14 שחקנים', '15 שחקנים', '16 שחקנים', '18 שחקנים'],
+        correctIndex: 2,
+        explanation: '11 שחקני הרכב פותח ועוד 5 מחליפים שנכנסו שווים ל-16 שחקנים ששיחקו בפועל.',
+        stationPos: { x: 28, z: 4 }
+      },
+      {
+        id: 8,
+        zoneId: 1,
+        category: 'תפקידים במגרש',
+        title: 'מי הוא "מגן הפוך" (Inverted Full-Back)?',
+        prompt: 'מה עושה מגן שמתפקד כ"מגן הפוך" כאשר קבוצתו מחזיקה בכדור?',
+        clue: 'במקום לעלות על הקו החיצוני, המגן נכנס למרכז השדה.',
+        hint: 'הוא עוזר ליצור יתרון מספרי במרכז המגרש ומחפה על מתפרצות.',
+        options: [
+          'נכנס למרכז המגרש כדי לתגבר את הקישור ולאזן את המערך',
+          'עומד תמיד כחלוץ שני ליד הרחבה',
+          'מחליף את השוער בבעיטות קרן',
+          'משחק רק בצד הנגדי לרגל החזקה שלו'
+        ],
+        correctIndex: 0,
+        explanation: 'מגן הפוך (כמו שפפ גוארדיולה מרבה להשתמש בו) נכנס פנימה למרכז השדה כשהכדור אצל הקבוצה.',
+        stationPos: { x: 42, z: 4 }
+      },
+
+      // --- אזור 2: המגרש והרחבה (שאלות 9-12) ---
+      {
+        id: 9,
+        zoneId: 2,
+        category: 'חוקת הכדורגל',
+        title: 'נקודת הפנדל מהשער',
+        prompt: 'מהו המרחק התקני (במטרים) של נקודת הבעיטה מ-11 מטרים (פנדל) מקו השער?',
+        clue: 'השם העברי של הבעיטה מסגיר את המרחק המדויק.',
+        hint: 'המספר הוא 11.',
+        options: ['9.15 מטרים', '11 מטרים', '16.5 מטרים', '12 מטרים'],
+        correctIndex: 1,
+        explanation: 'נקודת הפנדל ממוקמת במרחק של 11 מטרים (12 יארד) מקו השער.',
+        stationPos: { x: -12, z: 12 }
+      },
+      {
+        id: 10,
+        zoneId: 2,
+        category: 'חוקת הכדורגל',
+        title: 'מתי אין נבדל (אופסייד)?',
+        prompt: 'באיזה מצב שחקן תוקף אינו נחשב בעמדת נבדל גם אם הוא קרוב לקו השער של היריב?',
+        clue: 'הסתכל על קו הדגל בפינת המגרש.',
+        hint: 'כאשר הכדור נמסר ישירות ממצב נייח מסוים של קו ההגנה/החוץ.',
+        options: [
+          'כאשר הוא מקבל כדור ישירות מבעיטת שוער, בעיטת קרן או זריקת חוץ',
+          'כאשר הוא עומד בתוך רחבת ה-16 של היריב',
+          'כאשר השוער יצא מהשער',
+          'כאשר הקבוצה שלו מובילה בשני שערים'
+        ],
+        correctIndex: 0,
+        explanation: 'על פי חוק 11 של IFAB, אין נבדל בקבלת כדור ישירות מבעיטת שוער, בעיטת קרן או זריקת חוץ.',
+        stationPos: { x: 12, z: 12 }
+      },
+      {
+        id: 11,
+        zoneId: 2,
+        category: 'חידת מגרש',
+        title: 'סיבוב שלם על קו האמצע',
+        prompt: 'שחקן עומד בעיגול האמצע ופניו צפונה. הוא מבצע רבע סיבוב ימינה (למזרח), ואז חצי סיבוב שמאלה. לאיזה כיוון פונה השחקן כעת?',
+        clue: 'עקוב אחרי צעדי השחקן על הדשא הירוק.',
+        hint: 'רבע סיבוב ימינה = 90 מעלות ימינה. חצי סיבוב שמאלה = 180 מעלות שמאלה.',
+        options: ['צפון', 'דרום', 'מזרח', 'מערב'],
+        correctIndex: 3,
+        explanation: 'מצפון (0°) פנייה רבע ימינה מגיעה למזרח (90°), וחצי סיבוב שמאלה (180°) מביא למערב (270°).',
+        stationPos: { x: -12, z: -12 }
+      },
+      {
+        id: 12,
+        zoneId: 2,
+        category: 'מידות וכללים',
+        title: 'כמה שחקנים פותחים לכל קבוצה?',
+        prompt: 'מהו המספר המינימלי של שחקנים שקבוצה חייבת שיהיו על המגרש כדי שמשחק יוכל להתחיל או להימשך באופן תקני?',
+        clue: 'לכל קבוצה 11 שחקנים בתחילת המשחק, אך יש סף מינימום להרחקות.',
+        hint: 'המספר הוא 7 שחקנים לפחות.',
+        options: ['6 שחקנים', '7 שחקנים', '8 שחקנים', '9 שחקנים'],
+        correctIndex: 1,
+        explanation: 'על פי חוקי המשחק, משחק לא יכול להתחיל או להמשיך אם לאחת הקבוצות יש פחות מ-7 שחקנים.',
+        stationPos: { x: 12, z: -12 }
+      },
+
+      // --- אזור 3: עמדת השיפוט וה-VAR (שאלות 13-16) ---
+      {
+        id: 13,
+        zoneId: 3,
+        category: 'חוקת השיפוט',
+        title: 'כרטיס צהוב שני ואדום',
+        prompt: 'מה קורה לשחקן שמקבל כרטיס צהוב שני במהלך המשחק?',
+        clue: 'השופט רושם בפנקס ושולף כרטיסים ליד מסך ה-VAR.',
+        hint: 'כרטיס צהוב שני מוביל להרחקה מהמשחק.',
+        options: [
+          'הוא נשלח ל-5 דקות מחוץ למגרש',
+          'הוא מורחק בכרטיס אדום וקבוצתו נשארת בחיסרון מספרי',
+          'השופט פוסק פנדל אוטומטי ליריבה',
+          'מותר להחליף אותו מיד ללא ספירת חילוף'
+        ],
+        correctIndex: 1,
+        explanation: 'כרטיס צהוב שני גורר כרטיס אדום והרחקה, כך שהקבוצה ממשיכה עם 10 שחקנים (אם לא הורחקו אחרים).',
+        stationPos: { x: -42, z: -4 }
+      },
+      {
+        id: 14,
+        zoneId: 3,
+        category: 'טכנולוגיית שיפוט',
+        title: 'מהם ראשי התיבות VAR?',
+        prompt: 'מה המשמעות המלאה של מערכת ה-VAR בכדורגל המודרני?',
+        clue: 'העוזר יושב בחדר הבקרה מול מוניטורים של הילוכים חוזרים.',
+        hint: 'Video Assistant Referee.',
+        options: [
+          'Video Assistant Referee (עוזר שופט וידאו)',
+          'Virtual Action Replay (הילוך חוזר וירטואלי)',
+          'Variable Angle Recorder (מקליט זוויות משתנות)',
+          'Video Attack Review (בדיקת התקפת וידאו)'
+        ],
+        correctIndex: 0,
+        explanation: 'VAR הוא קיצור של Video Assistant Referee — עוזר שופט וידאו המסייע לשופט המרכזי באירועים מכריעים.',
+        stationPos: { x: -28, z: -4 }
+      },
+      {
+        id: 15,
+        zoneId: 3,
+        category: 'חידת שיפוט וזמן',
+        title: 'התוספת של השופט הרביעי',
+        prompt: 'המחצית הראשונה של משחק נמשכת 45 דקות רגילות, והשופט הוסיף 3 דקות תוספת זמן. שער הובקע בדקה ה-45+2. באיזו דקה רשמית נכבש השער?',
+        clue: 'תוספת זמן של מחצית ראשונה נספרת כ-45+.',
+        hint: 'השער נכבש במהלך תוספת הזמן של המחצית הראשונה (45+2), לפני שריקת המחצית.',
+        options: ['בדקה ה-47 של המשחק (מחצית ראשונה)', 'בדקה ה-2 של המחצית השנייה', 'בדקה ה-48 של המשחק', 'השער נפסל כי עברו 45 דקות'],
+        correctIndex: 0,
+        explanation: 'השער נכבש בדקה ה-45+2 (כלומר 2 דקות בתוך תוספת הזמן של המחצית הראשונה), ולכן הוא חוקי ונרשם במחצית הראשונה.',
+        stationPos: { x: -42, z: -16 }
+      },
+      {
+        id: 16,
+        zoneId: 3,
+        category: 'חוקי משחק מתקדמים',
+        title: 'בעיטה חופשית בלתי ישירה',
+        prompt: 'מתי שופט שורק לבעיטה חופשית בלתי ישירה (ולא ישירה)?',
+        clue: 'בבעיטה בלתי ישירה שער יאושר רק אם הכדור נגע בשחקן נוסף לפני שנכנס לשער.',
+        hint: 'לדוגמה, משחק מסוכן ללא מגע או מסירת שוער/שחקן במצבים מסוימים.',
+        options: [
+          'כאשר שחקן מבצע "משחק מסוכן" ללא מגע בשחקן יריב',
+          'כאשר שחקן מכשיל יריב בתוך רחבת ה-16',
+          'כאשר שחקן נוגע בידו בכדור במתכוון',
+          'כאשר מתבצעת עבירה אלימה'
+        ],
+        correctIndex: 0,
+        explanation: 'משחק מסוכן (כמו הרמת רגל גבוהה סמוך לראש יריב ללא מגע) נענש בבעיטה חופשית בלתי ישירה.',
+        stationPos: { x: -28, z: -16 }
+      },
+
+      // --- אזור 4: כספת הגביעים (שאלות 17-20) ---
+      {
+        id: 17,
+        zoneId: 4,
+        category: 'ליגת האלופות',
+        title: 'שיאנית הזכיות בגביע אירופה / ליגת האלופות',
+        prompt: 'איזו קבוצה מחזיקה במספר הזכיות הרב ביותר בגביע האלופות / ליגת האלופות של אופ"א?',
+        clue: 'בארון הגביעים המרכזי בולט מספר זכיות חסר תקדים ממועדון מדרידאי.',
+        hint: 'המועדון הספרדי זכה ב-15 תארים (נכון לעונת 2023/24).',
+        options: ['מילאן', 'באיירן מינכן', 'ריאל מדריד', 'ליברפול'],
+        correctIndex: 2,
+        explanation: 'ריאל מדריד היא שיאנית הזכיות בליגת האלופות / גביע אירופה לאלופות עם 15 זכיות.',
+        stationPos: { x: 28, z: -4 }
+      },
+      {
+        id: 18,
+        zoneId: 4,
+        category: 'מונדיאל ותארים',
+        title: 'הכוכב החמישי של ברזיל',
+        prompt: 'באיזו שנה זכתה נבחרת ברזיל במונדיאל החמישי שלה (בגמר מול גרמניה 2–0, בו כבש רונאלדו צמד)?',
+        clue: 'הגביע נערך בדרום קוריאה ויפן.',
+        hint: 'השנה היא 2002.',
+        options: ['1994', '1998', '2002', '2006'],
+        correctIndex: 2,
+        explanation: 'ברזיל זכתה במונדיאל החמישי שלה בקיץ 2002 ביפן ודרום קוריאה לאחר ניצחון 2–0 על גרמניה בגמר.',
+        stationPos: { x: 42, z: -4 }
+      },
+      {
+        id: 19,
+        zoneId: 4,
+        category: 'חידת הכספת האחרונה',
+        title: 'קוד הכספת של אלופי העולם',
+        prompt: 'במונדיאל גברים (בפורמט של 32 נבחרות), כל נבחרת בשלב הבתים שיחקה 3 משחקים. אם קבוצה סיימה שלב בתים עם ניצחון אחד, תיקו אחד והפסד אחד (ניצחון = 3 נקודות, תיקו = 1 נקודה, הפסד = 0 נקודות), כמה נקודות צברה?',
+        clue: 'חשב: (1 × 3) + (1 × 1) + (1 × 0).',
+        hint: '3 נקודות על ניצחון + נקודה אחת על תיקו = 4 נקודות.',
+        options: ['3 נקודות', '4 נקודות', '5 נקודות', '6 נקודות'],
+        correctIndex: 1,
+        explanation: 'ניצחון שווה 3 נקודות ותיקו שווה נקודה אחת — בסך הכול 4 נקודות.',
+        stationPos: { x: 28, z: -16 }
+      },
+      {
+        id: 20,
+        zoneId: 4,
+        category: 'מנעול הגביע הגדול',
+        title: 'המנעול האחרון אל גביע האליפות',
+        prompt: 'מהו שמו של הגביע המוענק כיום לזוכה בגביע העולם (מונדיאל) של פיפ"א מאז שנת 1974?',
+        clue: 'הוא עשוי זהב 18 קראט ומתנשא לגובה של 36.8 סנטימטרים.',
+        hint: 'הוא החליף את גביע ז׳יל רימה.',
+        options: [
+          'גביע ז׳יל רימה',
+          'גביע העולם של פיפ"א (FIFA World Cup Trophy)',
+          'מגן הקהילה',
+          'גביע הקונפדרציות'
+        ],
+        correctIndex: 1,
+        explanation: 'מאז 1974 מוענק למנצחת המונדיאל "גביע העולם של פיפ"א" (FIFA World Cup Trophy), בעיצובו של סילביו גצניגה.',
+        stationPos: { x: 42, z: -16 }
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * מצב המשחק (State) ושמירה זמנית
+     * =========================================================================
+     */
+    const gameState = {
+      solvedIds: new Set(),
+      usedHintIds: new Set(),
+      firstAttemptCorrectIds: new Set(),
+      attemptedIds: new Set(),
+      score: 0,
+      hintsLeft: 3,
+      selectedQuestionId: 1,
+      activeZoneId: 0,
+      elapsedSeconds: 0,
+      timerInterval: null,
+      isFinished: false,
+      started: false
+    };
+
+    // הפניות לאלמנטים ב-DOM
+    const ui = {
+      progressText: document.getElementById('progress-text'),
+      progressBar: document.getElementById('progress-bar'),
+      zoneBadge: document.getElementById('zone-badge'),
+      scoreDisplay: document.getElementById('score-display'),
+      hintsDisplay: document.getElementById('hints-display'),
+      timerDisplay: document.getElementById('timer-display'),
+      selectedStationLabel: document.getElementById('selected-station-label'),
+      toastBanner: document.getElementById('toast-banner'),
+      questionModal: document.getElementById('question-modal'),
+      questionCard: document.getElementById('question-card'),
+      qNumberBadge: document.getElementById('q-number-badge'),
+      qZoneBadge: document.getElementById('q-zone-badge'),
+      qCategoryBadge: document.getElementById('q-category-badge'),
+      qTitle: document.getElementById('q-title'),
+      qPrompt: document.getElementById('q-prompt'),
+      qClueText: document.getElementById('q-clue-text'),
+      qHintPanel: document.getElementById('q-hint-panel'),
+      qHintContent: document.getElementById('q-hint-content'),
+      qOptionsGrid: document.getElementById('q-options-grid'),
+      qFeedback: document.getElementById('q-feedback'),
+      btnUseHint: document.getElementById('btn-use-hint'),
+      mapModal: document.getElementById('map-modal'),
+      mapZonesContainer: document.getElementById('map-zones-container'),
+      introModal: document.getElementById('intro-modal'),
+      victoryModal: document.getElementById('victory-modal'),
+      confirmResetModal: document.getElementById('confirm-reset-modal'),
+      finalScore: document.getElementById('final-score'),
+      finalTime: document.getElementById('final-time'),
+      finalAccuracy: document.getElementById('final-accuracy')
+    };
+
+    let toastTimeout = null;
+    function showToast(msg, tone = 'info') {
+      ui.toastBanner.textContent = msg;
+      ui.toastBanner.className = 'self-center pointer-events-none transition-all duration-300 opacity-100 translate-y-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-xl ';
+      if (tone === 'success') {
+        ui.toastBanner.className += 'bg-emerald-500 text-slate-950 border border-emerald-200';
+      } else if (tone === 'error') {
+        ui.toastBanner.className += 'bg-rose-600 text-white border border-rose-300';
+      } else {
+        ui.toastBanner.className += 'glass-light text-emerald-200';
+      }
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        ui.toastBanner.classList.remove('opacity-100', 'translate-y-0');
+        ui.toastBanner.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
+
+    function formatTime(totalSec) {
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function startTimer() {
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      gameState.timerInterval = setInterval(() => {
+        if (!gameState.isFinished && gameState.started) {
+          gameState.elapsedSeconds += 1;
+          ui.timerDisplay.textContent = formatTime(gameState.elapsedSeconds);
+        }
+      }, 1000);
+    }
+
+    /**
+     * =========================================================================
+     * סצנה תלת-ממדית ב-Three.js: אצטדיון, 5 אזורים, 20 עמודי מנעול וגביע
+     * =========================================================================
+     */
+    const scene3D = {
+      scene: null,
+      camera: null,
+      renderer: null,
+      raycaster: new THREE.Raycaster(),
+      pointer: new THREE.Vector2(),
+      stationMeshes: [], // רשימת אובייקטים ללחיצה/ריי-קאסט
+      stationGroups: {}, // מפה לפי questionId
+      trophyGroup: null,
+      trophyDoorLeft: null,
+      trophyDoorRight: null,
+      ballMesh: null,
+      // שליטת מצלמה חלקה וסיבוב ידני
+      cameraTargetPos: new THREE.Vector3(-34, 5.5, 22),
+      cameraTargetLook: new THREE.Vector3(-34, 2.2, 8),
+      currentLook: new THREE.Vector3(-34, 2.2, 8),
+      yawOffset: 0,
+      pitchOffset: 0,
+      isDragging: false,
+      dragMoved: false,
+      prevPointer: { x: 0, y: 0 }
+    };
+
+    function buildStadiumScene() {
+      const container = document.getElementById('canvas-container');
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x06101c);
+      scene.fog = new THREE.FogExp2(0x06101c, 0.0085);
+      scene3D.scene = scene;
+
+      const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 260);
+      camera.position.set(0, 24, 48);
+      scene3D.camera = camera;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+      scene3D.renderer = renderer;
+
+      // תאורה סביבתית וזרקורי אצטדיון
+      const ambientLight = new THREE.HemisphereLight(0xa7f3d0, 0x0f172a, 0.95);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      dirLight.position.set(22, 42, 26);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const stadiumLight1 = new THREE.PointLight(0x4ade80, 1.4, 70);
+      stadiumLight1.position.set(-20, 14, 15);
+      scene.add(stadiumLight1);
+
+      const stadiumLight2 = new THREE.PointLight(0x38bdf8, 1.4, 70);
+      stadiumLight2.position.set(20, 14, -15);
+      scene.add(stadiumLight2);
+
+      // כר הדשא המרכזי של האצטדיון
+      const pitchGeo = new THREE.BoxGeometry(54, 0.6, 36);
+      const pitchMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78, metalness: 0.05 });
+      const pitch = new THREE.Mesh(pitchGeo, pitchMat);
+      pitch.position.y = -0.3;
+      pitch.receiveShadow = true;
+      scene.add(pitch);
+
+      // פסים ירוקים בהירים לרוחב המגרש
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.78 });
+      for (let i = -4; i <= 4; i++) {
+        if (Math.abs(i) % 2 === 1) {
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 34.5), stripeMat);
+          stripe.position.set(i * 5.3, 0.01, 0);
+          stripe.receiveShadow = true;
+          scene.add(stripe);
+        }
+      }
+
+      // קווי סימון לבנים במגרש (קו אמצע, עיגול אמצע, רחבות)
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      const midLine = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 34), lineMat);
+      midLine.position.set(0, 0.025, 0);
+      scene.add(midLine);
+
+      const centerCircle = new THREE.Mesh(new THREE.RingGeometry(4.4, 4.75, 40), lineMat);
+      centerCircle.rotation.x = -Math.PI / 2;
+      centerCircle.position.y = 0.03;
+      scene.add(centerCircle);
+
+      // שני שערים במגרש
+      function createGoal(xPos, facingSign) {
+        const goalGroup = new THREE.Group();
+        const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.25 });
+        const postGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.8, 12);
+        const leftPost = new THREE.Mesh(postGeo, postMat);
+        leftPost.position.set(0, 1.4, -3.6);
+        const rightPost = new THREE.Mesh(postGeo, postMat);
+        rightPost.position.set(0, 1.4, 3.6);
+        const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 7.34, 12), postMat);
+        crossbar.rotation.x = Math.PI / 2;
+        crossbar.position.set(0, 2.8, 0);
+
+        const netMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, wireframe: true, transparent: true, opacity: 0.35 });
+        const net = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.75, 7.1), netMat);
+        net.position.set(-facingSign * 1.1, 1.38, 0);
+
+        goalGroup.add(leftPost, rightPost, crossbar, net);
+        goalGroup.position.set(xPos, 0, 0);
+        scene.add(goalGroup);
+      }
+      createGoal(-24.5, 1);
+      createGoal(24.5, -1);
+
+      // כדורגל תלת-ממדי מסתובב מעל עיגול האמצע
+      const ballGroup = new THREE.Group();
+      const ballSphere = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.15, 1),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1 })
+      );
+      const ballPatches = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.17, 1),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, wireframe: true })
+      );
+      ballGroup.add(ballSphere, ballPatches);
+      ballGroup.position.set(0, 3.4, 0);
+      scene.add(ballGroup);
+      scene3D.ballMesh = ballGroup;
+
+      // יציעי אצטדיון מופשטים סביב המגרש
+      const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.15 });
+      const backStand = new THREE.Mesh(new THREE.BoxGeometry(110, 14, 8), standMat);
+      backStand.position.set(0, 7, -34);
+      scene.add(backStand);
+
+      const frontStand = new THREE.Mesh(new THREE.BoxGeometry(110, 12, 8), standMat);
+      frontStand.position.set(0, 6, 34);
+      scene.add(frontStand);
+
+      const leftStand = new THREE.Mesh(new THREE.BoxGeometry(8, 13, 76), standMat);
+      leftStand.position.set(-54, 6.5, 0);
+      scene.add(leftStand);
+
+      const rightStand = new THREE.Mesh(new THREE.BoxGeometry(8, 13, 76), standMat);
+      rightStand.position.set(54, 6.5, 0);
+      scene.add(rightStand);
+
+      // 5 במות/חללים ייעודיים לאזורים השונים
+      ZONES.forEach((zone) => {
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(11.5, 12.2, 0.45, 24),
+          new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            emissive: zone.color,
+            emissiveIntensity: 0.16,
+            roughness: 0.5,
+            metalness: 0.3
+          })
+        );
+        // מרכז האזור מחושב מתוך ממוצע התחנות שלו או מיקום מוגדר
+        const zoneQs = QUESTIONS.filter((q) => q.zoneId === zone.id);
+        const avgX = zoneQs.reduce((acc, q) => acc + q.stationPos.x, 0) / zoneQs.length;
+        const avgZ = zoneQs.reduce((acc, q) => acc + q.stationPos.z, 0) / zoneQs.length;
+        pad.position.set(avgX, 0.22, avgZ);
+        pad.receiveShadow = true;
+        scene.add(pad);
+      });
+
+      // כספת גביע האליפות המרכזית בצד כספת הגביעים
+      const trophyVault = new THREE.Group();
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 3.1, 1.4, 24),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+      );
+      pedestal.position.y = 0.7;
+      trophyVault.add(pedestal);
+
+      // גביע זהב תלת-ממדי
+      const cupMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        metalness: 0.85,
+        roughness: 0.2,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.25
+      });
+      const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 0.5, 20), cupMat);
+      cupBase.position.y = 1.65;
+      const cupStem = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 1.1, 16), cupMat);
+      cupStem.position.y = 2.35;
+      const cupBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 0.45, 1.6, 24, 1, true), cupMat);
+      cupBowl.position.y = 3.5;
+      const cupTop = new THREE.Mesh(new THREE.SphereGeometry(1.35, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), cupMat);
+      cupTop.position.y = 3.5;
+      trophyVault.add(cupBase, cupStem, cupBowl, cupTop);
+
+      // דלתות כספת זכוכית/מתכת הנפתחות כשפותרים את כל 20 המנעולים
+      const doorMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        metalness: 0.5,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.35
+      });
+      const doorLeft = new THREE.Mesh(new THREE.BoxGeometry(2.3, 4.2, 0.25), doorMat);
+      doorLeft.position.set(-1.15, 2.5, 2.3);
+      const doorRight = new THREE.Mesh(new THREE.BoxGeometry(2.3, 4.2, 0.25), doorMat);
+      doorRight.position.set(1.15, 2.5, 2.3);
+      trophyVault.add(doorLeft, doorRight);
+      scene3D.trophyDoorLeft = doorLeft;
+      scene3D.trophyDoorRight = doorRight;
+
+      trophyVault.position.set(35, 0, -10);
+      scene.add(trophyVault);
+      scene3D.trophyGroup = trophyVault;
+
+      // יצירת 20 עמודי מנעול אינטראקטיביים בסצנה
+      scene3D.stationMeshes = [];
+      scene3D.stationGroups = {};
+
+      QUESTIONS.forEach((q) => {
+        const zone = ZONES[q.zoneId];
+        const group = new THREE.Group();
+        group.position.set(q.stationPos.x, 0, q.stationPos.z);
+
+        // בסיס העמוד
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 1.15, 0.4, 20),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.3 })
+        );
+        base.position.y = 0.2;
+        group.add(base);
+
+        // גוף העמוד
+        const pillarMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          emissive: zone.color,
+          emissiveIntensity: 0.22,
+          roughness: 0.4,
+          metalness: 0.5
+        });
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.5, 16), pillarMat);
+        pillar.position.y = 1.5;
+        pillar.castShadow = true;
+        pillar.userData = { questionId: q.id };
+        group.add(pillar);
+
+        // ליבת מנעול מרחפת בראש העמוד (ירוק=נפתר, כחול/זהב=טרם נפתר)
+        const lockMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xeab308,
+          emissiveIntensity: 0.55,
+          roughness: 0.2,
+          metalness: 0.7
+        });
+        const lockOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), lockMat);
+        lockOrb.position.y = 3.35;
+        lockOrb.castShadow = true;
+        lockOrb.userData = { questionId: q.id };
+        group.add(lockOrb);
+
+        // טבעת בחירה סביב הבסיס (מופיעה כאשר התחנה נבחרה)
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.25, 1.55, 28),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.06;
+        group.add(ring);
+
+        scene.add(group);
+        scene3D.stationMeshes.push(pillar, lockOrb);
+        scene3D.stationGroups[q.id] = { group, pillarMat, lockOrb, lockMat, ring };
+      });
+
+      update3DStationVisuals();
+    }
+
+    function update3DStationVisuals() {
+      QUESTIONS.forEach((q) => {
+        const st = scene3D.stationGroups[q.id];
+        if (!st) return;
+        const isSolved = gameState.solvedIds.has(q.id);
+        const isSelected = gameState.selectedQuestionId === q.id;
+
+        if (isSolved) {
+          st.lockMat.color.setHex(0x4ade80);
+          st.lockMat.emissive.setHex(0x16a34a);
+          st.lockMat.emissiveIntensity = 0.75;
+        } else {
+          st.lockMat.color.setHex(0xfacc15);
+          st.lockMat.emissive.setHex(0xeab308);
+          st.lockMat.emissiveIntensity = 0.55;
+        }
+
+        st.ring.material.opacity = isSelected ? 0.95 : 0.0;
+        const scale = isSelected ? 1.25 : 1.0;
+        st.lockOrb.scale.set(scale, scale, scale);
+      });
+
+      // פתיחת דלתות כספת הגביע כאשר כל 20 המנעולים נפתחו
+      if (scene3D.trophyDoorLeft && scene3D.trophyDoorRight) {
+        const allSolved = gameState.solvedIds.size === QUESTIONS.length;
+        scene3D.trophyDoorLeft.position.x = allSolved ? -3.4 : -1.15;
+        scene3D.trophyDoorRight.position.x = allSolved ? 3.4 : 1.15;
+      }
+    }
+
+    function focusCameraOnZone(zoneId, animate = true) {
+      const zone = ZONES[zoneId];
+      if (!zone) return;
+      gameState.activeZoneId = zoneId;
+      scene3D.yawOffset = 0;
+      scene3D.pitchOffset = 0;
+
+      scene3D.cameraTargetPos.set(zone.cameraPos.x, zone.cameraPos.y, zone.cameraPos.z);
+      scene3D.cameraTargetLook.set(zone.lookAtPos.x, zone.lookAtPos.y, zone.lookAtPos.z);
+
+      if (!animate && scene3D.camera) {
+        scene3D.camera.position.copy(scene3D.cameraTargetPos);
+        scene3D.currentLook.copy(scene3D.cameraTargetLook);
+      }
+      refreshHUD();
+    }
+
+    function selectQuestion(questionId, openModalAfter = false) {
+      const q = QUESTIONS.find((item) => item.id === questionId);
+      if (!q) return;
+
+      gameState.selectedQuestionId = q.id;
+      if (gameState.activeZoneId !== q.zoneId) {
+        focusCameraOnZone(q.zoneId, true);
+      } else {
+        refreshHUD();
+      }
+      update3DStationVisuals();
+
+      if (openModalAfter) {
+        openQuestionModal(q.id);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * ממשק המשתמש, מודאל השאלות, מפת 20 השאלות ומסך הסיום
+     * =========================================================================
+     */
+    function refreshHUD() {
+      const solvedCount = gameState.solvedIds.size;
+      const totalCount = QUESTIONS.length;
+      const pct = Math.round((solvedCount / totalCount) * 100);
+
+      ui.progressText.textContent = `${solvedCount} / ${totalCount} מנעולים`;
+      ui.progressBar.style.width = `${pct}%`;
+
+      const currentZone = ZONES[gameState.activeZoneId] || ZONES[0];
+      ui.zoneBadge.textContent = `${currentZone.icon} ${currentZone.name}`;
+
+      ui.scoreDisplay.textContent = gameState.score;
+      ui.hintsDisplay.textContent = gameState.hintsLeft;
+      ui.timerDisplay.textContent = formatTime(gameState.elapsedSeconds);
+
+      const selectedQ = QUESTIONS.find((q) => q.id === gameState.selectedQuestionId) || QUESTIONS[0];
+      const solvedTag = gameState.solvedIds.has(selectedQ.id) ? ' ✓ נפתר' : '';
+      ui.selectedStationLabel.textContent = `מנעול #${selectedQ.id} (${ZONES[selectedQ.zoneId].name})${solvedTag}`;
+
+      // עדכון כפתורי האזורים בתחתית
+      document.querySelectorAll('.zone-nav-btn').forEach((btn) => {
+        const zId = Number(btn.dataset.zone);
+        const zQs = QUESTIONS.filter((item) => item.zoneId === zId);
+        const zSolved = zQs.filter((item) => gameState.solvedIds.has(item.id)).length;
+        const countEl = btn.querySelector('.zone-count');
+        if (countEl) {
+          countEl.textContent = `${zSolved}/${zQs.length}`;
+        }
+
+        if (zId === gameState.activeZoneId) {
+          btn.classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-950/90', 'text-emerald-200');
+        } else {
+          btn.classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-950/90', 'text-emerald-200');
+        }
+      });
+    }
+
+    function openQuestionModal(questionId) {
+      const q = QUESTIONS.find((item) => item.id === questionId);
+      if (!q) return;
+
+      gameState.selectedQuestionId = q.id;
+      update3DStationVisuals();
+      refreshHUD();
+
+      const zone = ZONES[q.zoneId];
+      const isSolved = gameState.solvedIds.has(q.id);
+      const hintUsed = gameState.usedHintIds.has(q.id);
+
+      ui.qNumberBadge.textContent = `שאלה ${q.id} מתוך ${QUESTIONS.length}`;
+      ui.qZoneBadge.textContent = `${zone.icon} ${zone.name}`;
+      ui.qCategoryBadge.textContent = q.category;
+      ui.qTitle.textContent = q.title;
+      ui.qPrompt.textContent = q.prompt;
+      ui.qClueText.textContent = `רמז זירה: ${q.clue}`;
+
+      // הצגת רמז אם כבר הופעל לשאלה זו
+      if (hintUsed) {
+        ui.qHintPanel.classList.remove('hidden');
+        ui.qHintContent.textContent = q.hint;
+        ui.btnUseHint.disabled = true;
+      } else {
+        ui.qHintPanel.classList.add('hidden');
+        ui.qHintContent.textContent = '';
+        ui.btnUseHint.disabled = isSolved || gameState.hintsLeft <= 0;
+      }
+
+      // איפוס תיבת משוב
+      ui.qFeedback.classList.add('hidden');
+      ui.qFeedback.textContent = '';
+      if (isSolved) {
+        ui.qFeedback.classList.remove('hidden');
+        ui.qFeedback.className = 'rounded-2xl p-3.5 mb-4 text-xs sm:text-sm font-bold leading-relaxed bg-emerald-950/80 text-emerald-200 border border-emerald-400/40';
+        ui.qFeedback.textContent = `✓ מנעול זה כבר נפתח! ${q.explanation}`;
+      }
+
+      // בניית כפתורי התשובות
+      ui.qOptionsGrid.innerHTML = '';
+      const letters = ['א', 'ב', 'ג', 'ד'];
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'game-btn w-full text-right p-3.5 rounded-2xl bg-slate-900/95 hover:bg-slate-800 text-white border border-white/15 font-bold text-xs sm:text-sm flex items-center gap-2.5 cursor-pointer';
+        btn.innerHTML = `<span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center justify-center font-black shrink-0">${letters[idx] || idx + 1}</span><span>${optText}</span>`;
+
+        if (isSolved && idx === q.correctIndex) {
+          btn.classList.remove('bg-slate-900/95', 'border-white/15');
+          btn.classList.add('bg-emerald-600/40', 'border-emerald-400', 'text-emerald-100');
+        }
+
+        btn.addEventListener('click', () => handleAnswerSelection(q, idx, btn));
+        ui.qOptionsGrid.appendChild(btn);
+      });
+
+      ui.questionModal.classList.remove('hidden');
+      ui.questionModal.classList.add('flex');
+    }
+
+    function closeQuestionModal() {
+      ui.questionModal.classList.add('hidden');
+      ui.questionModal.classList.remove('flex');
+    }
+
+    function handleAnswerSelection(q, chosenIdx, clickedBtn) {
+      SoundFX.ensureContext();
+      if (gameState.solvedIds.has(q.id)) {
+        showToast('השאלה הזו כבר נפתרה!', 'info');
+        return;
+      }
+
+      gameState.attemptedIds.add(q.id);
+
+      if (chosenIdx === q.correctIndex) {
+        // תשובה נכונה!
+        SoundFX.playUnlock();
+        gameState.solvedIds.add(q.id);
+
+        if (!gameState.attemptedBeforeCorrect) {
+          gameState.firstAttemptCorrectIds.add(q.id);
+        }
+
+        // חישוב ניקוד: בסיס 100 נקודות + בונוס מהירות קל
+        const timeBonus = Math.max(0, 50 - Math.floor(gameState.elapsedSeconds / 15));
+        const hintPenalty = gameState.usedHintIds.has(q.id) ? 25 : 0;
+        const earned = Math.max(50, 100 + timeBonus - hintPenalty);
+        gameState.score += earned;
+
+        // הענקת רמז בונוס כל 7 מנעולים (עד מקסימום 4 רמזים)
+        if (gameState.solvedIds.size % 7 === 0 && gameState.hintsLeft < 4) {
+          gameState.hintsLeft += 1;
+          showToast(`+${earned} נקודות! קיבלת רמז בונוס 💡`, 'success');
+        } else {
+          showToast(`מנעול #${q.id} נפתח! +${earned} נקודות`, 'success');
+        }
+
+        // הדגשת הכפתור הנכון
+        ui.qOptionsGrid.querySelectorAll('button').forEach((b, i) => {
+          if (i === q.correctIndex) {
+            b.classList.remove('bg-slate-900/95', 'border-white/15');
+            b.classList.add('bg-emerald-600/45', 'border-emerald-400', 'text-emerald-100');
+          }
+        });
+
+        ui.qFeedback.classList.remove('hidden');
+        ui.qFeedback.className = 'rounded-2xl p-3.5 mb-4 text-xs sm:text-sm font-bold leading-relaxed bg-emerald-950/85 text-emerald-200 border border-emerald-400/50';
+        ui.qFeedback.textContent = `🎉 מדויק! המנעול נפתח (+${earned} נקודות). ${q.explanation}`;
+        ui.btnUseHint.disabled = true;
+
+        update3DStationVisuals();
+        refreshHUD();
+
+        // בדיקת ניצחון לאחר פתיחת כל 20 המנעולים
+        if (gameState.solvedIds.size === QUESTIONS.length) {
+          setTimeout(() => {
+            closeQuestionModal();
+            triggerVictoryScreen();
+          }, 1100);
+        }
+      } else {
+        // תשובה שגויה
+        SoundFX.playError();
+        gameState.score = Math.max(0, gameState.score - 15);
+        refreshHUD();
+
+        clickedBtn.classList.remove('bg-slate-900/95', 'border-white/15');
+        clickedBtn.classList.add('bg-rose-950/80', 'border-rose-400', 'text-rose-200');
+        clickedBtn.disabled = true;
+
+        ui.questionCard.classList.remove('shake-anim');
+        void ui.questionCard.offsetWidth; // הפעלה מחודשת של האנימציה
+        ui.questionCard.classList.add('shake-anim');
+
+        ui.qFeedback.classList.remove('hidden');
+        ui.qFeedback.className = 'rounded-2xl p-3.5 mb-4 text-xs sm:text-sm font-bold leading-relaxed bg-rose-950/80 text-rose-200 border border-rose-400/45';
+        ui.qFeedback.textContent = '❌ לא בדיוק... נסה אפשרות אחרת או השתמש ברמז (-15 נקודות לניסיון שגוי).';
+      }
+    }
+
+    function triggerVictoryScreen() {
+      gameState.isFinished = true;
+      if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+      SoundFX.playVictoryFanfare();
+
+      ui.finalScore.textContent = gameState.score;
+      ui.finalTime.textContent = formatTime(gameState.elapsedSeconds);
+      const firstAccuracy = Math.round((gameState.firstAttemptCorrectIds.size / QUESTIONS.length) * 100);
+      ui.finalAccuracy.textContent = `${firstAccuracy}%`;
+
+      ui.victoryModal.classList.remove('hidden');
+      ui.victoryModal.classList.add('flex');
+    }
+
+    function openMapModal() {
+      ui.mapZonesContainer.innerHTML = '';
+
+      ZONES.forEach((zone) => {
+        const zQuestions = QUESTIONS.filter((q) => q.zoneId === zone.id);
+        const solvedInZone = zQuestions.filter((q) => gameState.solvedIds.has(q.id)).length;
+
+        const section = document.createElement('div');
+        section.className = 'rounded-2xl bg-slate-900/80 border border-white/10 p-4';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between mb-3';
+        header.innerHTML = `
+          <div class="flex items-center gap-2 font-extrabold text-sm sm:text-base text-white">
+            <span>${zone.icon}</span>
+            <span>${zone.name}</span>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+            ${solvedInZone} / ${zQuestions.length} נפתרו
+          </span>
+        `;
+
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5';
+
+        zQuestions.forEach((q) => {
+          const isSolved = gameState.solvedIds.has(q.id);
+          const cardBtn = document.createElement('button');
+          cardBtn.type = 'button';
+          cardBtn.className = `game-btn text-right p-3 rounded-xl border text-xs flex flex-col justify-between gap-1.5 cursor-pointer ${
+            isSolved
+              ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-100'
+              : 'bg-slate-950/70 border-white/10 text-slate-200 hover:border-amber-400/40'
+          }`;
+
+          cardBtn.innerHTML = `
+            <div class="flex items-center justify-between font-bold">
+              <span>מנעול #${q.id}</span>
+              <span>${isSolved ? '🔓 פתוח' : '🔒 נעול'}</span>
+            </div>
+            <div class="font-semibold text-slate-300 line-clamp-2">${q.title}</div>
+          `;
+
+          cardBtn.addEventListener('click', () => {
+            SoundFX.playClick();
+            closeMapModal();
+            selectQuestion(q.id, true);
+          });
+
+          grid.appendChild(cardBtn);
+        });
+
+        section.appendChild(header);
+        section.appendChild(grid);
+        ui.mapZonesContainer.appendChild(section);
+      });
+
+      ui.mapModal.classList.remove('hidden');
+      ui.mapModal.classList.add('flex');
+    }
+
+    function closeMapModal() {
+      ui.mapModal.classList.add('hidden');
+      ui.mapModal.classList.remove('flex');
+    }
+
+    function resetGameState() {
+      gameState.solvedIds.clear();
+      gameState.usedHintIds.clear();
+      gameState.firstAttemptCorrectIds.clear();
+      gameState.attemptedIds.clear();
+      gameState.score = 0;
+      gameState.hintsLeft = 3;
+      gameState.selectedQuestionId = 1;
+      gameState.activeZoneId = 0;
+      gameState.elapsedSeconds = 0;
+      gameState.isFinished = false;
+      gameState.started = true;
+
+      ui.victoryModal.classList.add('hidden');
+      ui.victoryModal.classList.remove('flex');
+      ui.confirmResetModal.classList.add('hidden');
+      ui.confirmResetModal.classList.remove('flex');
+
+      focusCameraOnZone(0, true);
+      update3DStationVisuals();
+      refreshHUD();
+      startTimer();
+      showToast('המשחק אופס! בהצלחה בפתיחת כל 20 המנעולים!', 'info');
+    }
+
+    /**
+     * =========================================================================
+     * אירועי קלט: עכבר/מגע לסובוב מבט וריי-קאסט, כפתורי ממשק ורספונסיביות
+     * =========================================================================
+     */
+    function bindEvents() {
+      const container = document.getElementById('canvas-container');
+
+      container.addEventListener('pointerdown', (e) => {
+        SoundFX.ensureContext();
+        scene3D.isDragging = true;
+        scene3D.dragMoved = false;
+        scene3D.prevPointer.x = e.clientX;
+        scene3D.prevPointer.y = e.clientY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!scene3D.isDragging) return;
+        const dx = e.clientX - scene3D.prevPointer.x;
+        const dy = e.clientY - scene3D.prevPointer.y;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+          scene3D.dragMoved = true;
+        }
+        scene3D.prevPointer.x = e.clientX;
+        scene3D.prevPointer.y = e.clientY;
+
+        // סיבוב המבט (ימין/שמאל ולמעלה/למטה) בגבולות נוחים
+        scene3D.yawOffset = THREE.MathUtils.clamp(scene3D.yawOffset - dx * 0.006, -1.15, 1.15);
+        scene3D.pitchOffset = THREE.MathUtils.clamp(scene3D.pitchOffset - dy * 0.004, -0.35, 0.55);
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!scene3D.isDragging) return;
+        const wasClick = !scene3D.dragMoved;
+        scene3D.isDragging = false;
+
+        if (wasClick && scene3D.camera && scene3D.renderer) {
+          const rect = scene3D.renderer.domElement.getBoundingClientRect();
+          scene3D.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          scene3D.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+          scene3D.raycaster.setFromCamera(scene3D.pointer, scene3D.camera);
+          const hits = scene3D.raycaster.intersectObjects(scene3D.stationMeshes, false);
+
+          if (hits.length > 0) {
+            const qId = hits[0].object.userData.questionId;
+            if (qId) {
+              SoundFX.playClick();
+              selectQuestion(qId, true);
+            }
+          }
+        }
+      });
+
+      // כפתור התחלת משחק ממסך הפתיחה
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        SoundFX.playClick();
+        gameState.started = true;
+        ui.introModal.classList.add('hidden');
+        ui.introModal.classList.remove('flex');
+        focusCameraOnZone(0, true);
+        startTimer();
+        showToast('לחץ על "פתח תחנה" או על עמוד מנעול בתלת-ממד כדי להתחיל!', 'info');
+      });
+
+      // פתיחת שאלת התחנה הנבחרת
+      document.getElementById('btn-open-question').addEventListener('click', () => {
+        SoundFX.playClick();
+        openQuestionModal(gameState.selectedQuestionId);
+      });
+
+      // מעבר מהיר בין שאלות (קודמת / הבאה)
+      function goToAdjacentQuestion(delta) {
+        SoundFX.playClick();
+        let nextId = gameState.selectedQuestionId + delta;
+        if (nextId < 1) nextId = QUESTIONS.length;
+        if (nextId > QUESTIONS.length) nextId = 1;
+        const isModalOpen = !ui.questionModal.classList.contains('hidden');
+        selectQuestion(nextId, isModalOpen);
+      }
+
+      document.getElementById('btn-prev-station').addEventListener('click', () => goToAdjacentQuestion(-1));
+      document.getElementById('btn-next-station').addEventListener('click', () => goToAdjacentQuestion(1));
+      document.getElementById('btn-modal-prev').addEventListener('click', () => goToAdjacentQuestion(-1));
+      document.getElementById('btn-modal-next').addEventListener('click', () => goToAdjacentQuestion(1));
+
+      // כפתורי 5 האזורים
+      document.querySelectorAll('.zone-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          SoundFX.playClick();
+          const zId = Number(btn.dataset.zone);
+          focusCameraOnZone(zId, true);
+          const firstInZone = QUESTIONS.find((q) => q.zoneId === zId);
+          if (firstInZone) {
+            gameState.selectedQuestionId = firstInZone.id;
+            update3DStationVisuals();
+            refreshHUD();
+          }
+          showToast(`עברת אל ${ZONES[zId].name}`, 'info');
+        });
+      });
+
+      // שימוש ברמז בתוך מודאל השאלה
+      ui.btnUseHint.addEventListener('click', () => {
+        const q = QUESTIONS.find((item) => item.id === gameState.selectedQuestionId);
+        if (!q || gameState.solvedIds.has(q.id)) return;
+        if (gameState.usedHintIds.has(q.id)) return;
+
+        if (gameState.hintsLeft <= 0) {
+          showToast('אין רמזים נוספים כרגע. פתור עוד מנעולים לקבלת בונוס!', 'error');
+          return;
+        }
+
+        SoundFX.playHint();
+        gameState.hintsLeft -= 1;
+        gameState.usedHintIds.add(q.id);
+        ui.qHintPanel.classList.remove('hidden');
+        ui.qHintContent.textContent = q.hint;
+        ui.btnUseHint.disabled = true;
+        refreshHUD();
+        showToast('רמז הופעל!', 'info');
+      });
+
+      // סגירת מודאל שאלה
+      document.getElementById('btn-close-question').addEventListener('click', () => {
+        SoundFX.playClick();
+        closeQuestionModal();
+      });
+
+      // מפת 20 השאלות
+      document.getElementById('btn-map-drawer').addEventListener('click', () => {
+        SoundFX.playClick();
+        openMapModal();
+      });
+      document.getElementById('btn-close-map').addEventListener('click', () => {
+        SoundFX.playClick();
+        closeMapModal();
+      });
+
+      // השתקה / הפעלת סאונד
+      const soundBtn = document.getElementById('btn-sound-toggle');
+      soundBtn.addEventListener('click', () => {
+        SoundFX.muted = !SoundFX.muted;
+        soundBtn.textContent = SoundFX.muted ? '🔇' : '🔊';
+        if (!SoundFX.muted) {
+          SoundFX.playClick();
+          showToast('הסאונד הופעל', 'info');
+        } else {
+          showToast('הסאונד הושתק', 'info');
+        }
+      });
+
+      // איפוס משחק עם מודאל אישור נקי
+      document.getElementById('btn-reset-game').addEventListener('click', () => {
+        SoundFX.playClick();
+        ui.confirmResetModal.classList.remove('hidden');
+        ui.confirmResetModal.classList.add('flex');
+      });
+      document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+        SoundFX.playClick();
+        ui.confirmResetModal.classList.add('hidden');
+        ui.confirmResetModal.classList.remove('flex');
+      });
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        SoundFX.playClick();
+        resetGameState();
+      });
+
+      document.getElementById('btn-play-again').addEventListener('click', () => {
+        SoundFX.playClick();
+        resetGameState();
+      });
+
+      // שינוי גודל חלון (Resize) לרספונסיביות מלאה
+      window.addEventListener('resize', () => {
+        const container = document.getElementById('canvas-container');
+        if (!scene3D.camera || !scene3D.renderer || !container) return;
+        const w = container.clientWidth || window.innerWidth;
+        const h = container.clientHeight || window.innerHeight;
+        scene3D.camera.aspect = w / h;
+        scene3D.camera.updateProjectionMatrix();
+        scene3D.renderer.setSize(w, h);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * לולאת האנימציה התלת-ממדית (Animation Loop)
+     * =========================================================================
+     */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      if (scene3D.ballMesh) {
+        scene3D.ballMesh.rotation.y += 0.012;
+        scene3D.ballMesh.rotation.x += 0.006;
+        scene3D.ballMesh.position.y = 3.4 + Math.sin(elapsed * 2.2) * 0.25;
+      }
+
+      if (scene3D.trophyGroup) {
+        const trophyChild = scene3D.trophyGroup.children[1];
+        if (trophyChild) {
+          trophyChild.rotation.y += 0.015;
+        }
+      }
+
+      // ריחוף וסיבוב עדין של אבני המנעול ב-20 התחנות
+      QUESTIONS.forEach((q, idx) => {
+        const st = scene3D.stationGroups[q.id];
+        if (st && st.lockOrb) {
+          st.lockOrb.rotation.y += 0.025;
+          st.lockOrb.position.y = 3.35 + Math.sin(elapsed * 2.6 + idx * 0.5) * 0.14;
+        }
+      });
+
+      // החלקת תנועת המצלמה והמבט
+      if (scene3D.camera) {
+        const desiredPos = scene3D.cameraTargetPos.clone();
+        desiredPos.x += Math.sin(scene3D.yawOffset) * 3.5;
+        desiredPos.y += scene3D.pitchOffset * 5.5;
+
+        scene3D.camera.position.lerp(desiredPos, 0.065);
+
+        const desiredLook = scene3D.cameraTargetLook.clone();
+        desiredLook.x += Math.sin(scene3D.yawOffset) * 9;
+        desiredLook.y += scene3D.pitchOffset * 7;
+
+        scene3D.currentLook.lerp(desiredLook, 0.08);
+        scene3D.camera.lookAt(scene3D.currentLook);
+      }
+
+      if (scene3D.renderer && scene3D.scene && scene3D.camera) {
+        scene3D.renderer.render(scene3D.scene, scene3D.camera);
+      }
+    }
+
+    // אתחול המשחק לאחר טעינת העמוד
+    window.__start = function () {
+      try {
+        buildStadiumScene();
+        bindEvents();
+        refreshHUD();
+        animate();
+      } catch (err) {
+        console.error('שגיאה באתחול חדר הבריחה התלת-ממדי:', err);
+        showToast('אירעה שגיאה בטעינת הסצנה התלת-ממדית', 'error');
+      }
+    };
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

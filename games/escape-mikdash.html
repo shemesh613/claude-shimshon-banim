@@ -1,0 +1,1920 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>חדר בריחה תלת-ממדי: בית המקדש</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;600;700;900&family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --stone-dark: #1c1510;
+      --stone-mid: #2f2319;
+      --sandstone: #d8be94;
+      --gold-bright: #f3c65f;
+      --gold-deep: #b6842c;
+      --teal-glow: #38bdf8;
+      --emerald-glow: #34d399;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--stone-dark);
+      color: #f9f3e6;
+      font-family: 'Heebo', sans-serif;
+    }
+
+    h1, h2, h3, .font-sacred {
+      font-family: 'Frank Ruhl Libre', serif;
+    }
+
+    #scene-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #3a2b1d 0%, #1d150e 65%, #110c08 100%);
+    }
+
+    canvas#temple-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas#temple-canvas:active {
+      cursor: grabbing;
+    }
+
+    .glass-panel {
+      background: rgba(24, 17, 12, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(243, 198, 95, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 178, 0.14);
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #e5b34b 0%, #b88226 100%);
+      color: #1c1309;
+      font-weight: 700;
+      border: 1px solid rgba(255, 236, 186, 0.5);
+      box-shadow: 0 4px 14px rgba(184, 130, 38, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(243, 198, 95, 0.45);
+    }
+
+    .gold-btn:active {
+      transform: translateY(1px);
+    }
+
+    .stone-btn {
+      background: rgba(54, 40, 28, 0.85);
+      color: #f4e6cb;
+      border: 1px solid rgba(216, 190, 148, 0.3);
+      transition: all 0.15s ease;
+    }
+
+    .stone-btn:hover {
+      background: rgba(77, 57, 39, 0.95);
+      border-color: rgba(243, 198, 95, 0.65);
+      color: #fff5df;
+    }
+
+    .stone-btn.active {
+      background: rgba(243, 198, 95, 0.22);
+      border-color: #f3c65f;
+      color: #ffe59e;
+      box-shadow: 0 0 12px rgba(243, 198, 95, 0.25);
+    }
+
+    .puzzle-modal-backdrop {
+      background: rgba(10, 7, 4, 0.78);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(243, 198, 95, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(243, 198, 95, 0); }
+    }
+
+    .pulse-gold {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    /* Custom subtle scrollbars inside modals */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(25, 18, 12, 0.5);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(216, 190, 148, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="scene-wrapper">
+    <!-- 3D WebGL Canvas -->
+    <canvas id="temple-canvas" aria-label="תצוגה תלת-ממדית של חדר הבריחה בבית המקדש"></canvas>
+
+    <!-- Fallback / Error Banner if WebGL fails -->
+    <div id="webgl-fallback" class="hidden absolute inset-0 z-50 flex items-center justify-center p-6 bg-stone-950/95">
+      <div class="glass-panel max-w-md w-full rounded-2xl p-6 text-center space-y-4">
+        <div class="text-4xl">🏛️</div>
+        <h2 class="text-2xl font-bold text-amber-300 font-sacred">שגיאה בטעינת התצוגה התלת-ממדית</h2>
+        <p id="webgl-error-text" class="text-stone-300 text-sm leading-relaxed">
+          הדפדפן או המכשיר אינם תומכים כרגע ב-WebGL או ב-Three.js. נסו לרענן את העמוד או להפעיל האצת חומרה.
+        </p>
+        <button onclick="window.location.reload()" class="gold-btn px-5 py-2.5 rounded-xl text-sm">
+          טען מחדש
+        </button>
+      </div>
+    </div>
+
+    <!-- Top HUD Bar -->
+    <header class="pointer-events-none absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+      <!-- Title & Progress -->
+      <div class="pointer-events-auto glass-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2 max-w-full sm:max-w-md">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-lg">
+            🕎
+          </span>
+          <div>
+            <h1 class="text-base sm:text-xl font-bold text-amber-200 font-sacred leading-tight">
+              חדר בריחה תלת-ממדי: בית המקדש
+            </h1>
+            <p class="text-[11px] sm:text-xs text-stone-300/90">
+              פענחו את חידות ההיכל ופתחו את שער הקודש
+            </p>
+          </div>
+        </div>
+
+        <!-- Puzzle Progress Pills -->
+        <div class="flex flex-wrap items-center gap-1.5 pt-0.5" id="progress-pills">
+          <div id="pill-menorah" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-800/90 text-stone-300 border border-stone-600/50 flex items-center gap-1">
+            <span>🕯️</span> <span>המנורה</span>
+          </div>
+          <div id="pill-tablets" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-800/90 text-stone-300 border border-stone-600/50 flex items-center gap-1">
+            <span>📜</span> <span>לוחות והצפנה</span>
+          </div>
+          <div id="pill-pedestal" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-800/90 text-stone-300 border border-stone-600/50 flex items-center gap-1">
+            <span>💠</span> <span>אבני החושן</span>
+          </div>
+          <div id="pill-gate" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-800/90 text-stone-300 border border-stone-600/50 flex items-center gap-1">
+            <span>🚪</span> <span>שער ההיכל</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timer, Sound, Hint, Reset -->
+      <div class="pointer-events-auto flex items-center gap-2 self-end sm:self-start">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2 text-amber-200">
+          <span class="text-base">⏳</span>
+          <div>
+            <div class="text-[10px] text-stone-400 leading-none">מונה זמן</div>
+            <div id="timer-display" class="text-sm sm:text-base font-bold font-mono tracking-wider text-amber-300">00:00</div>
+          </div>
+        </div>
+
+        <button id="btn-hint" type="button" class="glass-panel hover:border-amber-400/60 rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-1.5 transition cursor-pointer" title="בקש רמז">
+          <span>💡</span>
+          <span class="hidden sm:inline">רמז</span>
+        </button>
+
+        <button id="btn-sound" type="button" class="glass-panel hover:border-amber-400/60 rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-1.5 transition cursor-pointer" title="הפעל/השתק צלילים">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label" class="hidden md:inline">צלילים פעילים</span>
+        </button>
+
+        <button id="btn-reset" type="button" class="glass-panel hover:border-rose-400/60 rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-stone-200 hover:text-rose-200 flex items-center gap-1.5 transition cursor-pointer" title="התחל מחדש">
+          <span>🔄</span>
+          <span class="hidden md:inline">איפוס</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hover / Target Tooltip & Status Toast -->
+    <div id="hover-tooltip" class="pointer-events-none hidden fixed z-20 -translate-x-1/2 -translate-y-full pb-3">
+      <div class="glass-panel rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-amber-200 whitespace-nowrap shadow-xl border border-amber-400/50">
+        <span id="hover-tooltip-text">לחצו לבדיקה</span>
+      </div>
+    </div>
+
+    <div id="status-toast" class="pointer-events-none fixed top-24 sm:top-24 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-opacity duration-300 max-w-[90vw]">
+      <div class="glass-panel rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-amber-100 border border-amber-400/40 text-center shadow-lg">
+        <span id="status-toast-text"></span>
+      </div>
+    </div>
+
+    <!-- Bottom Controls: Camera Presets + Touch/Keyboard Pad + Quick Inspect -->
+    <footer class="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-col gap-2.5">
+      <div class="flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-2.5">
+        <!-- Camera Viewpoints Switcher -->
+        <div class="pointer-events-auto glass-panel rounded-2xl p-2 flex flex-wrap items-center gap-1.5 justify-center lg:justify-start">
+          <span class="text-[11px] text-stone-400 px-2 hidden sm:inline">מבט מצלמה:</span>
+          <button data-view="overview" type="button" class="view-btn stone-btn active px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+            🏛️ מבט כללי
+          </button>
+          <button data-view="menorah" type="button" class="view-btn stone-btn px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+            🕯️ המנורה והשולחן
+          </button>
+          <button data-view="tablets" type="button" class="view-btn stone-btn px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+            📜 לוחות האבן
+          </button>
+          <button data-view="pedestal" type="button" class="view-btn stone-btn px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+            💠 כן האבנים
+          </button>
+          <button data-view="gate" type="button" class="view-btn stone-btn px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+            🚪 שער ההיכל
+          </button>
+        </div>
+
+        <!-- Navigation & Action Helper Bar -->
+        <div class="pointer-events-auto glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3">
+          <div class="text-[11px] sm:text-xs text-stone-300 leading-snug">
+            <span class="text-amber-300 font-semibold">גרירה:</span> סיבוב מבט ·
+            <span class="text-amber-300 font-semibold">WASD / חצים:</span> תנועה ·
+            <span class="text-amber-300 font-semibold">לחיצה:</span> חקירת חפץ
+          </div>
+
+          <!-- Compact Touch / Directional Buttons -->
+          <div class="flex items-center gap-1">
+            <button id="move-forward" type="button" class="stone-btn w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold cursor-pointer" title="קדימה (W / חץ למעלה)">▲</button>
+            <button id="move-back" type="button" class="stone-btn w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold cursor-pointer" title="אחורה (S / חץ למטה)">▼</button>
+            <button id="move-left" type="button" class="stone-btn w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold cursor-pointer" title="שמאלה (A / חץ שמאלה)">◀</button>
+            <button id="move-right" type="button" class="stone-btn w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold cursor-pointer" title="ימינה (D / חץ ימינה)">▶</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: MENORAH & SACRED FLAMES PUZZLE                                -->
+    <!-- ===================================================================== -->
+    <div id="modal-menorah" class="puzzle-modal-backdrop hidden fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div class="glass-panel max-w-xl w-full rounded-3xl p-5 sm:p-7 border border-amber-400/40 space-y-5 max-h-[90vh] overflow-y-auto custom-scroll">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              חידה 1 · מאור ההיכל
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-200 font-sacred mt-1.5">
+              הדלקת נרות המנורה ושולחן לחם הפנים
+            </h2>
+          </div>
+          <button data-close-modal="modal-menorah" type="button" class="stone-btn w-9 h-9 rounded-xl flex items-center justify-center text-lg cursor-pointer" aria-label="סגור">✕</button>
+        </div>
+
+        <p class="text-sm text-stone-200 leading-relaxed">
+          על שולחן הזהב מונחות <strong class="text-amber-300">12</strong> חלות לחם הפנים המסודרות בשתי מערכות, ולצדו המנורה בעלת <strong class="text-amber-300">7</strong> הקנים.
+          בכתובת חרוטה ליד הכן נאמר:
+          <span class="block mt-2 p-3 rounded-xl bg-amber-950/60 border border-amber-500/30 text-amber-200 font-sacred text-base">
+            ״הדליקו את <strong>הקנה האמצעי (הרביעי)</strong>, ואת כל <strong>הקנים בעלי המספר הזוגי</strong> כדי להאיר את ההיכל במניין השלם.״
+          </span>
+        </p>
+
+        <!-- Interactive 7-Branch Menorah Selector -->
+        <div class="bg-stone-950/65 rounded-2xl p-4 sm:p-5 border border-amber-500/20">
+          <div class="text-xs text-stone-400 text-center mb-3">לחצו על קני המנורה (1 עד 7 מימין לשמאל) להדלקה או כיבוי:</div>
+          <div class="grid grid-cols-7 gap-1.5 sm:gap-2.5 items-end pt-4 pb-2">
+            <!-- Branches 1..7 (RTL: 1 is rightmost, 7 is leftmost) -->
+            <button data-candle="1" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-stone-700/80 bg-stone-900/80 hover:border-amber-400/60 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-1.5 h-8 rounded-full bg-gradient-to-b from-amber-300 to-amber-700"></span>
+              <span class="text-xs font-bold text-stone-300">קנה 1</span>
+            </button>
+
+            <button data-candle="2" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-stone-700/80 bg-stone-900/80 hover:border-amber-400/60 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-1.5 h-10 rounded-full bg-gradient-to-b from-amber-300 to-amber-700"></span>
+              <span class="text-xs font-bold text-stone-300">קנה 2</span>
+            </button>
+
+            <button data-candle="3" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-stone-700/80 bg-stone-900/80 hover:border-amber-400/60 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-1.5 h-12 rounded-full bg-gradient-to-b from-amber-300 to-amber-700"></span>
+              <span class="text-xs font-bold text-stone-300">קנה 3</span>
+            </button>
+
+            <button data-candle="4" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-amber-500/40 bg-stone-900/90 hover:border-amber-300 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-2 h-14 rounded-full bg-gradient-to-b from-yellow-200 via-amber-400 to-amber-800"></span>
+              <span class="text-xs font-extrabold text-amber-300">נר מערבי (4)</span>
+            </button>
+
+            <button data-candle="5" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-stone-700/80 bg-stone-900/80 hover:border-amber-400/60 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-1.5 h-12 rounded-full bg-gradient-to-b from-amber-300 to-amber-700"></span>
+              <span class="text-xs font-bold text-stone-300">קנה 5</span>
+            </button>
+
+            <button data-candle="6" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-stone-700/80 bg-stone-900/80 hover:border-amber-400/60 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-1.5 h-10 rounded-full bg-gradient-to-b from-amber-300 to-amber-700"></span>
+              <span class="text-xs font-bold text-stone-300">קנה 6</span>
+            </button>
+
+            <button data-candle="7" type="button" class="candle-toggle group flex flex-col items-center gap-2 p-2 rounded-xl border border-stone-700/80 bg-stone-900/80 hover:border-amber-400/60 transition cursor-pointer">
+              <span class="candle-flame text-2xl transition-all duration-200 opacity-20 grayscale scale-75">🔥</span>
+              <span class="w-1.5 h-8 rounded-full bg-gradient-to-b from-amber-300 to-amber-700"></span>
+              <span class="text-xs font-bold text-stone-300">קנה 7</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="menorah-feedback" class="hidden text-sm rounded-xl px-4 py-2.5 border"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button id="menorah-clear" type="button" class="stone-btn px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer">
+            כבה הכל
+          </button>
+          <button id="menorah-submit" type="button" class="gold-btn px-6 py-2.5 rounded-xl text-sm cursor-pointer">
+            אמת הדלקת המנורה ✨
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: STONE TABLETS & SCROLL CIPHER PUZZLE                        -->
+    <!-- ===================================================================== -->
+    <div id="modal-tablets" class="puzzle-modal-backdrop hidden fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-7 border border-amber-400/40 space-y-5 max-h-[90vh] overflow-y-auto custom-scroll">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">
+              חידה 2 · כתובות הלוחות והמגילה
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-200 font-sacred mt-1.5">
+              פענוח מפתח המספרים מהלוחות
+            </h2>
+          </div>
+          <button data-close-modal="modal-tablets" type="button" class="stone-btn w-9 h-9 rounded-xl flex items-center justify-center text-lg cursor-pointer" aria-label="סגור">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Tablet A -->
+          <div class="rounded-2xl p-4 bg-[#2a1f15] border border-amber-500/30 space-y-2">
+            <div class="text-xs font-bold text-amber-300 uppercase tracking-wider">לוח אבן מזרחי · סדר הכהונה</div>
+            <p class="text-sm text-stone-200 leading-relaxed font-sacred">
+              ״מספר עמודי הכניסה הכפול ועוד מספר לחם הפנים:
+              <br />
+              <strong>א׳</strong> = מספר קני המנורה (<strong>7</strong>) פחות <strong>2</strong>.
+              <br />
+              <strong>ב׳</strong> = מספר לחם הפנים (<strong>12</strong>) חלקי <strong>3</strong>.״
+            </p>
+          </div>
+
+          <!-- Tablet B -->
+          <div class="rounded-2xl p-4 bg-[#2a1f15] border border-amber-500/30 space-y-2">
+            <div class="text-xs font-bold text-amber-300 uppercase tracking-wider">מגילת הקלף · מפתח השער</div>
+            <p class="text-sm text-stone-200 leading-relaxed font-sacred">
+              ״כדי לחשוף את סמל האבן הנכון בכן, חשבו את <strong>ג׳</strong>:
+              <br />
+              <strong>ג׳</strong> = (<strong>א׳</strong> + <strong>ב׳</strong>) פחות <strong>1</strong>.
+              <br />
+              הזינו את שלוש הספרות <strong>א׳ · ב׳ · ג׳</strong> לפי הסדר.״
+            </p>
+          </div>
+        </div>
+
+        <!-- 3-Digit Cipher Inputs -->
+        <div class="bg-stone-950/70 rounded-2xl p-4 border border-amber-500/20">
+          <label class="block text-xs text-stone-400 mb-3 text-center">הזינו את קוד הלוחות (3 ספרות: א׳, ב׳, ג׳)</label>
+          <div class="flex items-center justify-center gap-3 sm:gap-5" dir="ltr">
+            <input id="cipher-d1" type="text" inputmode="numeric" maxlength="1" class="cipher-input w-14 h-16 sm:w-16 sm:h-18 text-center text-2xl sm:text-3xl font-bold rounded-2xl bg-stone-900 border-2 border-amber-500/40 text-amber-200 focus:outline-none focus:border-amber-300" placeholder="·" />
+            <input id="cipher-d2" type="text" inputmode="numeric" maxlength="1" class="cipher-input w-14 h-16 sm:w-16 sm:h-18 text-center text-2xl sm:text-3xl font-bold rounded-2xl bg-stone-900 border-2 border-amber-500/40 text-amber-200 focus:outline-none focus:border-amber-300" placeholder="·" />
+            <input id="cipher-d3" type="text" inputmode="numeric" maxlength="1" class="cipher-input w-14 h-16 sm:w-16 sm:h-18 text-center text-2xl sm:text-3xl font-bold rounded-2xl bg-stone-900 border-2 border-amber-500/40 text-amber-200 focus:outline-none focus:border-amber-300" placeholder="·" />
+          </div>
+        </div>
+
+        <div id="tablets-feedback" class="hidden text-sm rounded-xl px-4 py-2.5 border"></div>
+
+        <div class="flex items-center justify-end gap-3">
+          <button id="tablets-submit" type="button" class="gold-btn px-6 py-2.5 rounded-xl text-sm cursor-pointer">
+            בדוק צופן הלוחות 📜
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: SACRED STONES PEDESTAL PUZZLE                               -->
+    <!-- ===================================================================== -->
+    <div id="modal-pedestal" class="puzzle-modal-backdrop hidden fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div class="glass-panel max-w-xl w-full rounded-3xl p-5 sm:p-7 border border-amber-400/40 space-y-5 max-h-[90vh] overflow-y-auto custom-scroll">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              חידה 3 · כן אבני החושן
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-200 font-sacred mt-1.5">
+              התאמת ארבע אבני החן בכן
+            </h2>
+          </div>
+          <button data-close-modal="modal-pedestal" type="button" class="stone-btn w-9 h-9 rounded-xl flex items-center justify-center text-lg cursor-pointer" aria-label="סגור">✕</button>
+        </div>
+
+        <p class="text-sm text-stone-200 leading-relaxed">
+          בחרו לכל אחד מ-4 החריצים בכן את אבן החן המתאימה על פי סדר המאורות והיסודות:
+          <span class="block mt-2 p-3 rounded-xl bg-emerald-950/45 border border-emerald-500/30 text-emerald-200 text-xs sm:text-sm leading-relaxed">
+            <strong>1. אבן האודם</strong> (אדום כלהבה) · <strong>2. אבן הספיר</strong> (כחול כרקיע) · <strong>3. אבן הברקת</strong> (ירוק כעץ רענן) · <strong>4. אבן היהלום</strong> (נוצץ ככוכב)
+          </span>
+        </p>
+
+        <!-- 4 Stone Slots -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="pedestal-slots">
+          <div class="bg-stone-950/70 rounded-2xl p-3 border border-amber-500/25 flex flex-col items-center gap-2">
+            <span class="text-xs font-bold text-amber-300">חריץ 1</span>
+            <div id="slot-preview-0" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl bg-stone-900 border border-stone-700">?</div>
+            <select data-slot="0" class="stone-slot-select w-full rounded-xl bg-stone-900 border border-stone-600 text-amber-100 text-xs p-2 focus:outline-none focus:border-amber-400 cursor-pointer">
+              <option value="">-- בחרו --</option>
+              <option value="ruby">אודם (אדום)</option>
+              <option value="sapphire">ספיר (כחול)</option>
+              <option value="emerald">ברקת (ירוק)</option>
+              <option value="diamond">יהלום (לבן)</option>
+            </select>
+          </div>
+
+          <div class="bg-stone-950/70 rounded-2xl p-3 border border-amber-500/25 flex flex-col items-center gap-2">
+            <span class="text-xs font-bold text-amber-300">חריץ 2</span>
+            <div id="slot-preview-1" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl bg-stone-900 border border-stone-700">?</div>
+            <select data-slot="1" class="stone-slot-select w-full rounded-xl bg-stone-900 border border-stone-600 text-amber-100 text-xs p-2 focus:outline-none focus:border-amber-400 cursor-pointer">
+              <option value="">-- בחרו --</option>
+              <option value="ruby">אודם (אדום)</option>
+              <option value="sapphire">ספיר (כחול)</option>
+              <option value="emerald">ברקת (ירוק)</option>
+              <option value="diamond">יהלום (לבן)</option>
+            </select>
+          </div>
+
+          <div class="bg-stone-950/70 rounded-2xl p-3 border border-amber-500/25 flex flex-col items-center gap-2">
+            <span class="text-xs font-bold text-amber-300">חריץ 3</span>
+            <div id="slot-preview-2" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl bg-stone-900 border border-stone-700">?</div>
+            <select data-slot="2" class="stone-slot-select w-full rounded-xl bg-stone-900 border border-stone-600 text-amber-100 text-xs p-2 focus:outline-none focus:border-amber-400 cursor-pointer">
+              <option value="">-- בחרו --</option>
+              <option value="ruby">אודם (אדום)</option>
+              <option value="sapphire">ספיר (כחול)</option>
+              <option value="emerald">ברקת (ירוק)</option>
+              <option value="diamond">יהלום (לבן)</option>
+            </select>
+          </div>
+
+          <div class="bg-stone-950/70 rounded-2xl p-3 border border-amber-500/25 flex flex-col items-center gap-2">
+            <span class="text-xs font-bold text-amber-300">חריץ 4</span>
+            <div id="slot-preview-3" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl bg-stone-900 border border-stone-700">?</div>
+            <select data-slot="3" class="stone-slot-select w-full rounded-xl bg-stone-900 border border-stone-600 text-amber-100 text-xs p-2 focus:outline-none focus:border-amber-400 cursor-pointer">
+              <option value="">-- בחרו --</option>
+              <option value="ruby">אודם (אדום)</option>
+              <option value="sapphire">ספיר (כחול)</option>
+              <option value="emerald">ברקת (ירוק)</option>
+              <option value="diamond">יהלום (לבן)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="pedestal-feedback" class="hidden text-sm rounded-xl px-4 py-2.5 border"></div>
+
+        <div class="flex items-center justify-end gap-3">
+          <button id="pedestal-submit" type="button" class="gold-btn px-6 py-2.5 rounded-xl text-sm cursor-pointer">
+            קבע אבני החן בכן 💠
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: GRAND SANCTUARY GATE UNLOCK MODAL                            -->
+    <!-- ===================================================================== -->
+    <div id="modal-gate" class="puzzle-modal-backdrop hidden fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div class="glass-panel max-w-lg w-full rounded-3xl p-5 sm:p-7 border border-amber-400/50 space-y-5 max-h-[90vh] overflow-y-auto custom-scroll">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              שער הקודש · יציאה מההיכל
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-amber-200 font-sacred mt-1.5">
+              מנעול דלתות הנחושת והזהב
+            </h2>
+          </div>
+          <button data-close-modal="modal-gate" type="button" class="stone-btn w-9 h-9 rounded-xl flex items-center justify-center text-lg cursor-pointer" aria-label="סגור">✕</button>
+        </div>
+
+        <p class="text-sm text-stone-200 leading-relaxed">
+          כדי לפתוח את דלתות השער הגדולות, יש להשלים את שלוש החידות הקודמות ולהזין את קוד השער בן 3 הספרות שפוענח מלוחות האבן.
+        </p>
+
+        <!-- Prerequisites Checklist -->
+        <div class="rounded-2xl p-3.5 bg-stone-950/65 border border-amber-500/20 space-y-2 text-xs sm:text-sm">
+          <div id="req-menorah" class="flex items-center justify-between text-stone-300">
+            <span>🕯️ הדלקת נרות המנורה</span>
+            <span class="font-bold text-amber-400">ממתין</span>
+          </div>
+          <div id="req-tablets" class="flex items-center justify-between text-stone-300">
+            <span>📜 פענוח צופן הלוחות</span>
+            <span class="font-bold text-amber-400">ממתין</span>
+          </div>
+          <div id="req-pedestal" class="flex items-center justify-between text-stone-300">
+            <span>💠 סידור אבני החן בכן</span>
+            <span class="font-bold text-amber-400">ממתין</span>
+          </div>
+        </div>
+
+        <!-- Final Gate Code -->
+        <div class="bg-stone-950/70 rounded-2xl p-4 border border-amber-500/25">
+          <label class="block text-xs text-stone-400 mb-3 text-center">קוד פתיחת שער ההיכל (3 ספרות)</label>
+          <div class="flex items-center justify-center gap-3" dir="ltr">
+            <input id="gate-d1" type="text" inputmode="numeric" maxlength="1" class="gate-input w-14 h-16 text-center text-2xl font-bold rounded-2xl bg-stone-900 border-2 border-amber-500/40 text-amber-200 focus:outline-none focus:border-amber-300" placeholder="·" />
+            <input id="gate-d2" type="text" inputmode="numeric" maxlength="1" class="gate-input w-14 h-16 text-center text-2xl font-bold rounded-2xl bg-stone-900 border-2 border-amber-500/40 text-amber-200 focus:outline-none focus:border-amber-300" placeholder="·" />
+            <input id="gate-d3" type="text" inputmode="numeric" maxlength="1" class="gate-input w-14 h-16 text-center text-2xl font-bold rounded-2xl bg-stone-900 border-2 border-amber-500/40 text-amber-200 focus:outline-none focus:border-amber-300" placeholder="·" />
+          </div>
+        </div>
+
+        <div id="gate-feedback" class="hidden text-sm rounded-xl px-4 py-2.5 border"></div>
+
+        <div class="flex items-center justify-end gap-3">
+          <button id="gate-unlock-btn" type="button" class="gold-btn pulse-gold px-6 py-3 rounded-xl text-sm cursor-pointer">
+            פתח את שער ההיכל 🚪✨
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- HINT MODAL                                                            -->
+    <!-- ===================================================================== -->
+    <div id="modal-hint" class="puzzle-modal-backdrop hidden fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div class="glass-panel max-w-md w-full rounded-3xl p-6 border border-amber-400/40 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xl font-bold text-amber-200 font-sacred flex items-center gap-2">
+            <span>💡</span> רמז להמשך המסע
+          </h3>
+          <button data-close-modal="modal-hint" type="button" class="stone-btn w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">✕</button>
+        </div>
+        <p id="hint-text" class="text-sm text-stone-200 leading-relaxed bg-stone-950/60 p-4 rounded-2xl border border-amber-500/20"></p>
+        <div class="flex justify-end">
+          <button data-close-modal="modal-hint" type="button" class="gold-btn px-5 py-2 rounded-xl text-sm cursor-pointer">
+            הבנתי, תודה!
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VICTORY / ESCAPED MODAL                                             -->
+    <!-- ===================================================================== -->
+    <div id="modal-victory" class="puzzle-modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 border-2 border-amber-300/60 text-center space-y-5">
+        <div class="text-5xl">🏛️✨</div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-300">שער הקודש נפתח לרווחה!</div>
+          <h2 class="text-3xl sm:text-4xl font-bold text-amber-200 font-sacred">
+            השלמתם את חדר הבריחה בהצלחה!
+          </h2>
+        </div>
+        <p class="text-sm sm:text-base text-stone-200 leading-relaxed">
+          הארתם את המנורה, פענחתם את כתובות הלוחות, קבעתם את אבני החן בכן ופתחתם את דלתות ההיכל.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 bg-stone-950/70 rounded-2xl p-4 border border-amber-500/25">
+          <div>
+            <div class="text-xs text-stone-400">זמן פתרון כולל</div>
+            <div id="victory-time" class="text-2xl font-bold font-mono text-amber-300 mt-0.5">00:00</div>
+          </div>
+          <div>
+            <div class="text-xs text-stone-400">חידות שנפתרו</div>
+            <div class="text-2xl font-bold text-emerald-300 mt-0.5">4 / 4</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <button id="victory-inspect-scene" type="button" class="stone-btn px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer">
+            המשך לסייר בהיכל
+          </button>
+          <button id="victory-replay" type="button" class="gold-btn px-6 py-2.5 rounded-xl text-sm cursor-pointer">
+            שחק שוב מההתחלה 🔄
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * חדר בריחה תלת-ממדי: בית המקדש
+     * Single-file Three.js + Web Audio API + Interactive Hebrew Escape Room Engine
+     */
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. AUDIO SYNTHESIZER (Web Audio API - zero external audio dependencies)
+      // =======================================================================
+      const SoundEngine = {
+        ctx: null,
+        enabled: true,
+
+        init() {
+          if (!this.ctx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              this.ctx = new AudioContextClass();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended' && this.enabled) {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+
+        toggle() {
+          this.enabled = !this.enabled;
+          if (this.enabled) {
+            this.init();
+            this.playClick();
+          }
+          return this.enabled;
+        },
+
+        playClick() {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(240, now + 0.06);
+
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+          } catch (_) {}
+        },
+
+        playError() {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          } catch (_) {}
+        },
+
+        playSolved() {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+            notes.forEach((freq, idx) => {
+              const start = this.ctx.currentTime + idx * 0.09;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, start);
+
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(start);
+              osc.stop(start + 0.36);
+            });
+          } catch (_) {}
+        },
+
+        playGateOpen() {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            // Deep rumble + celebratory chord
+            const now = this.ctx.currentTime;
+            const rumble = this.ctx.createOscillator();
+            const rumbleGain = this.ctx.createGain();
+            rumble.type = 'triangle';
+            rumble.frequency.setValueAtTime(78, now);
+            rumble.frequency.linearRampToValueAtTime(52, now + 1.2);
+            rumbleGain.gain.setValueAtTime(0.16, now);
+            rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+            rumble.connect(rumbleGain);
+            rumbleGain.connect(this.ctx.destination);
+            rumble.start(now);
+            rumble.stop(now + 1.3);
+
+            const chord = [440, 554.37, 659.25, 880];
+            chord.forEach((freq, i) => {
+              const t = now + 0.25 + i * 0.08;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.1, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.8);
+            });
+          } catch (_) {}
+        }
+      };
+
+      // =======================================================================
+      // 2. GAME STATE & PUZZLE RULES
+      // =======================================================================
+      // Puzzle 1: Candles 2, 4, 6 lit (even + middle 4th)
+      const TARGET_CANDLES = [2, 4, 6];
+      // Puzzle 2: a = 7 - 2 = 5; b = 12 / 3 = 4; c = (5 + 4) - 1 = 8 -> Code "548"
+      const TARGET_CIPHER = '548';
+      // Puzzle 3: Slots 0..3 -> ruby, sapphire, emerald, diamond
+      const TARGET_STONES = ['ruby', 'sapphire', 'emerald', 'diamond'];
+
+      const STONE_META = {
+        ruby: { label: 'אודם', emoji: '🔴', color: 0xe11d48, bg: 'rgba(225, 29, 72, 0.22)' },
+        sapphire: { label: 'ספיר', emoji: '🔵', color: 0x2563eb, bg: 'rgba(37, 99, 235, 0.22)' },
+        emerald: { label: 'ברקת', emoji: '🟢', color: 0x10b981, bg: 'rgba(16, 185, 129, 0.22)' },
+        diamond: { label: 'יהלום', emoji: '💎', color: 0xe0f2fe, bg: 'rgba(224, 242, 254, 0.25)' }
+      };
+
+      const state = {
+        elapsedSeconds: 0,
+        timerRunning: true,
+        solved: {
+          menorah: false,
+          tablets: false,
+          pedestal: false,
+          gate: false
+        },
+        selectedCandles: new Set(),
+        selectedStones: ['', '', '', ''],
+        gateOpeningProgress: 0 // 0 to 1
+      };
+
+      // =======================================================================
+      // 3. UI & MODAL HELPERS
+      // =======================================================================
+      const timerDisplay = document.getElementById('timer-display');
+      const statusToast = document.getElementById('status-toast');
+      const statusToastText = document.getElementById('status-toast-text');
+      const hoverTooltip = document.getElementById('hover-tooltip');
+      const hoverTooltipText = document.getElementById('hover-tooltip-text');
+
+      let toastTimeout = null;
+      function showToast(msg) {
+        statusToastText.textContent = msg;
+        statusToast.classList.remove('opacity-0');
+        statusToast.classList.add('opacity-100');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          statusToast.classList.remove('opacity-100');
+          statusToast.classList.add('opacity-0');
+        }, 2800);
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function setFeedback(el, message, isSuccess) {
+        el.textContent = message;
+        el.classList.remove('hidden', 'bg-emerald-950/70', 'border-emerald-400/50', 'text-emerald-200', 'bg-rose-950/70', 'border-rose-400/50', 'text-rose-200');
+        if (isSuccess) {
+          el.classList.add('bg-emerald-950/70', 'border-emerald-400/50', 'text-emerald-200');
+        } else {
+          el.classList.add('bg-rose-950/70', 'border-rose-400/50', 'text-rose-200');
+        }
+      }
+
+      function openModal(id) {
+        SoundEngine.playClick();
+        const modal = document.getElementById(id);
+        if (modal) {
+          modal.classList.remove('hidden');
+          if (id === 'modal-gate') {
+            refreshGateChecklist();
+          }
+        }
+      }
+
+      function closeModal(id) {
+        SoundEngine.playClick();
+        const modal = document.getElementById(id);
+        if (modal) modal.classList.add('hidden');
+      }
+
+      function closeAllModals() {
+        document.querySelectorAll('.puzzle-modal-backdrop').forEach(m => m.classList.add('hidden'));
+      }
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+      });
+
+      document.querySelectorAll('.puzzle-modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) {
+            backdrop.classList.add('hidden');
+          }
+        });
+      });
+
+      function updateProgressUI() {
+        const map = [
+          { key: 'menorah', pillId: 'pill-menorah', label: '🕯️ המנורה' },
+          { key: 'tablets', pillId: 'pill-tablets', label: '📜 לוחות והצפנה' },
+          { key: 'pedestal', pillId: 'pill-pedestal', label: '💠 אבני החושן' },
+          { key: 'gate', pillId: 'pill-gate', label: '🚪 שער ההיכל' }
+        ];
+
+        map.forEach(item => {
+          const el = document.getElementById(item.pillId);
+          if (!el) return;
+          if (state.solved[item.key]) {
+            el.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 flex items-center gap-1';
+            el.innerHTML = `<span>✔</span> <span>${item.label.replace(/^[^\s]+\s/, '')}</span>`;
+          } else {
+            el.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-800/90 text-stone-300 border border-stone-600/50 flex items-center gap-1';
+            el.innerHTML = item.label;
+          }
+        });
+
+        refreshGateChecklist();
+        sync3DVisualsWithState();
+      }
+
+      function refreshGateChecklist() {
+        const setReq = (id, done) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const badge = el.querySelector('span:last-child');
+          if (done) {
+            badge.textContent = 'הושלם ✔';
+            badge.className = 'font-bold text-emerald-300';
+          } else {
+            badge.textContent = 'ממתין';
+            badge.className = 'font-bold text-amber-400';
+          }
+        };
+        setReq('req-menorah', state.solved.menorah);
+        setReq('req-tablets', state.solved.tablets);
+        setReq('req-pedestal', state.solved.pedestal);
+      }
+
+      // Timer interval
+      setInterval(() => {
+        if (state.timerRunning) {
+          state.elapsedSeconds += 1;
+          timerDisplay.textContent = formatTime(state.elapsedSeconds);
+        }
+      }, 1000);
+
+      // =======================================================================
+      // 4. PUZZLE INTERACTIONS (MENORAH, TABLETS, PEDESTAL, GATE, HINT)
+      // =======================================================================
+      function renderCandleButtons() {
+        document.querySelectorAll('.candle-toggle').forEach(btn => {
+          const num = Number(btn.getAttribute('data-candle'));
+          const flame = btn.querySelector('.candle-flame');
+          const active = state.selectedCandles.has(num);
+          if (active) {
+            btn.classList.add('border-amber-400', 'bg-amber-950/60');
+            flame.classList.remove('opacity-20', 'grayscale', 'scale-75');
+            flame.classList.add('opacity-100', 'scale-110', 'drop-shadow-[0_0_10px_rgba(251,191,36,0.9)]');
+          } else {
+            btn.classList.remove('border-amber-400', 'bg-amber-950/60');
+            flame.classList.add('opacity-20', 'grayscale', 'scale-75');
+            flame.classList.remove('opacity-100', 'scale-110', 'drop-shadow-[0_0_10px_rgba(251,191,36,0.9)]');
+          }
+        });
+      }
+
+      document.querySelectorAll('.candle-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundEngine.playClick();
+          const num = Number(btn.getAttribute('data-candle'));
+          if (state.selectedCandles.has(num)) {
+            state.selectedCandles.delete(num);
+          } else {
+            state.selectedCandles.add(num);
+          }
+          renderCandleButtons();
+        });
+      });
+
+      document.getElementById('menorah-clear').addEventListener('click', () => {
+        SoundEngine.playClick();
+        state.selectedCandles.clear();
+        renderCandleButtons();
+        document.getElementById('menorah-feedback').classList.add('hidden');
+      });
+
+      document.getElementById('menorah-submit').addEventListener('click', () => {
+        const chosen = Array.from(state.selectedCandles).sort((a, b) => a - b);
+        const isMatch =
+          chosen.length === TARGET_CANDLES.length &&
+          chosen.every((v, idx) => v === TARGET_CANDLES[idx]);
+
+        const fb = document.getElementById('menorah-feedback');
+        if (isMatch) {
+          state.solved.menorah = true;
+          SoundEngine.playSolved();
+          setFeedback(fb, 'מצוין! הקנה האמצעי (4) והקנים הזוגיים (2, 6) הוארו והפיצו אור זהב בהיכל.', true);
+          updateProgressUI();
+          showToast('🕯️ המנורה הוארה! חידה 1 הושלמה.');
+          setTimeout(() => closeModal('modal-menorah'), 950);
+        } else {
+          SoundEngine.playError();
+          setFeedback(fb, 'הלהבות אינן תואמות את הכתובת. בדקו שוב את הקנה האמצעי ואת המספרים הזוגיים.', false);
+        }
+      });
+
+      // Auto-advance numeric inputs helper
+      function setupAutoAdvance(inputs) {
+        inputs.forEach((inp, idx) => {
+          inp.addEventListener('input', () => {
+            inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 1);
+            if (inp.value && idx < inputs.length - 1) {
+              inputs[idx + 1].focus();
+            }
+          });
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace' && !inp.value && idx > 0) {
+              inputs[idx - 1].focus();
+            }
+          });
+        });
+      }
+
+      const cipherInputs = Array.from(document.querySelectorAll('.cipher-input'));
+      setupAutoAdvance(cipherInputs);
+
+      document.getElementById('tablets-submit').addEventListener('click', () => {
+        const code = cipherInputs.map(i => i.value.trim()).join('');
+        const fb = document.getElementById('tablets-feedback');
+        if (code === TARGET_CIPHER) {
+          state.solved.tablets = true;
+          SoundEngine.playSolved();
+          setFeedback(fb, 'הצופן פוענח במדויק! הקוד 5-4-8 נרשם ויישמר לפתיחת שער ההיכל.', true);
+          // Pre-fill gate code convenience or keep ready
+          const gateInputs = Array.from(document.querySelectorAll('.gate-input'));
+          code.split('').forEach((ch, idx) => {
+            if (gateInputs[idx]) gateInputs[idx].value = ch;
+          });
+          updateProgressUI();
+          showToast('📜 צופן הלוחות פוענח! חידה 2 הושלמה.');
+          setTimeout(() => closeModal('modal-tablets'), 950);
+        } else {
+          SoundEngine.playError();
+          setFeedback(fb, 'הקוד שגוי. חשבו שוב: א׳ = 7-2, ב׳ = 12/3, ג׳ = (א׳+ב׳)-1.', false);
+        }
+      });
+
+      // Puzzle 3: Pedestal Stones
+      document.querySelectorAll('.stone-slot-select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          SoundEngine.playClick();
+          const idx = Number(sel.getAttribute('data-slot'));
+          const val = sel.value;
+          state.selectedStones[idx] = val;
+          const preview = document.getElementById(`slot-preview-${idx}`);
+          if (val && STONE_META[val]) {
+            preview.textContent = STONE_META[val].emoji;
+            preview.style.backgroundColor = STONE_META[val].bg;
+          } else {
+            preview.textContent = '?';
+            preview.style.backgroundColor = '';
+          }
+        });
+      });
+
+      document.getElementById('pedestal-submit').addEventListener('click', () => {
+        const fb = document.getElementById('pedestal-feedback');
+        const ok = state.selectedStones.every((val, idx) => val === TARGET_STONES[idx]);
+        if (ok) {
+          state.solved.pedestal = true;
+          SoundEngine.playSolved();
+          setFeedback(fb, 'אבני החן השתלבו במקומן וזוהרות בהרמוניה! הדרך לשער פנויה.', true);
+          updateProgressUI();
+          showToast('💠 אבני החן נקבעו בכן! חידה 3 הושלמה.');
+          setTimeout(() => closeModal('modal-pedestal'), 950);
+        } else {
+          SoundEngine.playError();
+          setFeedback(fb, 'סידור האבנים אינו תואם את הסדר המבוקש (אודם, ספיר, ברקת, יהלום).', false);
+        }
+      });
+
+      // Puzzle 4: Gate Unlock
+      const gateInputs = Array.from(document.querySelectorAll('.gate-input'));
+      setupAutoAdvance(gateInputs);
+
+      document.getElementById('gate-unlock-btn').addEventListener('click', () => {
+        const fb = document.getElementById('gate-feedback');
+        if (!state.solved.menorah || !state.solved.tablets || !state.solved.pedestal) {
+          SoundEngine.playError();
+          setFeedback(fb, 'יש להשלים תחילה את שלוש החידות הקודמות (המנורה, הלוחות ואבני החן).', false);
+          return;
+        }
+        const entered = gateInputs.map(i => i.value.trim()).join('');
+        if (entered === TARGET_CIPHER) {
+          state.solved.gate = true;
+          state.timerRunning = false;
+          SoundEngine.playGateOpen();
+          setFeedback(fb, 'המנעול שוחרר! דלתות שער ההיכל נפתחות כעת...', true);
+          updateProgressUI();
+          setTimeout(() => {
+            closeModal('modal-gate');
+            smoothMoveCameraToPreset('gate');
+            setTimeout(() => {
+              document.getElementById('victory-time').textContent = formatTime(state.elapsedSeconds);
+              document.getElementById('modal-victory').classList.remove('hidden');
+            }, 1350);
+          }, 550);
+        } else {
+          SoundEngine.playError();
+          setFeedback(fb, 'קוד השער אינו תואם את הצופן שפוענח מלוחות האבן.', false);
+        }
+      });
+
+      // Hint Button
+      document.getElementById('btn-hint').addEventListener('click', () => {
+        SoundEngine.playClick();
+        const hintEl = document.getElementById('hint-text');
+        if (!state.solved.menorah) {
+          hintEl.textContent = 'לחצו על המנורה (או בחרו במבט "המנורה והשולחן"). יש להדליק את הקנה הרביעי (האמצעי) ואת הקנים הזוגיים: 2, 4 ו-6.';
+        } else if (!state.solved.tablets) {
+          hintEl.textContent = 'לחצו על לוחות האבן והמגילה (או בחרו במבט "לוחות האבן"). חשבו: א׳ = 7 - 2 = 5, ב׳ = 12 / 3 = 4, וג׳ = (5 + 4) - 1 = 8. הקוד הוא 548.';
+        } else if (!state.solved.pedestal) {
+          hintEl.textContent = 'לחצו על כן האבנים (או בחרו במבט "כן האבנים"). סדרו מימין לשמאל: אודם (אדום), ספיר (כחול), ברקת (ירוק), יהלום (לבן).';
+        } else if (!state.solved.gate) {
+          hintEl.textContent = 'לחצו על שער ההיכל הגדול (או בחרו במבט "שער ההיכל") והזינו את קוד שלוש הספרות שפוענח מן הלוחות: 5-4-8.';
+        } else {
+          hintEl.textContent = 'כל החידות נפתרו בהצלחה! תוכלו להמשיך לסייר בחלל ההיכל או להתחיל משחק חדש.';
+        }
+        openModal('modal-hint');
+      });
+
+      // Sound Toggle
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.addEventListener('click', () => {
+        const active = SoundEngine.toggle();
+        document.getElementById('sound-icon').textContent = active ? '🔊' : '🔇';
+        document.getElementById('sound-label').textContent = active ? 'צלילים פעילים' : 'מושתק';
+        showToast(active ? 'הצלילים הופעלו' : 'הצלילים הושתקו');
+      });
+
+      // Reset Game
+      function resetGame() {
+        SoundEngine.playClick();
+        state.elapsedSeconds = 0;
+        state.timerRunning = true;
+        state.solved = { menorah: false, tablets: false, pedestal: false, gate: false };
+        state.selectedCandles.clear();
+        state.selectedStones = ['', '', '', ''];
+        state.gateOpeningProgress = 0;
+
+        timerDisplay.textContent = '00:00';
+        renderCandleButtons();
+        cipherInputs.forEach(i => (i.value = ''));
+        gateInputs.forEach(i => (i.value = ''));
+        document.querySelectorAll('.stone-slot-select').forEach((sel, idx) => {
+          sel.value = '';
+          const prev = document.getElementById(`slot-preview-${idx}`);
+          prev.textContent = '?';
+          prev.style.backgroundColor = '';
+        });
+        document.querySelectorAll('[id$="-feedback"]').forEach(el => el.classList.add('hidden'));
+        closeAllModals();
+        updateProgressUI();
+        smoothMoveCameraToPreset('overview');
+        showToast('המשחק אופס. בהצלחה בהיכל!');
+      }
+
+      document.getElementById('btn-reset').addEventListener('click', resetGame);
+      document.getElementById('victory-replay').addEventListener('click', resetGame);
+      document.getElementById('victory-inspect-scene').addEventListener('click', () => {
+        closeModal('modal-victory');
+      });
+
+      // =======================================================================
+      // 5. THREE.JS 3D TEMPLE SCENE SETUP
+      // =======================================================================
+      const canvas = document.getElementById('temple-canvas');
+      const fallbackEl = document.getElementById('webgl-fallback');
+      const fallbackText = document.getElementById('webgl-error-text');
+
+      if (!window.THREE) {
+        fallbackText.textContent = 'ספריית Three.js לא נטענה. בדקו את החיבור לרשת ורעננו את העמוד.';
+        fallbackEl.classList.remove('hidden');
+        return;
+      }
+
+      let renderer, scene, camera;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+      } catch (err) {
+        fallbackEl.classList.remove('hidden');
+        return;
+      }
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x16100b);
+      scene.fog = new THREE.FogExp2(0x1b130c, 0.022);
+
+      camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(0, 4.4, 13.5);
+
+      // Shared PBR Materials
+      const sandstoneMat = new THREE.MeshStandardMaterial({
+        color: 0xc9ab7e,
+        roughness: 0.85,
+        metalness: 0.05
+      });
+
+      const darkStoneMat = new THREE.MeshStandardMaterial({
+        color: 0x3a2b1e,
+        roughness: 0.9,
+        metalness: 0.08
+      });
+
+      const floorTileMat = new THREE.MeshStandardMaterial({
+        color: 0xb8996c,
+        roughness: 0.72,
+        metalness: 0.06
+      });
+
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xf0be4d,
+        roughness: 0.28,
+        metalness: 0.82
+      });
+
+      const bronzeMat = new THREE.MeshStandardMaterial({
+        color: 0x7c5329,
+        roughness: 0.42,
+        metalness: 0.68
+      });
+
+      const parchmentMat = new THREE.MeshStandardMaterial({
+        color: 0xf3e3c0,
+        roughness: 0.78,
+        metalness: 0.02
+      });
+
+      // Procedural stone tile grid on floor
+      const floorGroup = new THREE.Group();
+      const baseFloor = new THREE.Mesh(new THREE.BoxGeometry(28, 0.6, 32), darkStoneMat);
+      baseFloor.position.set(0, -0.3, 0);
+      baseFloor.receiveShadow = true;
+      floorGroup.add(baseFloor);
+
+      const tileGeo = new THREE.BoxGeometry(2.15, 0.08, 2.15);
+      for (let gx = -10.5; gx <= 10.5; gx += 2.33) {
+        for (let gz = -12.6; gz <= 12.6; gz += 2.33) {
+          const checker = (Math.round((gx + 10.5) / 2.33) + Math.round((gz + 12.6) / 2.33)) % 2 === 0;
+          const tile = new THREE.Mesh(tileGeo, checker ? floorTileMat : sandstoneMat);
+          tile.position.set(gx, 0.02, gz);
+          tile.receiveShadow = true;
+          floorGroup.add(tile);
+        }
+      }
+
+      // Central golden carpet runner leading to the Sanctuary Gate
+      const runnerMat = new THREE.MeshStandardMaterial({
+        color: 0x7a1c1c,
+        roughness: 0.85,
+        metalness: 0.12
+      });
+      const runner = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.05, 22), runnerMat);
+      runner.position.set(0, 0.06, 0);
+      runner.receiveShadow = true;
+      floorGroup.add(runner);
+
+      const runnerTrimGeo = new THREE.BoxGeometry(0.16, 0.06, 22);
+      const trimLeft = new THREE.Mesh(runnerTrimGeo, goldMat);
+      trimLeft.position.set(-1.62, 0.06, 0);
+      const trimRight = new THREE.Mesh(runnerTrimGeo, goldMat);
+      trimRight.position.set(1.62, 0.06, 0);
+      floorGroup.add(trimLeft, trimRight);
+      scene.add(floorGroup);
+
+      // Temple Walls & Colonnades
+      const architectureGroup = new THREE.Group();
+      const wallHeight = 10.5;
+
+      // Back wall (North, z = -14.5) with central gate opening
+      const leftBackWall = new THREE.Mesh(new THREE.BoxGeometry(10.5, wallHeight, 1.0), sandstoneMat);
+      leftBackWall.position.set(-8.75, wallHeight / 2, -14.5);
+      leftBackWall.castShadow = true;
+      leftBackWall.receiveShadow = true;
+
+      const rightBackWall = new THREE.Mesh(new THREE.BoxGeometry(10.5, wallHeight, 1.0), sandstoneMat);
+      rightBackWall.position.set(8.75, wallHeight / 2, -14.5);
+      rightBackWall.castShadow = true;
+      rightBackWall.receiveShadow = true;
+
+      const topLintel = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.2, 1.2), sandstoneMat);
+      topLintel.position.set(0, wallHeight - 1.6, -14.5);
+      topLintel.castShadow = true;
+
+      const lintelGoldBand = new THREE.Mesh(new THREE.BoxGeometry(7.7, 0.35, 1.32), goldMat);
+      lintelGoldBand.position.set(0, wallHeight - 3.25, -14.5);
+
+      // Front wall (South, z = 15.5)
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(28, wallHeight, 1.0), sandstoneMat);
+      frontWall.position.set(0, wallHeight / 2, 15.5);
+      frontWall.receiveShadow = true;
+
+      // Side walls (West x = -13.5, East x = 13.5)
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1.0, wallHeight, 31), sandstoneMat);
+      leftWall.position.set(-13.5, wallHeight / 2, 0.5);
+      leftWall.receiveShadow = true;
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(1.0, wallHeight, 31), sandstoneMat);
+      rightWall.position.set(13.5, wallHeight / 2, 0.5);
+      rightWall.receiveShadow = true;
+
+      // Upper cornice beams & light clerestory gaps
+      const roofBeam1 = new THREE.Mesh(new THREE.BoxGeometry(28, 0.9, 1.4), darkStoneMat);
+      roofBeam1.position.set(0, wallHeight + 0.4, -8);
+      const roofBeam2 = new THREE.Mesh(new THREE.BoxGeometry(28, 0.9, 1.4), darkStoneMat);
+      roofBeam2.position.set(0, wallHeight + 0.4, 2);
+      const roofBeam3 = new THREE.Mesh(new THREE.BoxGeometry(28, 0.9, 1.4), darkStoneMat);
+      roofBeam3.position.set(0, wallHeight + 0.4, 11);
+
+      architectureGroup.add(
+        leftBackWall, rightBackWall, topLintel, lintelGoldBand,
+        frontWall, leftWall, rightWall, roofBeam1, roofBeam2, roofBeam3
+      );
+
+      // Grand Stone Columns along colonnades
+      const columnPositions = [
+        [-8.5, -8.5], [8.5, -8.5],
+        [-8.5, -1.5], [8.5, -1.5],
+        [-8.5, 5.5],  [8.5, 5.5]
+      ];
+
+      columnPositions.forEach(([cx, cz]) => {
+        const colGroup = new THREE.Group();
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 1.8), darkStoneMat);
+        plinth.position.y = 0.325;
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, wallHeight - 1.4, 20), sandstoneMat);
+        shaft.position.y = 0.65 + (wallHeight - 1.4) / 2;
+        shaft.castShadow = true;
+        shaft.receiveShadow = true;
+
+        const capital = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.75, 1.9), goldMat);
+        capital.position.y = wallHeight - 0.38;
+        capital.castShadow = true;
+
+        colGroup.add(plinth, shaft, capital);
+        colGroup.position.set(cx, 0, cz);
+        architectureGroup.add(colGroup);
+      });
+
+      scene.add(architectureGroup);
+
+      // =======================================================================
+      // 6. LIGHTING & ATMOSPHERIC SUNBEAMS / TORCHES
+      // =======================================================================
+      const ambientLight = new THREE.AmbientLight(0xffdfa8, 0.55);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xffe7ba, 0x3b2818, 0.65);
+      scene.add(hemiLight);
+
+      // Warm directional light from upper sanctuary opening
+      const sunLight = new THREE.DirectionalLight(0xffdfa0, 1.55);
+      sunLight.position.set(4, 16, -6);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 42;
+      const d = 16;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      // Subtle translucent volumetric sunbeam cones
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xffe09e,
+        transparent: true,
+        opacity: 0.055,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const beamGeo = new THREE.ConeGeometry(3.6, 13.5, 24, 1, true);
+      const beam1 = new THREE.Mesh(beamGeo, beamMat);
+      beam1.position.set(-2.5, 5.2, -5.5);
+      beam1.rotation.z = -0.18;
+      scene.add(beam1);
+
+      const beam2 = new THREE.Mesh(beamGeo, beamMat);
+      beam2.position.set(3.2, 5.2, -1.5);
+      beam2.rotation.z = -0.18;
+      scene.add(beam2);
+
+      // Wall Torches with animated flames
+      const torchFlames = [];
+      const torchLights = [];
+      const torchCoords = [
+        [-12.85, 4.2, -6],
+        [12.85, 4.2, -6],
+        [-12.85, 4.2, 4],
+        [12.85, 4.2, 4]
+      ];
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb732 });
+      const flameGeo = new THREE.ConeGeometry(0.24, 0.72, 10);
+
+      torchCoords.forEach(([tx, ty, tz]) => {
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.35), bronzeMat);
+        bracket.position.set(tx, ty - 0.3, tz);
+        scene.add(bracket);
+
+        const flame = new THREE.Mesh(flameGeo, flameMat);
+        flame.position.set(tx, ty + 0.15, tz);
+        scene.add(flame);
+        torchFlames.push(flame);
+
+        const pLight = new THREE.PointLight(0xffa733, 1.3, 12, 1.6);
+        pLight.position.set(tx + (tx < 0 ? 0.7 : -0.7), ty + 0.3, tz);
+        scene.add(pLight);
+        torchLights.push(pLight);
+      });
+
+      // =======================================================================
+      // 7. INTERACTIVE 3D PROPS & RAYCASTING TARGETS
+      // =======================================================================
+      const interactiveMeshes = [];
+      const glowRings = [];
+
+      function registerInteractive(obj, meta) {
+        obj.traverse(child => {
+          if (child.isMesh) {
+            child.userData.interactMeta = meta;
+            interactiveMeshes.push(child);
+          }
+        });
+        // Add subtle golden floor ring indicator around interactive prop
+        const ringGeo = new THREE.RingGeometry(1.15, 1.32, 32);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xf3c65f,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.42
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(meta.ringX ?? obj.position.x, 0.08, meta.ringZ ?? obj.position.z);
+        scene.add(ring);
+        glowRings.push({ ring, key: meta.key });
+      }
+
+      // --- PROP A: GOLDEN MENORAH & SHOWBREAD TABLE (Left-Center, x = -4.2, z = -4.5) ---
+      const menorahGroup = new THREE.Group();
+      menorahGroup.position.set(-4.2, 0, -4.5);
+
+      const mBase1 = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.24, 24), goldMat);
+      mBase1.position.y = 0.12;
+      mBase1.castShadow = true;
+      const mBase2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 0.22, 24), goldMat);
+      mBase2.position.y = 0.35;
+      mBase2.castShadow = true;
+      const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.0, 16), goldMat);
+      mStem.position.y = 1.4;
+      mStem.castShadow = true;
+      menorahGroup.add(mBase1, mBase2, mStem);
+
+      // 7 branches (candle 1 rightmost in RTL = +x, candle 7 leftmost = -x)
+      const candle3DMeshes = {};
+      const branchOffsets = [
+        { num: 1, x: 1.05, h: 0.55 },
+        { num: 2, x: 0.70, h: 0.80 },
+        { num: 3, x: 0.35, h: 1.05 },
+        { num: 4, x: 0.00, h: 1.28 },
+        { num: 5, x: -0.35, h: 1.05 },
+        { num: 6, x: -0.70, h: 0.80 },
+        { num: 7, x: -1.05, h: 0.55 }
+      ];
+
+      branchOffsets.forEach(({ num, x, h }) => {
+        if (num !== 4) {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x) * 2, 0.09, 0.09), goldMat);
+          arm.position.set(0, 2.35 - h * 0.45, 0);
+          menorahGroup.add(arm);
+
+          const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, h, 12), goldMat);
+          riser.position.set(x, 2.35 - h * 0.45 + h / 2, 0);
+          riser.castShadow = true;
+          menorahGroup.add(riser);
+        }
+
+        const cupY = num === 4 ? 2.52 : 2.35 - h * 0.45 + h + 0.04;
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.12, 12), goldMat);
+        cup.position.set(x, cupY, 0);
+        menorahGroup.add(cup);
+
+        const flameMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.11, 0.34, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffe066 })
+        );
+        flameMesh.position.set(x, cupY + 0.24, 0);
+        flameMesh.visible = false;
+        menorahGroup.add(flameMesh);
+        candle3DMeshes[num] = flameMesh;
+      });
+
+      const menorahLight = new THREE.PointLight(0xffc947, 0.4, 9, 1.5);
+      menorahLight.position.set(0, 2.9, 0.4);
+      menorahGroup.add(menorahLight);
+
+      // Showbread Table next to Menorah
+      const tableGroup = new THREE.Group();
+      tableGroup.position.set(-6.6, 0, -4.5);
+      const tblTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 1.1), goldMat);
+      tblTop.position.y = 1.15;
+      tblTop.castShadow = true;
+      tableGroup.add(tblTop);
+
+      [[-0.7, -0.4], [0.7, -0.4], [-0.7, 0.4], [0.7, 0.4]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.1, 12), goldMat);
+        leg.position.set(lx, 0.55, lz);
+        leg.castShadow = true;
+        tableGroup.add(leg);
+      });
+
+      // 12 loaves arranged in two stacks of 6
+      const loafMat = new THREE.MeshStandardMaterial({ color: 0xd89b48, roughness: 0.75 });
+      for (let side of [-0.4, 0.4]) {
+        for (let tier = 0; tier < 6; tier++) {
+          const loaf = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.07, 16), loafMat);
+          loaf.position.set(side, 1.26 + tier * 0.075, 0);
+          tableGroup.add(loaf);
+        }
+      }
+
+      scene.add(menorahGroup, tableGroup);
+      registerInteractive(menorahGroup, {
+        key: 'menorah',
+        label: '🕯️ המנורה ושולחן לחם הפנים · לחצו להדלקה',
+        modalId: 'modal-menorah',
+        ringX: -4.8,
+        ringZ: -4.5
+      });
+
+      // --- PROP B: STONE TABLETS & SCROLL STAND (Right-Center, x = 4.5, z = -4.5) ---
+      const tabletsGroup = new THREE.Group();
+      tabletsGroup.position.set(4.5, 0, -4.5);
+
+      const lectern = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.25, 1.2), darkStoneMat);
+      lectern.position.y = 0.625;
+      lectern.castShadow = true;
+      lectern.receiveShadow = true;
+      tabletsGroup.add(lectern);
+
+      // Two rounded stone tablets atop lectern
+      const tabletGeo = new THREE.BoxGeometry(0.75, 1.05, 0.16);
+      const tLeft = new THREE.Mesh(tabletGeo, sandstoneMat);
+      tLeft.position.set(-0.45, 1.72, 0);
+      tLeft.rotation.x = -0.14;
+      tLeft.castShadow = true;
+
+      const tRight = new THREE.Mesh(tabletGeo, sandstoneMat);
+      tRight.position.set(0.45, 1.72, 0);
+      tRight.rotation.x = -0.14;
+      tRight.castShadow = true;
+
+      // Scroll cylinder in front
+      const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.95, 16), parchmentMat);
+      scroll.rotation.z = Math.PI / 2;
+      scroll.position.set(0, 1.32, 0.42);
+      scroll.castShadow = true;
+
+      tabletsGroup.add(tLeft, tRight, scroll);
+      scene.add(tabletsGroup);
+
+      registerInteractive(tabletsGroup, {
+        key: 'tablets',
+        label: '📜 לוחות האבן והמגילה · לחצו לפענוח',
+        modalId: 'modal-tablets'
+      });
+
+      // --- PROP C: SACRED STONES PEDESTAL (Foreground Right-Center, x = 3.6, z = 3.2) ---
+      const pedestalGroup = new THREE.Group();
+      pedestalGroup.position.set(3.6, 0, 3.2);
+
+      const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, 0.4, 24), darkStoneMat);
+      pedBase.position.y = 0.2;
+      pedBase.castShadow = true;
+
+      const pedColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.85, 1.1, 24), sandstoneMat);
+      pedColumn.position.y = 0.95;
+      pedColumn.castShadow = true;
+
+      const pedCrown = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 1.1), goldMat);
+      pedCrown.position.y = 1.6;
+      pedCrown.castShadow = true;
+
+      pedestalGroup.add(pedBase, pedColumn, pedCrown);
+
+      // 4 Gem spheres on top of pedestal
+      const gem3DMeshes = [];
+      const gemGeo = new THREE.OctahedronGeometry(0.18, 1);
+      [-0.66, -0.22, 0.22, 0.66].forEach((gx, i) => {
+        const gemMat = new THREE.MeshStandardMaterial({
+          color: 0x57534e,
+          roughness: 0.2,
+          metalness: 0.5,
+          emissive: 0x000000
+        });
+        const gem = new THREE.Mesh(gemGeo, gemMat);
+        gem.position.set(gx, 1.88, 0);
+        pedestalGroup.add(gem);
+        gem3DMeshes.push(gem);
+      });
+
+      scene.add(pedestalGroup);
+
+      registerInteractive(pedestalGroup, {
+        key: 'pedestal',
+        label: '💠 כן אבני החושן · לחצו לסידור האבנים',
+        modalId: 'modal-pedestal'
+      });
+
+      // --- PROP D: GRAND SANCTUARY GATE (North Wall, z = -14.0) ---
+      const gateGroup = new THREE.Group();
+      gateGroup.position.set(0, 0, -14.05);
+
+      const doorWidth = 2.65;
+      const doorHeight = 7.1;
+
+      const leftDoorPivot = new THREE.Group();
+      leftDoorPivot.position.set(-2.65, 0, 0);
+      const leftDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.34), bronzeMat);
+      leftDoorMesh.position.set(doorWidth / 2, doorHeight / 2, 0);
+      leftDoorMesh.castShadow = true;
+      const leftDoorGoldFrame = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.35, doorHeight - 0.5, 0.4), goldMat);
+      leftDoorGoldFrame.position.set(doorWidth / 2, doorHeight / 2, 0);
+      leftDoorPivot.add(leftDoorMesh, leftDoorGoldFrame);
+
+      const rightDoorPivot = new THREE.Group();
+      rightDoorPivot.position.set(2.65, 0, 0);
+      const rightDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.34), bronzeMat);
+      rightDoorMesh.position.set(-doorWidth / 2, doorHeight / 2, 0);
+      rightDoorMesh.castShadow = true;
+      const rightDoorGoldFrame = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.35, doorHeight - 0.5, 0.4), goldMat);
+      rightDoorGoldFrame.position.set(-doorWidth / 2, doorHeight / 2, 0);
+      rightDoorPivot.add(rightDoorMesh, rightDoorGoldFrame);
+
+      // Glowing sacred light beyond the gate once opened
+      const innerSanctuaryGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.2, 7.0),
+        new THREE.MeshBasicMaterial({ color: 0xffe89e, side: THREE.DoubleSide })
+      );
+      innerSanctuaryGlow.position.set(0, 3.5, -0.6);
+
+      gateGroup.add(innerSanctuaryGlow, leftDoorPivot, rightDoorPivot);
+      scene.add(gateGroup);
+
+      registerInteractive(gateGroup, {
+        key: 'gate',
+        label: '🚪 שער ההיכל הגדול · לחצו לפתיחה',
+        modalId: 'modal-gate',
+        ringX: 0,
+        ringZ: -12.4
+      });
+
+      // Sync 3D meshes when puzzles are solved
+      function sync3DVisualsWithState() {
+        // Candles
+        const litSet = state.solved.menorah ? new Set(TARGET_CANDLES) : state.selectedCandles;
+        for (let n = 1; n <= 7; n++) {
+          if (candle3DMeshes[n]) {
+            candle3DMeshes[n].visible = litSet.has(n);
+          }
+        }
+        menorahLight.intensity = state.solved.menorah ? 2.4 : 0.45;
+
+        // Pedestal gems
+        gem3DMeshes.forEach((gem, idx) => {
+          const stoneKey = state.solved.pedestal ? TARGET_STONES[idx] : state.selectedStones[idx];
+          if (stoneKey && STONE_META[stoneKey]) {
+            gem.material.color.setHex(STONE_META[stoneKey].color);
+            gem.material.emissive.setHex(STONE_META[stoneKey].color);
+            gem.material.emissiveIntensity = 0.45;
+          } else {
+            gem.material.color.setHex(0x57534e);
+            gem.material.emissive.setHex(0x000000);
+            gem.material.emissiveIntensity = 0;
+          }
+        });
+
+        // Rings
+        glowRings.forEach(({ ring, key }) => {
+          ring.material.color.setHex(state.solved[key] ? 0x34d399 : 0xf3c65f);
+        });
+      }
+
+      // =======================================================================
+      // 8. CAMERA CONTROLS (DRAG LOOK/ORBIT + WASD/ARROWS + PRESETS + RAYCAST)
+      // =======================================================================
+      const CAMERA_PRESETS = {
+        overview: { pos: new THREE.Vector3(0, 4.4, 13.2), target: new THREE.Vector3(0, 2.4, -5.0) },
+        menorah:  { pos: new THREE.Vector3(-2.2, 3.3, 0.2),  target: new THREE.Vector3(-5.0, 1.8, -4.5) },
+        tablets:  { pos: new THREE.Vector3(2.4, 3.2, 0.2),   target: new THREE.Vector3(4.5, 1.6, -4.5) },
+        pedestal: { pos: new THREE.Vector3(1.5, 3.0, 7.6),   target: new THREE.Vector3(3.6, 1.3, 3.2) },
+        gate:     { pos: new THREE.Vector3(0, 3.6, -5.2),  target: new THREE.Vector3(0, 3.4, -14.0) }
+      };
+
+      let lookTarget = new THREE.Vector3(0, 2.4, -5.0);
+      let desiredCamPos = new THREE.Vector3(0, 4.4, 13.2);
+      let desiredLookTarget = new THREE.Vector3(0, 2.4, -5.0);
+      let transitionActive = true;
+
+      function smoothMoveCameraToPreset(key) {
+        const preset = CAMERA_PRESETS[key];
+        if (!preset) return;
+        desiredCamPos.copy(preset.pos);
+        desiredLookTarget.copy(preset.target);
+        transitionActive = true;
+
+        document.querySelectorAll('.view-btn').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-view') === key);
+        });
+      }
+
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundEngine.playClick();
+          smoothMoveCameraToPreset(btn.getAttribute('data-view'));
+        });
+      });
+
+      // Pointer drag & click detection
+      let isDragging = false;
+      let dragDistance = 0;
+      let prevPointer = { x: 0, y: 0 };
+
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function updatePointerNDC(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function pickInteractive(clientX, clientY) {
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.interactMeta) {
+          return hits[0].object.userData.interactMeta;
+        }
+        return null;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        SoundEngine.init();
+        isDragging = true;
+        dragDistance = 0;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        transitionActive = false;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (isDragging) {
+          const dx = e.clientX - prevPointer.x;
+          const dy = e.clientY - prevPointer.y;
+          dragDistance += Math.hypot(dx, dy);
+          prevPointer = { x: e.clientX, y: e.clientY };
+
+          // Rotate look direction smoothly around camera
+          const offset = lookTarget.clone().sub(camera.position);
+          const spherical = new THREE.Spherical().setFromVector3(offset);
+          spherical.theta -= dx * 0.0055;
+          spherical.phi = THREE.MathUtils.clamp(spherical.phi - dy * 0.0045, 0.45, Math.PI * 0.85);
+          offset.setFromSpherical(spherical);
+          lookTarget.copy(camera.position).add(offset);
+          desiredLookTarget.copy(lookTarget);
+        }
+
+        // Hover tooltip
+        if (!isDragging) {
+          const hitMeta = pickInteractive(e.clientX, e.clientY);
+          if (hitMeta) {
+            canvas.style.cursor = 'pointer';
+            hoverTooltipText.textContent = hitMeta.label;
+            hoverTooltip.style.left = `${e.clientX}px`;
+            hoverTooltip.style.top = `${e.clientY}px`;
+            hoverTooltip.classList.remove('hidden');
+          } else {
+            canvas.style.cursor = 'grab';
+            hoverTooltip.classList.add('hidden');
+          }
+        } else {
+          hoverTooltip.classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (isDragging && dragDistance < 7) {
+          const hitMeta = pickInteractive(e.clientX, e.clientY);
+          if (hitMeta && hitMeta.modalId) {
+            openModal(hitMeta.modalId);
+          }
+        }
+        isDragging = false;
+      });
+
+      // Keyboard WASD / Arrow movement + Escape
+      const keysDown = new Set();
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeAllModals();
+          return;
+        }
+        // Avoid movement while typing inside inputs
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT') return;
+
+        keysDown.add(e.key.toLowerCase());
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keysDown.delete(e.key.toLowerCase());
+      });
+
+      // Touch/Button movement bindings
+      const touchMoveFlags = { forward: false, back: false, left: false, right: false };
+      function bindHoldButton(id, flag) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const start = (e) => { e.preventDefault(); SoundEngine.init(); touchMoveFlags[flag] = true; };
+        const end = () => { touchMoveFlags[flag] = false; };
+        el.addEventListener('pointerdown', start);
+        window.addEventListener('pointerup', end);
+        el.addEventListener('pointerleave', end);
+      }
+      bindHoldButton('move-forward', 'forward');
+      bindHoldButton('move-back', 'back');
+      bindHoldButton('move-left', 'left');
+      bindHoldButton('move-right', 'right');
+
+      // Collision bounds inside the Temple hall
+      function clampInsideHall(pos) {
+        pos.x = THREE.MathUtils.clamp(pos.x, -11.5, 11.5);
+        pos.z = THREE.MathUtils.clamp(pos.z, -12.2, 13.6);
+        pos.y = THREE.MathUtils.clamp(pos.y, 1.8, 7.5);
+      }
+
+      // =======================================================================
+      // 9. WINDOW RESIZE & MAIN ANIMATION LOOP
+      // =======================================================================
+      window.addEventListener('resize', () => {
+        if (!renderer || !camera) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        // Continuous movement from keys or touch buttons
+        let moveForward = 0;
+        let moveRight = 0;
+        if (keysDown.has('w') || keysDown.has('arrowup') || touchMoveFlags.forward) moveForward += 1;
+        if (keysDown.has('s') || keysDown.has('arrowdown') || touchMoveFlags.back) moveForward -= 1;
+        if (keysDown.has('a') || keysDown.has('arrowleft') || touchMoveFlags.left) moveRight -= 1;
+        if (keysDown.has('d') || keysDown.has('arrowright') || touchMoveFlags.right) moveRight += 1;
+
+        if (moveForward !== 0 || moveRight !== 0) {
+          transitionActive = false;
+          const forwardVec = new THREE.Vector3();
+          camera.getWorldDirection(forwardVec);
+          forwardVec.y = 0;
+          if (forwardVec.lengthSq() > 0.0001) forwardVec.normalize();
+
+          const rightVec = new THREE.Vector3().crossVectors(forwardVec, camera.up).normalize();
+          const speed = 7.5 * dt;
+
+          const deltaPos = new THREE.Vector3()
+            .addScaledVector(forwardVec, moveForward * speed)
+            .addScaledVector(rightVec, moveRight * speed);
+
+          camera.position.add(deltaPos);
+          clampInsideHall(camera.position);
+          lookTarget.add(deltaPos);
+          desiredLookTarget.copy(lookTarget);
+        } else if (transitionActive) {
+          camera.position.lerp(desiredCamPos, 1 - Math.exp(-5.5 * dt));
+          lookTarget.lerp(desiredLookTarget, 1 - Math.exp(-6.5 * dt));
+          if (camera.position.distanceTo(desiredCamPos) < 0.03) {
+            transitionActive = false;
+          }
+        }
+
+        camera.lookAt(lookTarget);
+
+        // Animate wall torches & floor rings
+        torchFlames.forEach((flame, i) => {
+          const flicker = 1 + Math.sin(elapsed * 11 + i * 2.1) * 0.16;
+          flame.scale.set(1, flicker, 1);
+          if (torchLights[i]) {
+            torchLights[i].intensity = 1.25 + Math.cos(elapsed * 9 + i * 1.7) * 0.22;
+          }
+        });
+
+        glowRings.forEach(({ ring, key }, i) => {
+          const pulse = 0.34 + Math.sin(elapsed * 3.2 + i) * 0.16;
+          ring.material.opacity = state.solved[key] ? 0.55 : pulse;
+        });
+
+        // Animate Sanctuary Gate opening smoothly when solved
+        if (state.solved.gate && state.gateOpeningProgress < 1) {
+          state.gateOpeningProgress = Math.min(1, state.gateOpeningProgress + dt * 0.65);
+          const eased = 1 - Math.pow(1 - state.gateOpeningProgress, 3);
+          leftDoorPivot.rotation.y = eased * (Math.PI * 0.52);
+          rightDoorPivot.rotation.y = -eased * (Math.PI * 0.52);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // Initialize UI state and start animation loop
+      updateProgressUI();
+      showToast('ברוכים הבאים להיכל! לחצו על חפצים זוהרים או בחרו מבט מצלמה.');
+      animate();
+    })();
+  </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>

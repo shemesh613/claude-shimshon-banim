@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>חדר הבריחה: פרוטוקול ארכימדס — מתקן הארכיון</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-vault: #07090d;
+            --amber-glow: #f59e0b;
+            --cyan-glow: #22d3ee;
+            --emerald-glow: #10b981;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Heebo', sans-serif;
+            background-color: var(--bg-vault);
+            color: #f1f5f9;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', 'Heebo', monospace;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: crosshair;
+        }
+
+        #canvas-container.pointer-locked {
+            cursor: none;
+        }
+
+        /* כוונת מרכזית */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 14px;
+            height: 14px;
+            transform: translate(-50%, -50%);
+            border: 2px solid rgba(226, 232, 240, 0.78);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 15;
+            transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.9);
+        }
+
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: #f8fafc;
+            transform: translate(-50%, -50%);
+        }
+
+        #crosshair.interactive {
+            width: 28px;
+            height: 28px;
+            border-color: #f59e0b;
+            background-color: rgba(245, 158, 11, 0.18);
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.85);
+        }
+
+        #crosshair.interactive.clue-target {
+            border-color: #22d3ee;
+            background-color: rgba(34, 211, 238, 0.18);
+            box-shadow: 0 0 18px rgba(34, 211, 238, 0.85);
+        }
+
+        /* פאנל תעשייתי-אדריכלי */
+        .vault-panel {
+            background: linear-gradient(155deg, rgba(15, 20, 30, 0.92), rgba(8, 11, 18, 0.95));
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        .vault-panel-amber {
+            border-color: rgba(245, 158, 11, 0.42);
+            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.9), 0 0 25px rgba(245, 158, 11, 0.12);
+        }
+
+        @keyframes pulseSlot {
+            0%, 100% { box-shadow: 0 0 0 rgba(16, 185, 129, 0); }
+            50% { box-shadow: 0 0 16px rgba(16, 185, 129, 0.55); }
+        }
+
+        .solved-pulse {
+            animation: pulseSlot 2.4s infinite;
+        }
+
+        /* גלילה נקייה במודאל */
+        .custom-scroll::-webkit-scrollbar {
+            width: 7px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.45);
+            border-radius: 999px;
+        }
+
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- קנבס תלת-מימד -->
+    <div id="canvas-container"></div>
+
+    <!-- כוונת ותווית חפץ/רמז -->
+    <div id="crosshair"></div>
+    <div id="hover-tooltip" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 translate-y-7 pointer-events-none z-20 hidden">
+        <div id="tooltip-box" class="bg-slate-950/95 border border-amber-500/75 text-amber-300 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-xl whitespace-nowrap flex items-center gap-2">
+            <span id="tooltip-text">לחץ לבדיקה</span>
+        </div>
+    </div>
+
+    <!-- הודעת משוב צפה (Toast) -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 transform -translate-x-1/2 -translate-y-2 z-50 pointer-events-none opacity-0 transition-all duration-300 max-w-[92vw]">
+        <div id="toast-content" class="bg-amber-600/95 text-white px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm shadow-2xl border border-amber-300/70 text-center">
+            הודעה
+        </div>
+    </div>
+
+    <!-- סרגל עליון: מצב נעילת עכבר, טיימר, כפתורי עזר והתחל מחדש -->
+    <header id="top-hud" class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 flex flex-wrap justify-between items-center gap-2 pointer-events-none">
+        <div class="vault-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="flex flex-col">
+                <span class="text-[11px] uppercase tracking-wider text-amber-400 font-extrabold">פרוטוקול ארכימדס</span>
+                <span class="text-xs text-slate-300 font-medium">מתקן הארכיון • 6 נעילות ליבה</span>
+            </div>
+            <div class="h-7 w-px bg-slate-700"></div>
+            <div id="pointer-status-badge" class="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span id="pointer-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <span id="pointer-status-text" class="text-slate-200">עכבר משוחרר — לחץ על החדר לנעילה</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="vault-panel rounded-2xl px-3 py-2 flex items-center gap-1.5">
+                <span class="text-amber-400 text-sm">⏱️</span>
+                <span id="timer-display" class="font-mono-tech text-sm font-bold text-slate-100" dir="ltr">00:00</span>
+            </div>
+
+            <button id="btn-archive-log" class="vault-panel hover:bg-slate-800/90 text-cyan-300 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold transition cursor-pointer flex items-center gap-1.5" title="רמזים שנאספו מהחדר">
+                <span>📋</span>
+                <span class="hidden sm:inline">רמזים שאספתי</span>
+                <span id="clues-count-badge" class="bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 px-1.5 py-0.2 rounded-md font-mono-tech text-xs">0</span>
+            </button>
+
+            <button id="btn-mute" class="vault-panel hover:bg-slate-800/90 text-slate-200 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold transition cursor-pointer" title="השתק / הפעל שמע">
+                🔊
+            </button>
+
+            <button id="btn-top-restart" class="vault-panel hover:bg-rose-950/70 text-rose-300 border-rose-500/30 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold transition cursor-pointer" title="התחל חדר בריחה חדש">
+                ↺ התחל מחדש
+            </button>
+        </div>
+    </header>
+
+    <!-- סרגל תחתון: "הספרות שהצלחתי" + בקרי תנועה ומבט -->
+    <footer id="bottom-hud" class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none flex flex-col gap-2">
+        <!-- שורת מקשים קצרה -->
+        <div class="hidden md:flex justify-center">
+            <div class="vault-panel rounded-full px-4 py-1 text-[11px] text-slate-300 flex items-center gap-3 pointer-events-auto">
+                <span><strong class="text-amber-400">WASD / חצים</strong> הליכה</span>
+                <span class="text-slate-600">•</span>
+                <span><strong class="text-cyan-400">Q / E</strong> מבט שמאלה/ימינה</span>
+                <span class="text-slate-600">•</span>
+                <span><strong class="text-amber-400">קליק בחדר</strong> נעילת עכבר</span>
+                <span class="text-slate-600">•</span>
+                <span><strong class="text-amber-400">ESC / פתיחת חידה</strong> שחרור עכבר</span>
+            </div>
+        </div>
+
+        <!-- פאנל "הספרות שהצלחתי" -->
+        <div id="solved-digits-bar" class="vault-panel vault-panel-amber rounded-2xl p-2.5 sm:p-3 pointer-events-auto max-w-6xl w-full mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-400">🔐 הספרות שהצלחתי:</span>
+                    <span id="solved-progress-label" class="text-xs font-mono-tech bg-slate-900 border border-slate-700 px-2.5 py-0.5 rounded-full text-slate-200">0 / 6 פוצחו</span>
+                    <span id="live-sequence-preview" class="hidden sm:inline-block text-xs text-slate-400">
+                        רצף נוכחי: <strong id="live-sequence-digits" class="font-mono-tech text-emerald-400 tracking-widest" dir="ltr">_ _ _ _ _ _</strong>
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="btn-toggle-order-view" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] sm:text-xs font-bold text-amber-200 transition cursor-pointer">
+                        תצוגה: לפי סדר המנעול (1→6)
+                    </button>
+                    <button id="btn-copy-code" class="px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-[11px] sm:text-xs font-bold text-emerald-300 transition cursor-pointer">
+                        העתק קוד
+                    </button>
+                </div>
+            </div>
+
+            <!-- 6 משבצות הספרות -->
+            <div id="solved-slots-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2">
+                <!-- מאוכלס דינמית ע"י JS -->
+            </div>
+        </div>
+    </footer>
+
+    <!-- כפתורי מגע למסכים קטנים -->
+    <div id="mobile-touch-pad" class="fixed bottom-32 right-3 z-20 flex flex-col items-center gap-1 sm:hidden">
+        <button data-key="KeyW" class="touch-pad-btn w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 text-amber-300 font-bold active:bg-amber-500 active:text-slate-950">▲</button>
+        <div class="flex gap-1">
+            <button data-key="KeyA" class="touch-pad-btn w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 text-amber-300 font-bold active:bg-amber-500 active:text-slate-950">▶</button>
+            <button data-key="KeyS" class="touch-pad-btn w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 text-amber-300 font-bold active:bg-amber-500 active:text-slate-950">▼</button>
+            <button data-key="KeyD" class="touch-pad-btn w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-600 text-amber-300 font-bold active:bg-amber-500 active:text-slate-950">◀</button>
+        </div>
+    </div>
+
+    <!-- מסך פתיחה -->
+    <div id="intro-modal" class="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="vault-panel vault-panel-amber max-w-2xl w-full rounded-3xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto custom-scroll">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-3xl shrink-0">
+                    🏛️
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-amber-400 uppercase tracking-wider">מתקן מחקר תת-קרקעי • מצב נעילה מלאה</div>
+                    <h1 class="text-2xl sm:text-3xl font-black text-white">חדר הבריחה: פרוטוקול ארכימדס</h1>
+                </div>
+            </div>
+
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-4">
+                דלת הכספת הראשית נעולה במנעול ספרות בן <strong class="text-amber-300">6 ספרות (ספרות 1 עד 6)</strong>.
+                אין כאן קיצורי דרך או ניחושים אקראיים: כדי להוציא כל ספרה מדויקת (0–9), עליך <strong class="text-cyan-300">לחקור את החדר התלת-מימדי</strong>, לקרוא מסמכי מעבדה, שרטוטי קיר, קריאות מכשירים וצורות גיאומטריות בחלל, ולהפעיל <strong class="text-amber-300">6 מערכות חידה אמיתיות</strong>.
+            </p>
+
+            <div class="grid sm:grid-cols-2 gap-2.5 text-xs sm:text-sm text-slate-300 mb-5">
+                <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-3">
+                    <div class="font-bold text-amber-300 mb-1">🖱️ נעילת עכבר ושחרור אוטומטי</div>
+                    לחיצה על החדר נועלת את העכבר לסיבוב 360° חלק. ברגע שלוחצים על חידה, מסמך או מנעול — העכבר משתחרר מיד לתפעול הממשק.
+                </div>
+                <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-3">
+                    <div class="font-bold text-cyan-300 mb-1">📄 מסמכים ורמזים בחדר</div>
+                    ברחבי החדר תלויים ומונחים דפי תיעוד, שרטוטים וצורות גיאומטריות. קריאתם מוסיפה אותם אוטומטית ללשונית <strong>"רמזים שאספתי"</strong>.
+                </div>
+            </div>
+
+            <button id="btn-start-mission" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-base sm:text-lg shadow-xl transition transform hover:scale-[1.01] cursor-pointer">
+                היכנס למתקן הארכיון והתחל בחקירה
+            </button>
+        </div>
+    </div>
+
+    <!-- מודאל ראשי לחידות, מסמכים ומנעול -->
+    <div id="app-modal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5">
+        <div class="vault-panel vault-panel-amber max-w-3xl w-full rounded-3xl p-5 sm:p-7 relative max-h-[90vh] overflow-y-auto custom-scroll">
+            <button id="btn-close-app-modal" class="absolute top-4 left-4 w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 flex items-center justify-center font-bold cursor-pointer z-10" title="סגור חלון">
+                ✕
+            </button>
+            <div id="app-modal-header" class="mb-4 pl-10">
+                <span id="app-modal-tag" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 mb-2">מודול</span>
+                <h2 id="app-modal-title" class="text-xl sm:text-2xl font-black text-white">כותרת</h2>
+            </div>
+            <div id="app-modal-body" class="text-slate-200 text-sm sm:text-base"></div>
+        </div>
+    </div>
+
+    <!-- מסך ניצחון -->
+    <div id="victory-modal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="vault-panel rounded-3xl p-7 max-w-md w-full text-center border-2 border-emerald-400/70 shadow-2xl">
+            <div class="text-5xl mb-3">🔓🏛️</div>
+            <h2 class="text-3xl font-black text-emerald-400 mb-2">פרוטוקול ארכימדס הושלם!</h2>
+            <p class="text-slate-300 text-sm sm:text-base mb-5">
+                ניתחת את הרמזים, פתרת את כל 6 המערכות המורכבות ופתחת את דלת הכספת הראשית.
+            </p>
+            <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-700 mb-6 space-y-2">
+                <div class="text-xs text-slate-400">זמן יציאה כולל</div>
+                <div id="victory-time" class="text-3xl font-mono-tech font-extrabold text-amber-400" dir="ltr">00:00</div>
+                <div class="text-xs text-slate-400 pt-1">קוד הכספת המאומת: <span id="victory-code" class="font-mono-tech text-emerald-400 font-bold text-sm" dir="ltr">------</span></div>
+            </div>
+            <button id="btn-victory-restart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-base transition cursor-pointer">
+                התחל חדר בריחה חדש (סיד חדש)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. מנוע שמע תעשייתי (Web Audio API) — צעדים, מנעולים, ממסרים, צלילי משוב
+         * ============================================================================
+         */
+        class VaultAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContextClass();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type = 'sine', duration = 0.14, volume = 0.12, delay = 0, endFreq = null) {
+                if (this.muted) return;
+                try {
+                    this.ensureContext();
+                    const now = this.ctx.currentTime + delay;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq !== null) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+                    }
+                    gain.gain.setValueAtTime(volume, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration + 0.01);
+                } catch (_) {
+                    // התעלמות בטוחה אם האודיו נחסם על ידי הדפדפן
+                }
+            }
+
+            step() {
+                const base = 78 + Math.random() * 18;
+                this.playTone(base, 'triangle', 0.065, 0.06, 0, 38);
+            }
+
+            pointerLockOn() {
+                this.playTone(540, 'sine', 0.05, 0.06, 0, 720);
+            }
+
+            pointerLockOff() {
+                this.playTone(620, 'sine', 0.05, 0.05, 0, 420);
+            }
+
+            mechClick() {
+                this.playTone(320, 'square', 0.045, 0.08, 0, 140);
+            }
+
+            relayFlip(active = true) {
+                this.playTone(active ? 460 : 290, 'sawtooth', 0.07, 0.09, 0, active ? 680 : 180);
+            }
+
+            dialTick() {
+                this.playTone(920, 'triangle', 0.035, 0.07, 0, 520);
+            }
+
+            errorBuzz() {
+                this.playTone(155, 'sawtooth', 0.22, 0.14, 0, 115);
+                this.playTone(125, 'sawtooth', 0.24, 0.14, 0.13, 95);
+            }
+
+            digitUnlocked() {
+                this.playTone(587.33, 'triangle', 0.18, 0.13, 0);
+                this.playTone(739.99, 'triangle', 0.18, 0.13, 0.1);
+                this.playTone(880.00, 'sine', 0.35, 0.15, 0.2);
+            }
+
+            vaultBoltsOpen() {
+                this.playTone(210, 'sawtooth', 0.35, 0.15, 0, 85);
+                this.playTone(440, 'triangle', 0.2, 0.12, 0.2, 660);
+                this.playTone(554.37, 'triangle', 0.25, 0.13, 0.35, 880);
+                this.playTone(880, 'sine', 0.55, 0.15, 0.52, 1174.66);
+            }
+        }
+
+        const audio = new VaultAudioEngine();
+
+        /**
+         * ============================================================================
+         * 2. מחולל חידות מקוריות מבוססות-רמזים (ללא "מודולו 10" מלאכותי)
+         * ============================================================================
+         */
+        const PUZZLE_META = [
+            { index: 0, slotLabel: 'ספרה #1', shortName: 'כספת אקוסטית', location: 'קונסולה מזרחית' },
+            { index: 1, slotLabel: 'ספרה #2', shortName: 'לוח ממסרים', location: 'קיר צפון-מזרח' },
+            { index: 2, slotLabel: 'ספרה #3', shortName: 'מכונת הצפנה', location: 'שולחן קריפטוגרפיה' },
+            { index: 3, slotLabel: 'ספרה #4', shortName: 'מערכת ניווט', location: 'עמדת מכ״ם מרכזית' },
+            { index: 4, slotLabel: 'ספרה #5', shortName: 'כרונומטר דיוק', location: 'קיר מערבי' },
+            { index: 5, slotLabel: 'ספרה #6', shortName: 'מאזני דיוק', location: 'אזור דרום-מערבי' }
+        ];
+
+        const CLUE_DEFS = [
+            {
+                id: 'clue_acoustic',
+                title: 'דפי כיול אקוסטי — מהנדס גלים',
+                category: 'רמז לחידה #1 (אקוסטיקה)',
+                summary: 'כלל הרמוניה של המהנדס: תדר בסיס (Hz) + הפרש פאזה (מספר שלם 0..9) קובע את ספרת הכיוון.',
+                bodyHtml: `
+                    <p class="text-slate-300 leading-relaxed mb-3">
+                        מונח על שולחן המהנדס ליד הקונסולה המזרחית. דף הנייר מכיל שני עמודי כיול:
+                    </p>
+                    <div id="dynamic-clue-acoustic"></div>
+                `
+            },
+            {
+                id: 'clue_circuit',
+                title: 'תרשים תחזוקה: ענפי זרם וממסרים',
+                category: 'רמז לחידה #2 (מעגל חשמלי)',
+                summary: 'כלל הזרם והממסרים: סכום הזרמים בענפים הסגורים קובע את קריאת מד-המתח (0–9V).',
+                bodyHtml: `
+                    <div id="dynamic-clue-circuit"></div>
+                `
+            },
+            {
+                id: 'clue_cipher',
+                title: 'טבלת הצפנה וצורות גיאומטריות',
+                category: 'רמז לחידה #3 (גיאומטריה והצפנה)',
+                summary: 'היסט ההצפנה מחושב ממספר הצלעות של הצורה הגיאומטרית החרוטה על הקיר הצפוני פחות 3.',
+                bodyHtml: `
+                    <div id="dynamic-clue-cipher"></div>
+                `
+            },
+            {
+                id: 'clue_nav_a',
+                title: 'יומן סיור א׳ — נקודת עיגון צפונית',
+                category: 'רמז לחידה #4 (ניווט חלק א׳)',
+                summary: 'מגדיר את נקודת המוצא (שורה, טור) על רשת הניווט 5×5.',
+                bodyHtml: `
+                    <div id="dynamic-clue-nav-a"></div>
+                `
+            },
+            {
+                id: 'clue_nav_b',
+                title: 'יומן סיור ב׳ — וקטור התקדמות',
+                category: 'רמז לחידה #4 (ניווט חלק ב׳)',
+                summary: 'מגדיר כמה צעדים צפונה/דרומה ומזרחה/מערבה לנוע, ואיזה תא במפה מחזיק את ספרת הסקטור.',
+                bodyHtml: `
+                    <div id="dynamic-clue-nav-b"></div>
+                `
+            },
+            {
+                id: 'clue_chrono',
+                title: 'יומן סנכרון שעון אטומי',
+                category: 'רמז לחידה #5 (כרונומטר)',
+                summary: 'מפרט את קצב הסחיפה לדקה ומספר המחזורים שחלפו מרגע הכיול.',
+                bodyHtml: `
+                    <div id="dynamic-clue-chrono"></div>
+                `
+            },
+            {
+                id: 'clue_balance',
+                title: 'תג בדיקה: סגסוגת ליבה ומאזניים',
+                category: 'רמז לחידה #6 (מאזניים ומשקולות)',
+                summary: 'מציג שתי שקילות השוואה כדי לחשב את המשקל המדויק של הליבה הלא-ידועה.',
+                bodyHtml: `
+                    <div id="dynamic-clue-balance"></div>
+                `
+            }
+        ];
+
+        const ALPHABET = 'אבגדהוזחטיכלמנסעפצקרשת';
+
+        const state = {
+            started: false,
+            escaped: false,
+            pointerLocked: false,
+            startTimeMs: 0,
+            elapsedSec: 0,
+            timerId: null,
+
+            // 6 ספרות של מנעול הדלת (0..9). נשמרות רק כשהשחקן מפענח חידה!
+            targetCode: [0, 0, 0, 0, 0, 0],
+            solvedDigits: [null, null, null, null, null, null], // לפי אינדקס חידה 0..5
+            solveOrder: [], // מערך אינדקסים של חידות לפי סדר הפתרון בפועל
+            orderViewMode: 'lock', // 'lock' (1->6) או 'solved' (סדר פתרון)
+
+            collectedClues: new Set(),
+            puzzles: {}
+        };
+
+        function randomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function pickRandom(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function buildDeterministicPuzzles() {
+            state.solvedDigits = [null, null, null, null, null, null];
+            state.solveOrder = [];
+            state.collectedClues = new Set();
+            state.escaped = false;
+
+            // -----------------------------------------------------------------
+            // 1) חידה #1: צופן הכספת האקוסטית (ספרה 0..9)
+            // שני מהדהדים בחדר: מהדהד A ומהדהד B.
+            // תדר מבוקש = (תדר A + תדר B) / 2, והספרה = |תדר מבוקש - 10| או ספרת האחדות של תדר תהודה
+            // ניצור משוואת הרמוניה ברורה וישירה:
+            // מהדהד A מכויל לתדר fA (למשל 440Hz, 450Hz, 460Hz...). נגדיר "אינדקס הרמוניה" לכל מהדהד:
+            // חוגה 1: אוקטבה (1..3), חוגה 2: טון (0..9), חוגה 3: פאזה (0..9).
+            // התדר הנדרש נתון בשרטוט האקוסטי: freqTarget = baseHz + stepHz (כך ש-stepHz הוא ספרה 0..9 בדיוק!).
+            // השחקן מחשב את stepHz מתוך הנתונים שבשרטוט (למשל: פער בין תהודה ראשונה לשנייה חלקי 10).
+            // -----------------------------------------------------------------
+            const baseHz = pickRandom([420, 440, 460, 480]);
+            const stepPerUnit = 10;
+            const d1 = randomInt(1, 9);
+            const targetFreq = baseHz + d1 * stepPerUnit;
+            const secondaryFreq = targetFreq + pickRandom([20, 30, 40]);
+
+            state.puzzles.acoustic = {
+                solved: false,
+                hintsUsed: 0,
+                baseHz,
+                stepPerUnit,
+                targetFreq,
+                secondaryFreq,
+                dials: [1, 0, 0], // [אוקטבה 1..3, טון 0..9, כיוון פאזה 0..9]
+                targetDigit: d1
+            };
+
+            // -----------------------------------------------------------------
+            // 2) חידה #2: לוח הממסרים והמתח (ספרה 0..9)
+            // 4 ממסרים (R1, R2, R3, R4). לכל ממסר ערך זרם קבוע כאשר הוא סגור (ON).
+            // הרמז קובע איזה זרם בדיוק נדרש במד-המתח (למשל V = 7), ואסור ש-R4 יהיה פתוח אם R1 סגור.
+            // נבחר סט של 4 זרמים כך שיש בדיוק קומבינציה חוקית אחת שנותנת את המתח המבוקש!
+            // -----------------------------------------------------------------
+            const relayValues = [2, 3, 5, 4]; // R1=2A, R2=3A, R3=5A, R4=4A
+            // פתרון יעד: R1=ON (2), R2=OFF, R3=ON (5), R4=OFF -> סכום = 7V.
+            // כדי למנוע כפילויות (למשל R2+R4=7), נגדיר תנאי בטיחות בשרטוט: "אין להפעיל יחד את R2 ו-R4; יש להפעיל את R1".
+            // אם R1=ON (2) ו-R2,R4 לא יחד:
+            // R1+R3 = 7; R1+R2 = 5; R1+R4 = 6; R1+R2+R3 = 10; R1+R3+R4 = 11.
+            // כל הסכומים האפשריים תחת התנאי (R1=ON, לא שניהם R2,R4) שונים זה מזה!
+            const targetVolt = randomInt(5, 9);
+            // נבחר צירוף תקין של R1=true, R2/R3/R4 כדי לייצר targetVolt בדיוק:
+            // אם נבחר relayValues = [2, 3, 4, 6] עם תנאי: R1 חייב להיות פעיל (ON), ואסור שגם R2 וגם R4 יהיו פעילים בו-זמנית.
+            // סכומים אפשריים (R1=ON):
+            // R1 alone = 2
+            // R1+R2 = 5
+            // R1+R3 = 6
+            // R1+R4 = 8
+            // R1+R2+R3 = 9
+            // R1+R3+R4 = 12 (2 ספרות)
+            // נוסיף R5 עם ערך 1! אז R1+R2+R3+R5 = 10 -> ניקח יעד בין 5 ל-9 שמתקבל מצרוף חד-משמעי.
+            const rVals = [2, 3, 4, 1]; // 4 מתגים: R1=2, R2=3, R3=4, R4=1
+            // נבחר איזה מתגים צריכים להיות פתוחים (true) כדי להגיע ל-d2 (בטווח 3..9):
+            const d2 = randomInt(4, 9);
+            // נמצא תת-קבוצה של [2, 3, 4, 1] שסכומה d2:
+            let solutionMask = [true, false, false, false];
+            const subsetMasks = [];
+            for (let m = 1; m < 16; m++) {
+                let sum = 0;
+                const arr = [];
+                for (let b = 0; b < 4; b++) {
+                    const on = Boolean(m & (1 << b));
+                    arr.push(on);
+                    if (on) sum += rVals[b];
+                }
+                if (sum === d2) subsetMasks.push(arr);
+            }
+            if (subsetMasks.length > 0) {
+                solutionMask = subsetMasks[0];
+            }
+            const forbiddenPair = [1, 2]; // כלל בטיחות: אסור להפעיל יחד את מתג 2 ומתג 3
+
+            state.puzzles.circuit = {
+                solved: false,
+                hintsUsed: 0,
+                relayLabels: ['ממסר R1', 'ממסר R2', 'ממסר R3', 'ממסר R4'],
+                relayCurrents: rVals,
+                targetVoltage: d2,
+                forbiddenPair,
+                switches: [false, false, false, false],
+                targetDigit: d2
+            };
+
+            // -----------------------------------------------------------------
+            // 3) חידה #3: מכונת ההצפנה הגיאומטרית (ספרה 0..9)
+            // על הקיר הצפוני תלויה צורה גיאומטרית מוארת בתלת-מימד (למשל משושה = 6 צלעות, או מחומש = 5 צלעות, או מתומן = 8 צלעות).
+            // דף ההצפנה קובע: היסט ההצפנה = (מספר הצלעות של הצורה שעל הקיר הצפוני) - 2.
+            // האות המוצפנת מוצגת במכונה, וכל אות בלוח ההמרה ממופה לספרה (0..9).
+            // -----------------------------------------------------------------
+            const shapes = [
+                { name: 'מחומש', sides: 5, glyph: '⬠' },
+                { name: 'משושה', sides: 6, glyph: '⬡' },
+                { name: 'מתומן', sides: 8, glyph: '⬢' }
+            ];
+            const wallShape = pickRandom(shapes);
+            const shift = wallShape.sides - 2; // 3, 4, או 6
+            const d3 = randomInt(0, 9);
+
+            // ניצור מיפוי פשוט וברור של 10 אותיות לספרות 0..9
+            const cipherLetters = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י'];
+            // נבחר אות מוסתרת (plainIndex) שערכה הוא d3, והאות המוצפנת (cipherChar) היא זו שנמצאת shift צעדים קדימה במערך cipherLetters
+            const plainIdx = d3;
+            const encodedIdx = (plainIdx + shift) % cipherLetters.length;
+            const encodedChar = cipherLetters[encodedIdx];
+
+            state.puzzles.cipher = {
+                solved: false,
+                hintsUsed: 0,
+                wallShape,
+                shift,
+                cipherLetters,
+                encodedChar,
+                selectedDigit: 0,
+                targetDigit: d3
+            };
+
+            // -----------------------------------------------------------------
+            // 4) חידה #4: מערכת הניווט והקואורדינטות (רשת 5x5, שורות 1..5, טורים A..E)
+            // יומן סיור א׳ מגדיר נקודת התחלה (startRow, startColIdx).
+            // יומן סיור ב׳ מגדיר צעדים (dRow צפונה/דרומה, dCol מזרחה/מערבה).
+            // בכל תא ברשת 5x5 חרוטה ספרת סקטור (0..9). השחקן מנווט ליעד המדויק וקורא את ספרת הסקטור שבו!
+            // -----------------------------------------------------------------
+            const cols = ['A', 'B', 'C', 'D', 'E'];
+            const gridDigits = Array.from({ length: 5 }, () =>
+                Array.from({ length: 5 }, () => randomInt(0, 9))
+            );
+
+            const startRow = randomInt(1, 2); // 1 או 2 (מלמטה או מלמעלה - נגדיר שורה 1 היא התחתונה ושורה 5 העליונה)
+            const startCol = randomInt(0, 1); // A או B
+            const moveUp = randomInt(1, 2);
+            const moveRight = randomInt(1, 2);
+
+            const destRow = Math.min(5, startRow + moveUp);
+            const destCol = Math.min(4, startCol + moveRight);
+            // נבטיח שלפחות צעד אחד אמיתי מתבצע
+            const finalRow = destRow === startRow ? 3 : destRow;
+            const finalCol = destCol === startCol ? 2 : destCol;
+
+            const d4 = randomInt(0, 9);
+            gridDigits[5 - finalRow][finalCol] = d4;
+
+            state.puzzles.navigation = {
+                solved: false,
+                hintsUsed: 0,
+                cols,
+                gridDigits,
+                startRow,
+                startColLabel: cols[startCol],
+                moveUp,
+                moveRight,
+                destRow: finalRow,
+                destColLabel: cols[finalCol],
+                cursorRow: 1,
+                cursorCol: 0,
+                targetDigit: d4
+            };
+
+            // -----------------------------------------------------------------
+            // 5) חידה #5: שעון הבקרה והפרש הזמנים (כרונומטר)
+            // שעון הבקרה כויל ב-08:00. סחיפת המערכת היא driftSecPerCycle שניות לכל מחזור,
+            // והמערכת ביצעה cycles מחזורים. בנוסף, בחדר מוצגת סטייה קבועה של offsetSec שניות.
+            // נגדיר שספרת הבקרה היא ספרת האחדות או הספרה המיועדת מתוך סך השניות הכולל של הסטייה!
+            // ניצור חישוב נקי: סך שניות הסטייה = cycles * driftSecPerCycle + offsetSec.
+            // נחלק ב-100 או ניקח את המספר הישיר אם הוא חד-ספרתי:
+            // ניצור פרמטרים כך ש- (cycles * driftSecPerCycle + offsetSec) יהיה מספר בדיוק בין 10 ל-99, והספרה #5 היא ספרת העשרות או ספרת האחדות לפי הוראת היומן.
+            // -----------------------------------------------------------------
+            const d5 = randomInt(1, 9);
+            const unitsPart = randomInt(1, 8);
+            const totalDriftSec = d5 * 10 + unitsPart; // ספרת העשרות היא בדיוק d5!
+            const cycles = randomInt(3, 5);
+            const driftPerCycle = randomInt(4, 6); // למשל 5 שניות למחזור -> 4 * 5 = 20
+            const remainderSec = totalDriftSec - cycles * driftPerCycle;
+            // אם remainderSec שלילי, נכוון את cycles ו-driftPerCycle כך שיתאימו תמיד
+            const safeCycles = 3;
+            const safeDrift = 4; // 12 שניות
+            const safeOffset = totalDriftSec - safeCycles * safeDrift; // יכול להיות חיובי או שלילי (נציג כהתאמה)
+
+            state.puzzles.chronometer = {
+                solved: false,
+                hintsUsed: 0,
+                cycles: safeCycles,
+                driftPerCycle: safeDrift,
+                offsetSec: safeOffset,
+                totalDriftSec,
+                selectedDigit: 0,
+                targetDigit: d5
+            };
+
+            // -----------------------------------------------------------------
+            // 6) חידה #6: איזון המאזניים והמשקולות (ספרה 0..9)
+            // שני מאזני בדיקה נתונים בתג הבדיקה:
+            // מאזן א': [ליבה X] + [משקולת wA] = [משקולת wB] -> X = wB - wA (נבחר כך ש-X הוא מספר חד-ספרתי 1..9!)
+            // מאזן ב': [2 × ליבה X] = [משקולת wC] (לבדיקת עקביות)
+            // השחקן מציב משקולת נגדית שווה למשקל הליבה X על כף המאזניים כדי לשחרר את הספרה השישית.
+            // -----------------------------------------------------------------
+            const d6 = randomInt(2, 9);
+            const wA = randomInt(2, 6);
+            const wB = d6 + wA; // כך ש- wB - wA === d6 בדיוק!
+            const wC = d6 * 2;
+
+            state.puzzles.balance = {
+                solved: false,
+                hintsUsed: 0,
+                wA,
+                wB,
+                wC,
+                counterWeight: 0,
+                targetDigit: d6
+            };
+
+            state.targetCode = [
+                state.puzzles.acoustic.targetDigit,
+                state.puzzles.circuit.targetDigit,
+                state.puzzles.cipher.targetDigit,
+                state.puzzles.navigation.targetDigit,
+                state.puzzles.chronometer.targetDigit,
+                state.puzzles.balance.targetDigit
+            ];
+
+            refreshClueContents();
+            renderSolvedDigitsBar();
+            updateCluesBadge();
+        }
+
+        function refreshClueContents() {
+            const p1 = state.puzzles.acoustic;
+            const c1 = document.getElementById('dynamic-clue-acoustic');
+            if (c1) {
+                c1.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 space-y-2 text-xs sm:text-sm">
+                        <div>• תדר הבסיס של הכספת האקוסטית: <strong class="font-mono-tech text-amber-300">${p1.baseHz} Hz</strong></div>
+                        <div>• כל יחידת כיוון בחוגת הפאזה משנה את התדר ב-<strong class="font-mono-tech text-cyan-300">${p1.stepPerUnit} Hz</strong>.</div>
+                        <div>• התדר הנדרש לפתיחת נעילת התהודה הוא: <strong class="font-mono-tech text-emerald-300">${p1.targetFreq} Hz</strong>.</div>
+                        <div class="text-slate-400 pt-1">חשב כמה יחידות פאזה (ספרה 0–9) נדרשות כדי להגיע מ-${p1.baseHz} Hz אל ${p1.targetFreq} Hz.</div>
+                    </div>
+                `;
+            }
+
+            const p2 = state.puzzles.circuit;
+            const c2 = document.getElementById('dynamic-clue-circuit');
+            if (c2) {
+                const list = p2.relayLabels.map((lbl, idx) =>
+                    `<span class="inline-block bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-lg font-mono-tech text-xs">${lbl}: <strong>${p2.relayCurrents[idx]}A</strong></span>`
+                ).join(' ');
+                c2.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 space-y-2.5 text-xs sm:text-sm">
+                        <div class="flex flex-wrap gap-1.5">${list}</div>
+                        <div>• יעד המתח הנדרש במד-המתח: <strong class="font-mono-tech text-amber-300">${p2.targetVoltage}V</strong> (סכום הזרמים של הממסרים הפעילים).</div>
+                        <div>• כלל בטיחות: אסור להפעיל בו-זמנית את <strong class="text-rose-300">${p2.relayLabels[p2.forbiddenPair[0]]}</strong> ואת <strong class="text-rose-300">${p2.relayLabels[p2.forbiddenPair[1]]}</strong>.</div>
+                    </div>
+                `;
+            }
+
+            const p3 = state.puzzles.cipher;
+            const c3 = document.getElementById('dynamic-clue-cipher');
+            if (c3) {
+                const mapStr = p3.cipherLetters.map((ch, idx) => `${ch}=${idx}`).join(' | ');
+                c3.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 space-y-2.5 text-xs sm:text-sm">
+                        <div>• הבט בצורה הגיאומטרית הזוהרת על <strong class="text-amber-300">הקיר הצפוני</strong> וספור את מספר צלעותיה.</div>
+                        <div>• היסט ההצפנה קדימה שווה ל-<strong class="text-cyan-300">(מספר הצלעות של הצורה שעל הקיר הצפוני) − 2</strong>.</div>
+                        <div>• אם אות מוצפנת התקבלה לאחר הזזה של <em>היסט</em> צעדים קדימה במעגל האותיות הבא, מצא את האות המקורית וקרא את ספרתה:</div>
+                        <div class="font-mono-tech text-xs bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-amber-200 overflow-x-auto" dir="rtl">${mapStr}</div>
+                    </div>
+                `;
+            }
+
+            const p4 = state.puzzles.navigation;
+            const c4a = document.getElementById('dynamic-clue-nav-a');
+            if (c4a) {
+                c4a.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 text-xs sm:text-sm space-y-1.5">
+                        <div>• רשת הניווט היא <strong class="text-amber-300">5×5</strong>: טורים <strong class="font-mono-tech">A–E</strong> (משמאל לימין) ושורות <strong class="font-mono-tech">1–5</strong> (מלמטה למעלה).</div>
+                        <div>• נקודת העיגון ההתחלתית של הסיור: טור <strong class="font-mono-tech text-cyan-300">${p4.startColLabel}</strong>, שורה <strong class="font-mono-tech text-cyan-300">${p4.startRow}</strong>.</div>
+                    </div>
+                `;
+            }
+            const c4b = document.getElementById('dynamic-clue-nav-b');
+            if (c4b) {
+                c4b.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 text-xs sm:text-sm space-y-1.5">
+                        <div>• מנקודת העיגון, התקדם <strong class="text-emerald-300">${p4.moveUp} שורות למעלה (צפונה)</strong> ו-<strong class="text-emerald-300">${p4.moveRight} טורים ימינה (מזרחה)</strong>.</div>
+                        <div>• הספרה החרוטה בתא היעד המדויק היא הספרה הרביעית לקוד הכספת.</div>
+                    </div>
+                `;
+            }
+
+            const p5 = state.puzzles.chronometer;
+            const c5 = document.getElementById('dynamic-clue-chrono');
+            if (c5) {
+                const signOffset = p5.offsetSec >= 0 ? `+${p5.offsetSec}` : `${p5.offsetSec}`;
+                c5.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 text-xs sm:text-sm space-y-2">
+                        <div>• הכרונומטר רשם <strong class="font-mono-tech text-amber-300">${p5.cycles} מחזורים</strong> בקצב סחיפה של <strong class="font-mono-tech text-cyan-300">${p5.driftPerCycle} שניות</strong> למחזור.</div>
+                        <div>• תיקון כיול נוסף שנמדד: <strong class="font-mono-tech text-emerald-300">${signOffset} שניות</strong>.</div>
+                        <div>• חשב את סך שניות הסטייה הכולל: <span class="font-mono-tech text-amber-200" dir="ltr">(${p5.cycles} × ${p5.driftPerCycle}) ${signOffset}</span>.</div>
+                        <div>• הספרה החמישית היא <strong class="text-amber-300">ספרת העשרות</strong> של סך השניות הכולל (למשל ב-74 שניות, ספרת העשרות היא 7).</div>
+                    </div>
+                `;
+            }
+
+            const p6 = state.puzzles.balance;
+            const c6 = document.getElementById('dynamic-clue-balance');
+            if (c6) {
+                c6.innerHTML = `
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 text-xs sm:text-sm space-y-2">
+                        <div>• בדיקת מאזן א׳: <strong class="font-mono-tech text-amber-300">ליבה (X) + ${p6.wA} ק״ג = ${p6.wB} ק״ג</strong>.</div>
+                        <div>• בדיקת מאזן ב׳: <strong class="font-mono-tech text-cyan-300">2 × ליבה (X) = ${p6.wC} ק״ג</strong>.</div>
+                        <div>• חשב את המשקל המדויק של הליבה (ק״ג) והצב משקולת נגדית זהה על המאזניים.</div>
+                    </div>
+                `;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. סרגל "הספרות שהצלחתי" + העתקת קוד + החלפת תצוגה
+         * ============================================================================
+         */
+        function renderSolvedDigitsBar() {
+            const grid = document.getElementById('solved-slots-grid');
+            const progressLabel = document.getElementById('solved-progress-label');
+            const seqDigitsEl = document.getElementById('live-sequence-digits');
+            const toggleBtn = document.getElementById('btn-toggle-order-view');
+
+            const solvedCount = state.solveOrder.length;
+            progressLabel.textContent = `${solvedCount} / 6 פוצחו`;
+
+            // רצף הספרות לפי סדר הפתרון (או לפי המנעול)
+            const seqArr = state.orderViewMode === 'solved'
+                ? state.solveOrder.map(idx => state.solvedDigits[idx])
+                : state.solvedDigits.map(v => (v !== null ? v : '_'));
+            seqDigitsEl.textContent = seqArr.length > 0 ? seqArr.join(' ') : '_ _ _ _ _ _';
+
+            toggleBtn.textContent = state.orderViewMode === 'lock'
+                ? 'תצוגה: לפי סדר המנעול (1→6)'
+                : 'תצוגה: לפי סדר הפתרון';
+
+            const orderedPuzzleIndices = state.orderViewMode === 'solved'
+                ? [...state.solveOrder, ...[0, 1, 2, 3, 4, 5].filter(i => !state.solveOrder.includes(i))]
+                : [0, 1, 2, 3, 4, 5];
+
+            grid.innerHTML = orderedPuzzleIndices.map((pIdx, displayPos) => {
+                const meta = PUZZLE_META[pIdx];
+                const digit = state.solvedDigits[pIdx];
+                const isSolved = digit !== null;
+                const solvedRank = state.solveOrder.indexOf(pIdx);
+
+                return `
+                    <div class="rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2 transition ${
+                        isSolved
+                            ? 'bg-emerald-950/55 border-emerald-400/70 solved-pulse'
+                            : 'bg-slate-900/85 border-slate-800 opacity-85'
+                    }">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-extrabold ${isSolved ? 'text-emerald-300' : 'text-amber-400/90'} truncate">
+                                ${meta.slotLabel} • ${meta.shortName}
+                            </div>
+                            <div class="text-[10px] text-slate-400 truncate">
+                                ${isSolved
+                                    ? (state.orderViewMode === 'solved' ? `פוצח #${solvedRank + 1}` : meta.location)
+                                    : `טרם פוצח • ${meta.location}`}
+                            </div>
+                        </div>
+                        <div class="w-8 h-9 rounded-lg font-mono-tech text-lg font-black flex items-center justify-center shrink-0 border ${
+                            isSolved
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                                : 'bg-slate-950 border-slate-700 text-slate-500'
+                        }">
+                            ${isSolved ? digit : '?'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function recordSolvedDigit(puzzleIndex) {
+            if (state.solvedDigits[puzzleIndex] !== null) return;
+            const digit = state.targetCode[puzzleIndex];
+            state.solvedDigits[puzzleIndex] = digit;
+            state.solveOrder.push(puzzleIndex);
+            renderSolvedDigitsBar();
+            audio.digitUnlocked();
+            showToast(`✅ פיצחת את "${PUZZLE_META[puzzleIndex].shortName}"! הספרה היא [ ${digit} ]`, 'bg-emerald-700 border-emerald-300');
+        }
+
+        function showToast(message, bgClasses = 'bg-amber-600 border-amber-300') {
+            const banner = document.getElementById('toast-banner');
+            const content = document.getElementById('toast-content');
+            content.textContent = message;
+            content.className = `${bgClasses} text-white px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm shadow-2xl border text-center`;
+            banner.classList.remove('opacity-0', '-translate-y-2');
+            banner.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(banner._hideTimeout);
+            banner._hideTimeout = setTimeout(() => {
+                banner.classList.add('opacity-0', '-translate-y-2');
+                banner.classList.remove('opacity-100', 'translate-y-0');
+            }, 3400);
+        }
+
+        document.getElementById('btn-toggle-order-view').addEventListener('click', () => {
+            audio.mechClick();
+            state.orderViewMode = state.orderViewMode === 'lock' ? 'solved' : 'lock';
+            renderSolvedDigitsBar();
+        });
+
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+            audio.mechClick();
+            const available = state.solvedDigits.map(d => (d !== null ? String(d) : '?')).join('');
+            const tempInput = document.createElement('textarea');
+            tempInput.value = available;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(`📋 הועתק ללוח: ${available}`, 'bg-sky-700 border-sky-300');
+            } catch (_) {
+                showToast(`קוד נוכחי: ${available}`, 'bg-slate-800 border-slate-500');
+            }
+            document.body.removeChild(tempInput);
+        });
+
+        /**
+         * ============================================================================
+         * 4. ניהול נעילת עכבר (Pointer Lock) ומודאלים
+         * ============================================================================
+         */
+        const introModal = document.getElementById('intro-modal');
+        const appModal = document.getElementById('app-modal');
+        const victoryModal = document.getElementById('victory-modal');
+
+        function hasBlockingModalOpen() {
+            return !introModal.classList.contains('hidden') ||
+                   !appModal.classList.contains('hidden') ||
+                   !victoryModal.classList.contains('hidden');
+        }
+
+        function updatePointerLockStatusUI() {
+            const container = document.getElementById('canvas-container');
+            const dot = document.getElementById('pointer-dot');
+            const text = document.getElementById('pointer-status-text');
+
+            if (state.pointerLocked) {
+                container.classList.add('pointer-locked');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                text.textContent = 'עכבר נעול (סיבוב חופשי • ESC לשחרור)';
+            } else {
+                container.classList.remove('pointer-locked');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                text.textContent = hasBlockingModalOpen()
+                    ? 'עכבר משוחרר (תפעול ממשק/חידה)'
+                    : 'עכבר משוחרר — לחץ על החדר לנעילה';
+            }
+        }
+
+        function requestPointerLockForRoom() {
+            if (!state.started || state.escaped || hasBlockingModalOpen()) return;
+            const canvas = renderer && renderer.domElement;
+            if (canvas && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+                try {
+                    const res = canvas.requestPointerLock();
+                    if (res && typeof res.catch === 'function') {
+                        res.catch(() => {});
+                    }
+                } catch (_) {
+                    // Fallback לגרירה אם הדפדפן חוסם
+                }
+            }
+        }
+
+        function releasePointerLockForUI() {
+            if (document.pointerLockElement) {
+                try {
+                    document.exitPointerLock();
+                } catch (_) {
+                    // התעלמות בטוחה
+                }
+            }
+            state.pointerLocked = false;
+            updatePointerLockStatusUI();
+        }
+
+        document.addEventListener('pointerlockchange', () => {
+            const canvas = renderer && renderer.domElement;
+            const previouslyLocked = state.pointerLocked;
+            state.pointerLocked = (document.pointerLockElement === canvas);
+            if (state.pointerLocked && !previouslyLocked) {
+                audio.pointerLockOn();
+            } else if (!state.pointerLocked && previouslyLocked) {
+                audio.pointerLockOff();
+            }
+            updatePointerLockStatusUI();
+        });
+
+        function openAppModal(tag, title, bodyHtml) {
+            releasePointerLockForUI();
+            audio.mechClick();
+            document.getElementById('app-modal-tag').textContent = tag;
+            document.getElementById('app-modal-title').textContent = title;
+            document.getElementById('app-modal-body').innerHTML = bodyHtml;
+            appModal.classList.remove('hidden');
+            appModal.classList.add('flex');
+            updatePointerLockStatusUI();
+        }
+
+        function closeAppModal() {
+            appModal.classList.add('hidden');
+            appModal.classList.remove('flex');
+            updatePointerLockStatusUI();
+        }
+
+        document.getElementById('btn-close-app-modal').addEventListener('click', () => {
+            audio.mechClick();
+            closeAppModal();
+        });
+
+        function collectClue(clueId) {
+            const def = CLUE_DEFS.find(c => c.id === clueId);
+            if (!def) return;
+            if (!state.collectedClues.has(clueId)) {
+                state.collectedClues.add(clueId);
+                updateCluesBadge();
+                showToast(`📄 נאסף רמז חדש: ${def.title}`, 'bg-cyan-700 border-cyan-300');
+            }
+            refreshClueContents();
+            openAppModal(def.category, `📄 ${def.title}`, `
+                <div class="bg-amber-500/10 border border-amber-400/35 rounded-2xl p-3 text-xs sm:text-sm text-amber-200 mb-3">
+                    <strong>תמצית ממצא:</strong> ${def.summary}
+                </div>
+                ${def.bodyHtml}
+            `);
+        }
+
+        function updateCluesBadge() {
+            document.getElementById('clues-count-badge').textContent = `${state.collectedClues.size}/${CLUE_DEFS.length}`;
+        }
+
+        document.getElementById('btn-archive-log').addEventListener('click', () => {
+            releasePointerLockForUI();
+            audio.mechClick();
+            refreshClueContents();
+            const items = CLUE_DEFS.map(c => {
+                const found = state.collectedClues.has(c.id);
+                return `
+                    <div class="p-3.5 rounded-2xl border ${found ? 'bg-slate-900/90 border-cyan-500/45' : 'bg-slate-950/60 border-slate-800 opacity-65'}">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="font-bold text-sm ${found ? 'text-cyan-300' : 'text-slate-400'}">${found ? '📄 ' + c.title : '🔒 רמז שטרם נקרא בחדר'}</span>
+                            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${c.category}</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mb-2">${found ? c.summary : 'חפש את המסמך או הלוח התואם בחדר התלת-מימדי וקרא אותו.'}</p>
+                        ${found ? `<button onclick="collectClue('${c.id}')" class="text-xs font-bold text-amber-300 hover:underline cursor-pointer">פתח מסמך מלא ↗</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            openAppModal('ארכיון מסמכים', '📋 רמזים שנאספו בחדר', `<div class="space-y-2.5">${items}</div>`);
+        });
+
+        /**
+         * ============================================================================
+         * 5. סצנה תלת-מימדית (Three.js), טקסטורות פרוצדורליות, צורות גיאומטריות והתנגשויות
+         * ============================================================================
+         */
+        let scene, camera, renderer, raycaster;
+        let interactables = [];
+        let currentAimedTarget = null;
+        let colliders = []; // רשימת תיבות התנגשות אופקיות [minX, maxX, minZ, maxZ]
+
+        let vaultDoorPivot = null;
+        let vaultDoorOpenAmt = 0;
+        let roomPointLights = [];
+        let keypadLedMesh = null;
+
+        const ROOM_HALF_W = 5.4;
+        const ROOM_HALF_D = 6.2;
+        const ROOM_HEIGHT = 4.2;
+
+        const keyState = {
+            KeyW: false, KeyS: false, KeyA: false, KeyD: false,
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            KeyQ: false, KeyE: false
+        };
+
+        let yaw = 0;
+        let pitch = 0;
+        let isMouseDragging = false;
+        let dragPixels = 0;
+        let lastMousePos = { x: 0, y: 0 };
+        let stepAccumulator = 0;
+
+        function createTexture(kind) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            if (kind === 'concrete_wall') {
+                ctx.fillStyle = '#19202b';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 1800; i++) {
+                    const x = Math.random() * 512;
+                    const y = Math.random() * 512;
+                    const v = Math.floor(20 + Math.random() * 24);
+                    ctx.fillStyle = `rgba(${v}, ${v + 6}, ${v + 14}, 0.25)`;
+                    ctx.fillRect(x, y, 2, 2);
+                }
+                // לוחות בטון אדריכליים
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+                ctx.lineWidth = 3;
+                for (let y = 128; y < 512; y += 128) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+                }
+                // פס דקורטיבי תחתון
+                ctx.fillStyle = '#271a10';
+                ctx.fillRect(0, 412, 512, 100);
+                ctx.fillStyle = '#d97706';
+                ctx.fillRect(0, 408, 512, 5);
+            } else if (kind === 'floor_tiles') {
+                ctx.fillStyle = '#141820';
+                ctx.fillRect(0, 0, 512, 512);
+                const tile = 128;
+                for (let gx = 0; gx < 4; gx++) {
+                    for (let gy = 0; gy < 4; gy++) {
+                        const shade = (gx + gy) % 2 === 0 ? '#1b212c' : '#161b24';
+                        ctx.fillStyle = shade;
+                        ctx.fillRect(gx * tile + 2, gy * tile + 2, tile - 4, tile - 4);
+                        ctx.strokeStyle = '#0b0e14';
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(gx * tile, gy * tile, tile, tile);
+                    }
+                }
+            } else if (kind === 'wood_desk') {
+                ctx.fillStyle = '#3a2112';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let y = 0; y < 512; y += 6) {
+                    ctx.fillStyle = y % 12 === 0 ? 'rgba(20, 10, 4, 0.28)' : 'rgba(110, 68, 36, 0.16)';
+                    ctx.fillRect(0, y, 512, 3);
+                }
+            } else if (kind === 'blueprint_sheet') {
+                ctx.fillStyle = '#0f2942';
+                ctx.fillRect(0, 0, 512, 512);
+                ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+                ctx.lineWidth = 1;
+                for (let g = 0; g <= 512; g += 32) {
+                    ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
+                }
+                ctx.strokeStyle = '#7dd3fc';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(20, 20, 472, 472);
+                ctx.beginPath(); ctx.arc(256, 256, 110, 0, Math.PI * 2); ctx.stroke();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createPolygonShape(sides, radius) {
+            const shape = new THREE.Shape();
+            for (let i = 0; i < sides; i++) {
+                const angle = (i / sides) * Math.PI * 2 - Math.PI / 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                if (i === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            }
+            shape.closePath();
+            return shape;
+        }
+
+        function addInteractable(object3D, label, isClue, handler) {
+            object3D.userData.interactable = true;
+            object3D.userData.label = label;
+            object3D.userData.isClue = isClue;
+            object3D.userData.handler = () => {
+                releasePointerLockForUI();
+                handler();
+            };
+            interactables.push(object3D);
+        }
+
+        function registerCollider(minX, maxX, minZ, maxZ) {
+            colliders.push({ minX, maxX, minZ, maxZ });
+        }
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x07090d);
+            scene.fog = new THREE.FogExp2(0x07090d, 0.032);
+
+            camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 65);
+            camera.position.set(0, 1.72, 4.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+
+            buildLighting();
+            buildArchitecture();
+            buildPuzzlesAndClues();
+            bindInputs(container);
+
+            window.addEventListener('resize', () => {
+                if (!camera || !renderer) return;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function buildLighting() {
+            scene.add(new THREE.AmbientLight(0x64748b, 0.65));
+
+            const centerLamp = new THREE.PointLight(0xffcf70, 1.55, 18);
+            centerLamp.position.set(0, 3.65, 0);
+            centerLamp.castShadow = true;
+            centerLamp.shadow.mapSize.set(1024, 1024);
+            scene.add(centerLamp);
+            roomPointLights.push(centerLamp);
+
+            const eastLight = new THREE.PointLight(0xf59e0b, 1.05, 8);
+            eastLight.position.set(3.5, 2.2, -1.8);
+            scene.add(eastLight);
+
+            const westLight = new THREE.PointLight(0x38bdf8, 1.05, 8);
+            westLight.position.set(-3.5, 2.2, 0.5);
+            scene.add(westLight);
+
+            const northLight = new THREE.PointLight(0xa78bfa, 0.95, 8);
+            northLight.position.set(0, 2.7, -4.6);
+            scene.add(northLight);
+        }
+
+        function buildArchitecture() {
+            const wallTex = createTexture('concrete_wall');
+            wallTex.repeat.set(3, 1);
+
+            const floorTex = createTexture('floor_tiles');
+            floorTex.repeat.set(4, 4);
+
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(ROOM_HALF_W * 2, ROOM_HALF_D * 2),
+                new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72, metalness: 0.18 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const ceiling = new THREE.Mesh(
+                new THREE.PlaneGeometry(ROOM_HALF_W * 2, ROOM_HALF_D * 2),
+                new THREE.MeshStandardMaterial({ color: 0x0d1117, roughness: 0.92 })
+            );
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.y = ROOM_HEIGHT;
+            scene.add(ceiling);
+
+            // גוף תאורה מרכזי
+            const lampCore = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.45, 0.6, 0.16, 24),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.25 })
+            );
+            lampCore.position.set(0, ROOM_HEIGHT - 0.08, 0);
+            scene.add(lampCore);
+
+            const lampBulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfde68a })
+            );
+            lampBulb.position.set(0, ROOM_HEIGHT - 0.2, 0);
+            scene.add(lampBulb);
+
+            const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.82 });
+
+            // קיר דרומי (Z = +6.2)
+            const southWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM_HALF_W * 2, ROOM_HEIGHT, 0.24), wallMat);
+            southWall.position.set(0, ROOM_HEIGHT / 2, ROOM_HALF_D);
+            southWall.receiveShadow = true;
+            scene.add(southWall);
+
+            // קיר מערבי (X = -5.4)
+            const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, ROOM_HEIGHT, ROOM_HALF_D * 2), wallMat);
+            westWall.position.set(-ROOM_HALF_W, ROOM_HEIGHT / 2, 0);
+            westWall.receiveShadow = true;
+            scene.add(westWall);
+
+            // קיר מזרחי (X = +5.4)
+            const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, ROOM_HEIGHT, ROOM_HALF_D * 2), wallMat);
+            eastWall.position.set(ROOM_HALF_W, ROOM_HEIGHT / 2, 0);
+            eastWall.receiveShadow = true;
+            scene.add(eastWall);
+
+            // קיר צפוני (Z = -6.2) עם פתח לדלת יציאה במרכז (רוחב פתח 2.2m)
+            const northLeft = new THREE.Mesh(new THREE.BoxGeometry(4.3, ROOM_HEIGHT, 0.24), wallMat);
+            northLeft.position.set(-3.25, ROOM_HEIGHT / 2, -ROOM_HALF_D);
+            scene.add(northLeft);
+
+            const northRight = new THREE.Mesh(new THREE.BoxGeometry(4.3, ROOM_HEIGHT, 0.24), wallMat);
+            northRight.position.set(3.25, ROOM_HEIGHT / 2, -ROOM_HALF_D);
+            scene.add(northRight);
+
+            const northHeader = new THREE.Mesh(new THREE.BoxGeometry(2.2, ROOM_HEIGHT - 2.75, 0.24), wallMat);
+            northHeader.position.set(0, 2.75 + (ROOM_HEIGHT - 2.75) / 2, -ROOM_HALF_D);
+            scene.add(northHeader);
+
+            // מסדרון אור מאחורי דלת היציאה
+            const exitGlowBox = new THREE.Mesh(
+                new THREE.BoxGeometry(4.5, 4.0, 4.5),
+                new THREE.MeshBasicMaterial({ color: 0xecfdf5, side: THREE.BackSide })
+            );
+            exitGlowBox.position.set(0, 2.0, -8.8);
+            scene.add(exitGlowBox);
+
+            // דלת כספת כבדה + מנעול 6 ספרות לידה
+            const goldTrim = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.78, roughness: 0.28 });
+            const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.75, 0.32), goldTrim);
+            frameL.position.set(-1.08, 1.375, -ROOM_HALF_D);
+            scene.add(frameL);
+
+            const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.75, 0.32), goldTrim);
+            frameR.position.set(1.08, 1.375, -ROOM_HALF_D);
+            scene.add(frameR);
+
+            vaultDoorPivot = new THREE.Group();
+            vaultDoorPivot.position.set(-1.01, 0, -ROOM_HALF_D);
+
+            const doorSlab = new THREE.Mesh(
+                new THREE.BoxGeometry(2.02, 2.7, 0.16),
+                new THREE.MeshStandardMaterial({ color: 0x293241, metalness: 0.65, roughness: 0.35 })
+            );
+            doorSlab.position.set(1.01, 1.35, 0);
+            doorSlab.castShadow = true;
+            vaultDoorPivot.add(doorSlab);
+
+            const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 12, 28), goldTrim);
+            wheel.position.set(1.55, 1.32, 0.12);
+            vaultDoorPivot.add(wheel);
+
+            scene.add(vaultDoorPivot);
+            addInteractable(doorSlab, '🚪 דלת כספת — פתח מנעול 6 ספרות', false, () => openVaultKeypadModal());
+
+            // פאנל מנעול 6 ספרות מימין לדלת
+            const keypadHousing = new THREE.Mesh(
+                new THREE.BoxGeometry(0.42, 0.58, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.22 })
+            );
+            keypadHousing.position.set(1.58, 1.48, -ROOM_HALF_D + 0.12);
+            scene.add(keypadHousing);
+
+            keypadLedMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.32, 0.14),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            keypadLedMesh.position.set(1.58, 1.65, -ROOM_HALF_D + 0.195);
+            scene.add(keypadLedMesh);
+
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 3; c++) {
+                    const keyBtn = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.06, 0.06, 0.03),
+                        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.3 })
+                    );
+                    keyBtn.position.set(1.49 + c * 0.09, 1.49 - r * 0.08, -ROOM_HALF_D + 0.195);
+                    scene.add(keyBtn);
+                }
+            }
+
+            const keypadHit = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.85, 0.4),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            keypadHit.position.set(1.58, 1.48, -ROOM_HALF_D + 0.15);
+            scene.add(keypadHit);
+            addInteractable(keypadHit, '🔢 מנעול דלת הכספת (6 ספרות)', false, () => openVaultKeypadModal());
+        }
+
+        function buildPuzzlesAndClues() {
+            const deskMat = new THREE.MeshStandardMaterial({ map: createTexture('wood_desk'), roughness: 0.62 });
+            const blueprintMat = new THREE.MeshStandardMaterial({
+                map: createTexture('blueprint_sheet'),
+                emissive: 0x0c4a6e,
+                emissiveIntensity: 0.25,
+                roughness: 0.5
+            });
+            const metalDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
+            const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.26 });
+
+            // -----------------------------------------------------------------
+            // צורה גיאומטרית תלת-מימדית על הקיר הצפוני (רמז ויזואלי לחידה #3)
+            // -----------------------------------------------------------------
+            const shapeSides = state.puzzles.cipher.wallShape.sides;
+            const polyGeo = new THREE.ShapeGeometry(createPolygonShape(shapeSides, 0.48));
+            const wallShapeMesh = new THREE.Mesh(
+                polyGeo,
+                new THREE.MeshStandardMaterial({
+                    color: 0x22d3ee,
+                    emissive: 0x0891b2,
+                    emissiveIntensity: 0.55,
+                    side: THREE.DoubleSide
+                })
+            );
+            wallShapeMesh.position.set(-2.35, 2.35, -ROOM_HALF_D + 0.15);
+            scene.add(wallShapeMesh);
+            addInteractable(wallShapeMesh, '🔷 צורה גיאומטרית על הקיר הצפוני (בדיקת צלעות)', true, () => collectClue('clue_cipher'));
+
+            // -----------------------------------------------------------------
+            // חידה #1: קונסולת הכספת האקוסטית (קיר מזרחי קדמי) + דף כיול אקוסטי
+            // -----------------------------------------------------------------
+            const acousticConsole = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 1.3), metalDark);
+            acousticConsole.position.set(4.55, 0.575, -2.4);
+            acousticConsole.castShadow = true;
+            scene.add(acousticConsole);
+            registerCollider(4.0, 5.2, -3.1, -1.7);
+
+            const acousticDial = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 24), brassMat);
+            acousticDial.rotation.z = Math.PI / 2;
+            acousticDial.position.set(4.05, 1.25, -2.4);
+            scene.add(acousticDial);
+
+            const acousticHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.5, 1.5), new THREE.MeshBasicMaterial({ visible: false }));
+            acousticHit.position.set(4.55, 0.75, -2.4);
+            scene.add(acousticHit);
+            addInteractable(acousticHit, '🎛️ חידה #1: קונסולת הכספת האקוסטית (ספרה #1)', false, () => openAcousticModal());
+
+            const clueAcousticMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.7), blueprintMat);
+            clueAcousticMesh.position.set(5.26, 1.65, -1.1);
+            scene.add(clueAcousticMesh);
+            addInteractable(clueAcousticMesh, '📄 דף כיול אקוסטי (רמז לחידה #1)', true, () => collectClue('clue_acoustic'));
+
+            // -----------------------------------------------------------------
+            // חידה #2: לוח הממסרים והמתח (קיר צפון-מזרח) + תרשים תחזוקה
+            // -----------------------------------------------------------------
+            const relayBoard = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 0.16), metalDark);
+            relayBoard.position.set(3.2, 2.0, -ROOM_HALF_D + 0.18);
+            scene.add(relayBoard);
+            addInteractable(relayBoard, '⚡ חידה #2: לוח הממסרים והמתח (ספרה #2)', false, () => openCircuitModal());
+
+            const clueCircuitMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.05), blueprintMat);
+            clueCircuitMesh.position.set(4.45, 2.1, -ROOM_HALF_D + 0.16);
+            scene.add(clueCircuitMesh);
+            addInteractable(clueCircuitMesh, '📄 תרשים תחזוקה לממסרים (רמז לחידה #2)', true, () => collectClue('clue_circuit'));
+
+            // -----------------------------------------------------------------
+            // חידה #3: מכונת ההצפנה הגיאומטרית (קיר מערבי קדמי)
+            // -----------------------------------------------------------------
+            const cipherDesk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.6), deskMat);
+            cipherDesk.position.set(-4.55, 0.475, -2.5);
+            cipherDesk.castShadow = true;
+            scene.add(cipherDesk);
+            registerCollider(-5.2, -3.95, -3.35, -1.65);
+
+            const cipherCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.55, 24), brassMat);
+            cipherCylinder.rotation.x = Math.PI / 2;
+            cipherCylinder.position.set(-4.5, 1.18, -2.5);
+            scene.add(cipherCylinder);
+
+            const cipherHit = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.45, 1.75), new THREE.MeshBasicMaterial({ visible: false }));
+            cipherHit.position.set(-4.55, 0.75, -2.5);
+            scene.add(cipherHit);
+            addInteractable(cipherHit, '🔐 חידה #3: מכונת ההצפנה הגיאומטרית (ספרה #3)', false, () => openCipherModal());
+
+            // -----------------------------------------------------------------
+            // חידה #4: עמדת הניווט והקואורדינטות (מרכז-מזרח) + שני יומני סיור
+            // -----------------------------------------------------------------
+            const navPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 1.05, 20), metalDark);
+            navPedestal.position.set(2.4, 0.525, 1.2);
+            navPedestal.castShadow = true;
+            scene.add(navPedestal);
+            registerCollider(1.8, 3.0, 0.6, 1.8);
+
+            const radarScreen = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 0.08, 0.75),
+                new THREE.MeshStandardMaterial({ color: 0x064e3b, emissive: 0x10b981, emissiveIntensity: 0.45 })
+            );
+            radarScreen.position.set(2.4, 1.09, 1.2);
+            scene.add(radarScreen);
+
+            const navHit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+            navHit.position.set(2.4, 0.7, 1.2);
+            scene.add(navHit);
+            addInteractable(navHit, '🧭 חידה #4: מערכת הניווט והקואורדינטות (ספרה #4)', false, () => openNavigationModal());
+
+            const clueNavAMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.65), blueprintMat);
+            clueNavAMesh.position.set(5.26, 1.65, 1.2);
+            scene.add(clueNavAMesh);
+            addInteractable(clueNavAMesh, '📄 יומן סיור א׳ — נקודת עיגון (רמז לחידה #4)', true, () => collectClue('clue_nav_a'));
+
+            const clueNavBMesh = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.5, 0.05), blueprintMat);
+            clueNavBMesh.position.set(2.4, 1.85, ROOM_HALF_D - 0.16);
+            scene.add(clueNavBMesh);
+            addInteractable(clueNavBMesh, '📄 יומן סיור ב׳ — וקטור התקדמות (רמז לחידה #4)', true, () => collectClue('clue_nav_b'));
+
+            // -----------------------------------------------------------------
+            // חידה #5: שעון הבקרה והפרש הזמנים (קיר מערבי אחורי) + יומן סנכרון
+            // -----------------------------------------------------------------
+            const chronoUnit = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 1.1), metalDark);
+            chronoUnit.position.set(-ROOM_HALF_W + 0.16, 2.05, 2.2);
+            scene.add(chronoUnit);
+
+            const chronoDial = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 32), brassMat);
+            chronoDial.rotation.z = Math.PI / 2;
+            chronoDial.position.set(-ROOM_HALF_W + 0.28, 2.05, 2.2);
+            scene.add(chronoDial);
+            addInteractable(chronoUnit, '⏱️ חידה #5: כרונומטר והפרש זמנים (ספרה #5)', false, () => openChronometerModal());
+
+            const clueChronoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.65), blueprintMat);
+            clueChronoMesh.position.set(-ROOM_HALF_W + 0.16, 1.55, 3.6);
+            scene.add(clueChronoMesh);
+            addInteractable(clueChronoMesh, '📄 יומן סנכרון שעון אטומי (רמז לחידה #5)', true, () => collectClue('clue_chrono'));
+
+            // -----------------------------------------------------------------
+            // חידה #6: מאזני הדיוק והמשקולות (פינה דרום-מערבית) + תג בדיקה
+            // -----------------------------------------------------------------
+            const balanceTable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.0), deskMat);
+            balanceTable.position.set(-2.6, 0.45, 5.2);
+            balanceTable.castShadow = true;
+            scene.add(balanceTable);
+            registerCollider(-3.35, -1.85, 4.65, 5.75);
+
+            const scaleBeam = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.06, 0.08), brassMat);
+            scaleBeam.position.set(-2.6, 1.2, 5.2);
+            scene.add(scaleBeam);
+
+            const scaleStand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 0.32, 16), metalDark);
+            scaleStand.position.set(-2.6, 1.04, 5.2);
+            scene.add(scaleStand);
+
+            const balanceHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 1.1), new THREE.MeshBasicMaterial({ visible: false }));
+            balanceHit.position.set(-2.6, 0.75, 5.2);
+            scene.add(balanceHit);
+            addInteractable(balanceHit, '⚖️ חידה #6: מאזני דיוק ומשקולות (ספרה #6)', false, () => openBalanceModal());
+
+            const clueBalanceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.48, 0.05), blueprintMat);
+            clueBalanceMesh.position.set(-1.1, 1.75, ROOM_HALF_D - 0.16);
+            scene.add(clueBalanceMesh);
+            addInteractable(clueBalanceMesh, '📄 תג בדיקה: סגסוגת ומאזניים (רמז לחידה #6)', true, () => collectClue('clue_balance'));
+        }
+
+        /**
+         * ============================================================================
+         * 6. שש החידות המלאות + מערכת רמזים מדורגים ("רמז ממוקד") + מנעול הדלת
+         * ============================================================================
+         */
+        function renderHintBox(puzzleKey, hintList) {
+            const p = state.puzzles[puzzleKey];
+            const unlockedHints = hintList.slice(0, p.hintsUsed);
+            const hasMore = p.hintsUsed < hintList.length;
+
+            return `
+                <div class="mt-5 pt-4 border-t border-slate-800">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-extrabold text-amber-300">💡 מערכת רמזים ממוקדים (${p.hintsUsed}/${hintList.length})</span>
+                        <button onclick="requestTargetedHint('${puzzleKey}', ${hintList.length})" class="px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            hasMore
+                                ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/50 text-amber-200'
+                                : 'bg-slate-900 border-slate-700 text-slate-500 cursor-not-allowed'
+                        }" ${hasMore ? '' : 'disabled'}>
+                            ${hasMore ? 'בקש רמז ממוקד' : 'כל הרמזים הוצגו'}
+                        </button>
+                    </div>
+                    ${unlockedHints.length > 0 ? `
+                        <div class="space-y-1.5 text-xs text-amber-100/95 bg-amber-950/30 border border-amber-500/30 rounded-2xl p-3">
+                            ${unlockedHints.map((h, i) => `<div><strong>רמז ${i + 1}:</strong> ${h}</div>`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        window.requestTargetedHint = function (puzzleKey, maxHints) {
+            const p = state.puzzles[puzzleKey];
+            if (!p || p.hintsUsed >= maxHints) return;
+            audio.mechClick();
+            p.hintsUsed++;
+            reopenActivePuzzleModal(puzzleKey);
+        };
+
+        function reopenActivePuzzleModal(puzzleKey) {
+            if (puzzleKey === 'acoustic') openAcousticModal();
+            else if (puzzleKey === 'circuit') openCircuitModal();
+            else if (puzzleKey === 'cipher') openCipherModal();
+            else if (puzzleKey === 'navigation') openNavigationModal();
+            else if (puzzleKey === 'chronometer') openChronometerModal();
+            else if (puzzleKey === 'balance') openBalanceModal();
+        }
+
+        // --- חידה #1: קונסולת הכספת האקוסטית ---
+        function openAcousticModal() {
+            const p = state.puzzles.acoustic;
+            const currentFreq = p.baseHz + p.dials[2] * p.stepPerUnit;
+            const hints = [
+                'קרא את "דף כיול אקוסטי" התלוי על הקיר המזרחי ליד הקונסולה.',
+                `הפרש התדר בין תדר הבסיס (${p.baseHz} Hz) ליעד (${p.targetFreq} Hz) הוא ${p.targetFreq - p.baseHz} Hz.`,
+                `חלק את הפרש התדר (${p.targetFreq - p.baseHz} Hz) ב-${p.stepPerUnit} Hz לכל יחידה — זו הספרה ${p.targetDigit}.`
+            ];
+
+            openAppModal(
+                'חידה #1 • ספרה #1 מתוך 6',
+                '🎛️ צופן הכספת האקוסטית',
+                `
+                <p class="text-slate-300 leading-relaxed mb-4">
+                    כוון את חוגת הפאזה (0–9) כדי להביא את המהדהד לתדר היעד המדויק המופיע בשרטוט האקוסטי.
+                </p>
+                <div class="grid grid-cols-3 gap-3 mb-5 text-center">
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3">
+                        <div class="text-xs text-slate-400">תדר בסיס</div>
+                        <div class="font-mono-tech text-lg font-bold text-slate-200 mt-1">${p.baseHz} Hz</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3">
+                        <div class="text-xs text-slate-400">תדר נוכחי</div>
+                        <div class="font-mono-tech text-xl font-black ${currentFreq === p.targetFreq ? 'text-emerald-400' : 'text-amber-300'} mt-1">${currentFreq} Hz</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3">
+                        <div class="text-xs text-slate-400">מרווח צעד</div>
+                        <div class="font-mono-tech text-lg font-bold text-cyan-300 mt-1">+${p.stepPerUnit} Hz</div>
+                    </div>
+                </div>
+
+                ${p.solved ? `
+                    <div class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400 text-emerald-300 font-bold text-center">
+                        ✅ נעילת התהודה שוחררה! ספרה #1 היא: <span class="font-mono-tech text-2xl text-amber-300 mr-1">${p.targetDigit}</span>
+                    </div>
+                ` : `
+                    <div class="flex flex-col items-center gap-4">
+                        <div class="flex items-center gap-4">
+                            <button onclick="adjustAcousticDial(-1)" class="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xl font-black cursor-pointer">−</button>
+                            <div class="w-20 h-16 rounded-2xl bg-slate-950 border-2 border-amber-400/70 flex items-center justify-center font-mono-tech text-3xl font-black text-amber-300">${p.dials[2]}</div>
+                            <button onclick="adjustAcousticDial(1)" class="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xl font-black cursor-pointer">+</button>
+                        </div>
+                        <button onclick="verifyAcousticPuzzle()" class="px-7 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer">
+                            נעל תדר וגלה ספרה #1
+                        </button>
+                    </div>
+                `}
+                ${renderHintBox('acoustic', hints)}
+                `
+            );
+        }
+
+        window.adjustAcousticDial = function (delta) {
+            if (state.puzzles.acoustic.solved) return;
+            audio.dialTick();
+            state.puzzles.acoustic.dials[2] = (state.puzzles.acoustic.dials[2] + delta + 10) % 10;
+            openAcousticModal();
+        };
+
+        window.verifyAcousticPuzzle = function () {
+            const p = state.puzzles.acoustic;
+            const currentFreq = p.baseHz + p.dials[2] * p.stepPerUnit;
+            if (currentFreq === p.targetFreq && p.dials[2] === p.targetDigit) {
+                p.solved = true;
+                recordSolvedDigit(0);
+                openAcousticModal();
+            } else {
+                audio.errorBuzz();
+                showToast('❌ התדר אינו תואם ליעד האקוסטי. בדוק את דף הכיול!', 'bg-rose-700 border-rose-300');
+            }
+        };
+
+        // --- חידה #2: לוח הממסרים והמתח ---
+        function openCircuitModal() {
+            const p = state.puzzles.circuit;
+            const currentVolt = p.switches.reduce((acc, isOn, idx) => acc + (isOn ? p.relayCurrents[idx] : 0), 0);
+            const safetyViolated = p.switches[p.forbiddenPair[0]] && p.switches[p.forbiddenPair[1]];
+
+            const hints = [
+                'פתח את "תרשים תחזוקה לממסרים" התלוי מימין ללוח הממסרים.',
+                `הסכום של הזרמים בממסרים הפעילים צריך להיות בדיוק ${p.targetVoltage}V, בלי להפעיל יחד את ${p.relayLabels[p.forbiddenPair[0]]} ו-${p.relayLabels[p.forbiddenPair[1]]}.`,
+                `ערכי הממסרים הם: ${p.relayLabels.map((l, i) => `${l}=${p.relayCurrents[i]}A`).join(', ')}.`
+            ];
+
+            const cardsHtml = p.relayLabels.map((lbl, idx) => {
+                const on = p.switches[idx];
+                return `
+                    <button onclick="toggleCircuitSwitch(${idx})" class="p-3.5 rounded-2xl border text-right transition cursor-pointer flex flex-col justify-between ${
+                        on
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-lg'
+                            : 'bg-slate-900/90 border-slate-700 text-slate-300 hover:border-slate-500'
+                    }">
+                        <div class="flex items-center justify-between w-full mb-1.5">
+                            <span class="font-extrabold text-sm">${lbl}</span>
+                            <span class="font-mono-tech text-xs px-2 py-0.5 rounded-md ${on ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400'}">${on ? 'ON' : 'OFF'}</span>
+                        </div>
+                        <div class="font-mono-tech text-xs text-cyan-300">זרם: ${p.relayCurrents[idx]}A</div>
+                    </button>
+                `;
+            }).join('');
+
+            openAppModal(
+                'חידה #2 • ספרה #2 מתוך 6',
+                '⚡ לוח הממסרים והמתח',
+                `
+                <p class="text-slate-300 leading-relaxed mb-4">
+                    הפעל או כבה את הממסרים כך שמד-המתח יציג בדיוק <strong class="text-amber-300">${p.targetVoltage}V</strong> תוך שמירה על כלל הבטיחות.
+                </p>
+
+                <div class="grid grid-cols-2 gap-3 mb-4 text-center">
+                    <div class="bg-slate-950 border ${safetyViolated ? 'border-rose-500' : 'border-slate-700'} rounded-2xl p-3">
+                        <div class="text-xs text-slate-400">קריאת מד-מתח נוכחית</div>
+                        <div class="font-mono-tech text-2xl font-black ${currentVolt === p.targetVoltage && !safetyViolated ? 'text-emerald-400' : 'text-cyan-300'} mt-0.5">${currentVolt}V</div>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-700 rounded-2xl p-3">
+                        <div class="text-xs text-slate-400">מתח יעד נדרש</div>
+                        <div class="font-mono-tech text-2xl font-black text-amber-300 mt-0.5">${p.targetVoltage}V</div>
+                    </div>
+                </div>
+
+                ${safetyViolated ? `
+                    <div class="mb-4 p-3 rounded-xl bg-rose-950/70 border border-rose-500 text-rose-200 text-xs font-bold text-center">
+                        ⚠️ התראת עומס יתר: הופעלו בו-זמנית ${p.relayLabels[p.forbiddenPair[0]]} ו-${p.relayLabels[p.forbiddenPair[1]]}!
+                    </div>
+                ` : ''}
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+                    ${cardsHtml}
+                </div>
+
+                ${p.solved ? `
+                    <div class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400 text-emerald-300 font-bold text-center">
+                        ✅ המעגל יציב! ספרה #2 היא: <span class="font-mono-tech text-2xl text-amber-300 mr-1">${p.targetDigit}</span>
+                    </div>
+                ` : `
+                    <div class="text-center">
+                        <button onclick="verifyCircuitPuzzle()" class="px-7 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer">
+                            אמת עומס וגלה ספרה #2
+                        </button>
+                    </div>
+                `}
+                ${renderHintBox('circuit', hints)}
+                `
+            );
+        }
+
+        window.toggleCircuitSwitch = function (idx) {
+            if (state.puzzles.circuit.solved) return;
+            const nextVal = !state.puzzles.circuit.switches[idx];
+            audio.relayFlip(nextVal);
+            state.puzzles.circuit.switches[idx] = nextVal;
+            openCircuitModal();
+        };
+
+        window.verifyCircuitPuzzle = function () {
+            const p = state.puzzles.circuit;
+            const safetyViolated = p.switches[p.forbiddenPair[0]] && p.switches[p.forbiddenPair[1]];
+            const currentVolt = p.switches.reduce((acc, isOn, idx) => acc + (isOn ? p.relayCurrents[idx] : 0), 0);
+
+            if (!safetyViolated && currentVolt === p.targetVoltage) {
+                p.solved = true;
+                recordSolvedDigit(1);
+                openCircuitModal();
+            } else {
+                audio.errorBuzz();
+                showToast('❌ המתח או כללי הבטיחות אינם תואמים לשרטוט התחזוקה.', 'bg-rose-700 border-rose-300');
+            }
+        };
+
+        // --- חידה #3: מכונת ההצפנה הגיאומטרית ---
+        function openCipherModal() {
+            const p = state.puzzles.cipher;
+            const hints = [
+                'בדוק את הצורה הזוהרת על הקיר הצפוני וקרא את "טבלת הצפנה וצורות גיאומטריות".',
+                `לצורה "${p.wallShape.name}" יש ${p.wallShape.sides} צלעות, ולכן היסט ההצפנה קדימה הוא ${p.shift}.`,
+                `האות המוצפנת היא "${p.encodedChar}". חזור ${p.shift} צעדים אחורה ברשימת האותיות כדי למצוא את הספרה ${p.targetDigit}.`
+            ];
+
+            openAppModal(
+                'חידה #3 • ספרה #3 מתוך 6',
+                '🔐 מכונת ההצפנה הגיאומטרית',
+                `
+                <p class="text-slate-300 leading-relaxed mb-4">
+                    המכונה מציגה אות מוצפנת. חשב את היסט ההצפנה מתוך הצורה הגיאומטרית שעל <strong class="text-cyan-300">הקיר הצפוני</strong> והטבלה שאספת, פענח את האות המקורית ובחר את הספרה המתאימה לה.
+                </p>
+
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-5 bg-slate-950/90 border border-slate-700 rounded-2xl p-5 mb-5">
+                    <div class="text-center">
+                        <div class="text-xs text-slate-400 mb-1">אות מוצפנת במכונה</div>
+                        <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 border-2 border-cyan-400 flex items-center justify-center text-3xl font-black text-cyan-300 mx-auto">
+                            ${p.encodedChar}
+                        </div>
+                    </div>
+                    <div class="text-2xl text-amber-400 font-black">➔</div>
+                    <div class="text-center">
+                        <div class="text-xs text-slate-400 mb-1">ספרה מפוענחת (0–9)</div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="adjustCipherDigit(-1)" class="w-10 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-lg cursor-pointer">−</button>
+                            <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-400 flex items-center justify-center font-mono-tech text-3xl font-black text-amber-300">
+                                ${p.selectedDigit}
+                            </div>
+                            <button onclick="adjustCipherDigit(1)" class="w-10 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-lg cursor-pointer">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                ${p.solved ? `
+                    <div class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400 text-emerald-300 font-bold text-center">
+                        ✅ הצופן הגיאומטרי פוענח! ספרה #3 היא: <span class="font-mono-tech text-2xl text-amber-300 mr-1">${p.targetDigit}</span>
+                    </div>
+                ` : `
+                    <div class="text-center">
+                        <button onclick="verifyCipherPuzzle()" class="px-7 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer">
+                            אמת פענוח וגלה ספרה #3
+                        </button>
+                    </div>
+                `}
+                ${renderHintBox('cipher', hints)}
+                `
+            );
+        }
+
+        window.adjustCipherDigit = function (delta) {
+            if (state.puzzles.cipher.solved) return;
+            audio.dialTick();
+            state.puzzles.cipher.selectedDigit = (state.puzzles.cipher.selectedDigit + delta + 10) % 10;
+            openCipherModal();
+        };
+
+        window.verifyCipherPuzzle = function () {
+            const p = state.puzzles.cipher;
+            if (p.selectedDigit === p.targetDigit) {
+                p.solved = true;
+                recordSolvedDigit(2);
+                openCipherModal();
+            } else {
+                audio.errorBuzz();
+                showToast('❌ הפענוח אינו תואם. בדוק את מספר הצלעות של הצורה הצפונית והיסט הטבלה.', 'bg-rose-700 border-rose-300');
+            }
+        };
+
+        // --- חידה #4: מערכת הניווט והקואורדינטות ---
+        function openNavigationModal() {
+            const p = state.puzzles.navigation;
+            const hints = [
+                'קרא את שני יומני הסיור: "יומן סיור א׳" (נקודת עיגון) ו-"יומן סיור ב׳" (וקטור התקדמות).',
+                `התחל ב-${p.startColLabel}${p.startRow}, התקדם ${p.moveUp} שורות למעלה ו-${p.moveRight} טורים ימינה — תגיע אל ${p.destColLabel}${p.destRow}.`,
+                `מקם את הסמן על התא ${p.destColLabel}${p.destRow} כדי לקרוא את הספרה ${p.targetDigit}.`
+            ];
+
+            let gridRowsHtml = '';
+            for (let displayRow = 5; displayRow >= 1; displayRow--) {
+                const rIdx = 5 - displayRow;
+                let rowCells = `<div class="w-8 flex items-center justify-center font-mono-tech text-xs font-bold text-slate-400">${displayRow}</div>`;
+                for (let cIdx = 0; cIdx < 5; cIdx++) {
+                    const isCursor = (p.cursorRow === displayRow && p.cursorCol === cIdx);
+                    const cellVal = p.gridDigits[rIdx][cIdx];
+                    rowCells += `
+                        <button onclick="selectNavCell(${displayRow}, ${cIdx})" class="h-11 sm:h-12 rounded-xl border font-mono-tech text-sm sm:text-base font-extrabold transition cursor-pointer ${
+                            isCursor
+                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 ring-2 ring-emerald-400/40'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                        }">
+                            ${cellVal}
+                        </button>
+                    `;
+                }
+                gridRowsHtml += `<div class="grid grid-cols-[2rem_repeat(5,minmax(0,1fr))] gap-1.5">${rowCells}</div>`;
+            }
+
+            const colHeaders = `
+                <div class="grid grid-cols-[2rem_repeat(5,minmax(0,1fr))] gap-1.5 mb-1">
+                    <div></div>
+                    ${p.cols.map(c => `<div class="text-center font-mono-tech text-xs font-bold text-cyan-300">${c}</div>`).join('')}
+                </div>
+            `;
+
+            const activeCoordLabel = `${p.cols[p.cursorCol]}${p.cursorRow}`;
+            const activeCellDigit = p.gridDigits[5 - p.cursorRow][p.cursorCol];
+
+            openAppModal(
+                'חידה #4 • ספרה #4 מתוך 6',
+                '🧭 מערכת הניווט והקואורדינטות (רשת 5×5)',
+                `
+                <p class="text-slate-300 leading-relaxed mb-3">
+                    חשב את קואורדינטת היעד לפי יומני הסיור א׳ ו-ב׳, בחר את התא המתאים במפת הסקטורים ואשר את הספרה.
+                </p>
+
+                <div class="flex items-center justify-between bg-slate-950 border border-slate-700 rounded-2xl px-4 py-2.5 mb-3 text-xs sm:text-sm">
+                    <div>קואורדינטה נבחרת: <strong class="font-mono-tech text-cyan-300">${activeCoordLabel}</strong></div>
+                    <div>ספרת סקטור בתא: <strong class="font-mono-tech text-amber-300 text-base">${activeCellDigit}</strong></div>
+                </div>
+
+                <div class="max-w-sm mx-auto mb-4">
+                    ${colHeaders}
+                    <div class="space-y-1.5">${gridRowsHtml}</div>
+                </div>
+
+                ${p.solved ? `
+                    <div class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400 text-emerald-300 font-bold text-center">
+                        ✅ נקודת היעד אומתה! ספרה #4 היא: <span class="font-mono-tech text-2xl text-amber-300 mr-1">${p.targetDigit}</span>
+                    </div>
+                ` : `
+                    <div class="text-center">
+                        <button onclick="verifyNavigationPuzzle()" class="px-7 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer">
+                            נעל קואורדינטה וגלה ספרה #4
+                        </button>
+                    </div>
+                `}
+                ${renderHintBox('navigation', hints)}
+                `
+            );
+        }
+
+        window.selectNavCell = function (row, colIdx) {
+            if (state.puzzles.navigation.solved) return;
+            audio.mechClick();
+            state.puzzles.navigation.cursorRow = row;
+            state.puzzles.navigation.cursorCol = colIdx;
+            openNavigationModal();
+        };
+
+        window.verifyNavigationPuzzle = function () {
+            const p = state.puzzles.navigation;
+            if (p.cursorRow === p.destRow && p.cursorCol === p.destColLabel ? false : false) {}
+            const expectedColIdx = p.cols.indexOf(p.destColLabel);
+            if (p.cursorRow === p.destRow && p.cursorCol === expectedColIdx) {
+                p.solved = true;
+                recordSolvedDigit(3);
+                openNavigationModal();
+            } else {
+                audio.errorBuzz();
+                showToast('❌ זו אינה קואורדינטת היעד המחושבת מיומני הסיור.', 'bg-rose-700 border-rose-300');
+            }
+        };
+
+        // --- חידה #5: שעון הבקרה והפרש הזמנים ---
+        function openChronometerModal() {
+            const p = state.puzzles.chronometer;
+            const hints = [
+                'קרא את "יומן סנכרון שעון אטומי" שליד הכרונומטר המערבי.',
+                `חשב (${p.cycles} × ${p.driftPerCycle}) + (${p.offsetSec}) = ${p.totalDriftSec} שניות סחיפה.`,
+                `ספרת העשרות של ${p.totalDriftSec} היא ${p.targetDigit}.`
+            ];
+
+            openAppModal(
+                'חידה #5 • ספרה #5 מתוך 6',
+                '⏱️ כרונומטר וסחיפת זמן',
+                `
+                <p class="text-slate-300 leading-relaxed mb-4">
+                    חשב את סך שניות הסטייה הכולל מתוך יומן הסנכרון, והזן את <strong class="text-amber-300">ספרת העשרות</strong> שלו כספרה החמישית.
+                </p>
+
+                <div class="flex items-center justify-center gap-4 bg-slate-950 border border-slate-700 rounded-2xl p-5 mb-5">
+                    <button onclick="adjustChronoDigit(-1)" class="w-11 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-xl cursor-pointer">−</button>
+                    <div class="w-20 h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-400 flex items-center justify-center font-mono-tech text-3xl font-black text-amber-300">
+                        ${p.selectedDigit}
+                    </div>
+                    <button onclick="adjustChronoDigit(1)" class="w-11 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-xl cursor-pointer">+</button>
+                </div>
+
+                ${p.solved ? `
+                    <div class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400 text-emerald-300 font-bold text-center">
+                        ✅ הכרונומטר מסונכרן! ספרה #5 היא: <span class="font-mono-tech text-2xl text-amber-300 mr-1">${p.targetDigit}</span>
+                    </div>
+                ` : `
+                    <div class="text-center">
+                        <button onclick="verifyChronometerPuzzle()" class="px-7 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer">
+                            אמת סנכרון וגלה ספרה #5
+                        </button>
+                    </div>
+                `}
+                ${renderHintBox('chronometer', hints)}
+                `
+            );
+        }
+
+        window.adjustChronoDigit = function (delta) {
+            if (state.puzzles.chronometer.solved) return;
+            audio.dialTick();
+            state.puzzles.chronometer.selectedDigit = (state.puzzles.chronometer.selectedDigit + delta + 10) % 10;
+            openChronometerModal();
+        };
+
+        window.verifyChronometerPuzzle = function () {
+            const p = state.puzzles.chronometer;
+            if (p.selectedDigit === p.targetDigit) {
+                p.solved = true;
+                recordSolvedDigit(4);
+                openChronometerModal();
+            } else {
+                audio.errorBuzz();
+                showToast('❌ ספרת העשרות אינה תואמת לחישוב סחיפת הזמן.', 'bg-rose-700 border-rose-300');
+            }
+        };
+
+        // --- חידה #6: מאזני הדיוק והמשקולות ---
+        function openBalanceModal() {
+            const p = state.puzzles.balance;
+            const hints = [
+                'קרא את "תג בדיקה: סגסוגת ומאזניים" התלוי על הקיר הדרומי ליד השולחן.',
+                `ממאזן א׳: X + ${p.wA} = ${p.wB}, כלומר X = ${p.wB} − ${p.wA}.`,
+                `משקל הליבה הלא-ידועה הוא ${p.targetDigit} ק״ג.`
+            ];
+
+            openAppModal(
+                'חידה #6 • ספרה #6 מתוך 6',
+                '⚖️ מאזני דיוק ומשקולות הליבה',
+                `
+                <p class="text-slate-300 leading-relaxed mb-4">
+                    חשב את המשקל המדויק של הליבה הלא-ידועה (בק״ג) לפי בדיקות השקילה שבתג הבדיקה, והצב משקולת נגדית שווה על המאזניים.
+                </p>
+
+                <div class="flex items-center justify-center gap-4 bg-slate-950 border border-slate-700 rounded-2xl p-5 mb-5">
+                    <button onclick="adjustBalanceWeight(-1)" class="w-11 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-xl cursor-pointer">−</button>
+                    <div class="px-5 h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-400 flex items-center justify-center font-mono-tech text-2xl font-black text-amber-300">
+                        ${p.counterWeight} ק״ג
+                    </div>
+                    <button onclick="adjustBalanceWeight(1)" class="w-11 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-xl cursor-pointer">+</button>
+                </div>
+
+                ${p.solved ? `
+                    <div class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-400 text-emerald-300 font-bold text-center">
+                        ✅ המאזניים מאוזנים! ספרה #6 היא: <span class="font-mono-tech text-2xl text-amber-300 mr-1">${p.targetDigit}</span>
+                    </div>
+                ` : `
+                    <div class="text-center">
+                        <button onclick="verifyBalancePuzzle()" class="px-7 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer">
+                            אזן מאזניים וגלה ספרה #6
+                        </button>
+                    </div>
+                `}
+                ${renderHintBox('balance', hints)}
+                `
+            );
+        }
+
+        window.adjustBalanceWeight = function (delta) {
+            if (state.puzzles.balance.solved) return;
+            audio.dialTick();
+            state.puzzles.balance.counterWeight = Math.max(0, Math.min(20, state.puzzles.balance.counterWeight + delta));
+            openBalanceModal();
+        };
+
+        window.verifyBalancePuzzle = function () {
+            const p = state.puzzles.balance;
+            if (p.counterWeight === p.targetDigit) {
+                p.solved = true;
+                recordSolvedDigit(5);
+                openBalanceModal();
+            } else {
+                audio.errorBuzz();
+                showToast('❌ המשקולת הנגדית אינה מאזנת את משקל הליבה.', 'bg-rose-700 border-rose-300');
+            }
+        };
+
+        // --- מנעול 6 ספרות של דלת הכספת ---
+        let keypadBuffer = '';
+
+        function openVaultKeypadModal() {
+            if (state.escaped) return;
+            keypadBuffer = '';
+            drawVaultKeypadModal();
+        }
+
+        function drawVaultKeypadModal() {
+            const slots = [0, 1, 2, 3, 4, 5].map(i => `
+                <div class="w-10 h-12 sm:w-12 sm:h-14 rounded-xl bg-slate-950 border-2 border-amber-400/65 flex items-center justify-center font-mono-tech text-2xl font-black text-amber-300">
+                    ${keypadBuffer[i] !== undefined ? keypadBuffer[i] : '•'}
+                </div>
+            `).join('');
+
+            const buttons = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'נקה', 0, 'אמת'];
+
+            openAppModal(
+                'מנעול כספת ראשי • 6 ספרות',
+                '🔢 הזן את קוד 6 הספרות לפתיחת הדלת',
+                `
+                <p class="text-slate-300 text-xs sm:text-sm text-center mb-4">
+                    הזן את הספרות בסדר המנעול (ספרה #1 עד ספרה #6). תוכל להיעזר בסרגל "הספרות שהצלחתי" שבתחתית המסך.
+                </p>
+                <div class="flex justify-center gap-2 mb-5" dir="ltr">
+                    ${slots}
+                </div>
+                <div class="grid grid-cols-3 gap-2.5 max-w-xs mx-auto" dir="ltr">
+                    ${buttons.map(btn => {
+                        if (btn === 'נקה') {
+                            return `<button onclick="keypadAction('CLEAR')" class="py-3.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-sm cursor-pointer">נקה</button>`;
+                        }
+                        if (btn === 'אמת') {
+                            return `<button onclick="keypadAction('SUBMIT')" class="py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer">אמת קוד</button>`;
+                        }
+                        return `<button onclick="keypadAction('${btn}')" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech text-xl font-bold cursor-pointer active:scale-95 transition">${btn}</button>`;
+                    }).join('')}
+                </div>
+                `
+            );
+        }
+
+        window.keypadAction = function (action) {
+            if (action === 'CLEAR') {
+                audio.mechClick();
+                keypadBuffer = '';
+                drawVaultKeypadModal();
+                return;
+            }
+            if (action === 'SUBMIT') {
+                const expected = state.targetCode.join('');
+                if (keypadBuffer === expected) {
+                    closeAppModal();
+                    triggerVaultEscape();
+                } else {
+                    audio.errorBuzz();
+                    keypadBuffer = '';
+                    showToast('❌ הקוד בן 6 הספרות שגוי. בדוק את הספרות שפוצחו.', 'bg-rose-700 border-rose-300');
+                    drawVaultKeypadModal();
+                }
+                return;
+            }
+            if (keypadBuffer.length < 6) {
+                audio.dialTick();
+                keypadBuffer += action;
+                drawVaultKeypadModal();
+            }
+        };
+
+        function triggerVaultEscape() {
+            state.escaped = true;
+            clearInterval(state.timerId);
+            releasePointerLockForUI();
+            audio.vaultBoltsOpen();
+            if (keypadLedMesh) {
+                keypadLedMesh.material.color.setHex(0x10b981);
+            }
+            setTimeout(() => {
+                document.getElementById('victory-time').textContent = formatDuration(state.elapsedSec);
+                document.getElementById('victory-code').textContent = state.targetCode.join('');
+                victoryModal.classList.remove('hidden');
+                victoryModal.classList.add('flex');
+                updatePointerLockStatusUI();
+            }, 1850);
+        }
+
+        /**
+         * ============================================================================
+         * 7. תנועה עם גלישה בהתנגשויות, נעילת עכבר, Raycasting ולולאת אנימציה
+         * ============================================================================
+         */
+        function applyCameraRotation(deltaX, deltaY) {
+            const sensitivity = state.pointerLocked ? 0.0023 : 0.004;
+            yaw -= deltaX * sensitivity;
+            pitch -= deltaY * sensitivity;
+            pitch = Math.max(-Math.PI / 2.35, Math.min(Math.PI / 2.35, pitch));
+        }
+
+        function bindInputs(container) {
+            window.addEventListener('keydown', (e) => {
+                if (e.code in keyState) keyState[e.code] = true;
+                if (e.code === 'Escape' && !appModal.classList.contains('hidden')) {
+                    closeAppModal();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code in keyState) keyState[e.code] = false;
+            });
+
+            document.querySelectorAll('.touch-pad-btn').forEach(btn => {
+                const k = btn.getAttribute('data-key');
+                btn.addEventListener('touchstart', (e) => { e.preventDefault(); keyState[k] = true; });
+                btn.addEventListener('touchend', (e) => { e.preventDefault(); keyState[k] = false; });
+            });
+
+            container.addEventListener('pointerdown', (e) => {
+                if (!state.started || state.escaped || hasBlockingModalOpen()) return;
+
+                if (state.pointerLocked) {
+                    if (currentAimedTarget) {
+                        currentAimedTarget.userData.handler();
+                    }
+                    return;
+                }
+
+                requestPointerLockForRoom();
+                isMouseDragging = true;
+                dragPixels = 0;
+                lastMousePos = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!state.started || hasBlockingModalOpen()) return;
+
+                if (state.pointerLocked) {
+                    applyCameraRotation(e.movementX || 0, e.movementY || 0);
+                    return;
+                }
+
+                if (!isMouseDragging) return;
+                const dx = e.clientX - lastMousePos.x;
+                const dy = e.clientY - lastMousePos.y;
+                dragPixels += Math.hypot(dx, dy);
+                applyCameraRotation(dx, dy);
+                lastMousePos = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('pointerup', () => {
+                if (!isMouseDragging) return;
+                isMouseDragging = false;
+                if (dragPixels < 8 && currentAimedTarget && !hasBlockingModalOpen()) {
+                    currentAimedTarget.userData.handler();
+                }
+            });
+        }
+
+        function collidesAt(nx, nz) {
+            const radius = 0.42;
+            if (nx < -ROOM_HALF_W + radius || nx > ROOM_HALF_W - radius) return true;
+            if (nz < -ROOM_HALF_D + radius || nz > ROOM_HALF_D - radius) return true;
+
+            for (const box of colliders) {
+                if (
+                    nx + radius > box.minX &&
+                    nx - radius < box.maxX &&
+                    nz + radius > box.minZ &&
+                    nz - radius < box.maxZ
+                ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updatePlayerStep(dt) {
+            if (keyState.KeyQ) yaw += 1.65 * dt;
+            if (keyState.KeyE) yaw -= 1.65 * dt;
+
+            camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+
+            if (!state.started || hasBlockingModalOpen()) return;
+
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            forward.y = 0;
+            forward.normalize();
+
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            right.y = 0;
+            right.normalize();
+
+            const moveVec = new THREE.Vector3();
+            if (keyState.KeyW || keyState.ArrowUp) moveVec.add(forward);
+            if (keyState.KeyS || keyState.ArrowDown) moveVec.sub(forward);
+            if (keyState.KeyD || keyState.ArrowRight) moveVec.add(right);
+            if (keyState.KeyA || keyState.ArrowLeft) moveVec.sub(right);
+
+            if (moveVec.lengthSq() > 0) {
+                moveVec.normalize().multiplyScalar(3.9 * dt);
+                const nextX = camera.position.x + moveVec.x;
+                const nextZ = camera.position.z + moveVec.z;
+
+                // גלישה חלקה בנפרד על ציר X ועל ציר Z
+                if (!collidesAt(nextX, camera.position.z)) {
+                    camera.position.x = nextX;
+                }
+                if (!collidesAt(camera.position.x, nextZ)) {
+                    camera.position.z = nextZ;
+                }
+
+                stepAccumulator += moveVec.length();
+                if (stepAccumulator > 1.55) {
+                    stepAccumulator = 0;
+                    audio.step();
+                }
+            }
+        }
+
+        function updateCenterRay() {
+            const crosshair = document.getElementById('crosshair');
+            const tooltip = document.getElementById('hover-tooltip');
+            const tooltipBox = document.getElementById('tooltip-box');
+            const tooltipText = document.getElementById('tooltip-text');
+
+            if (!state.started || hasBlockingModalOpen()) {
+                currentAimedTarget = null;
+                crosshair.classList.remove('interactive', 'clue-target');
+                tooltip.classList.add('hidden');
+                return;
+            }
+
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const hits = raycaster.intersectObjects(interactables, false);
+
+            if (hits.length > 0 && hits[0].distance < 7.8) {
+                const obj = hits[0].object;
+                currentAimedTarget = obj;
+                crosshair.classList.add('interactive');
+                if (obj.userData.isClue) {
+                    crosshair.classList.add('clue-target');
+                    tooltipBox.className = 'bg-slate-950/95 border border-cyan-400/80 text-cyan-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-xl whitespace-nowrap';
+                } else {
+                    crosshair.classList.remove('clue-target');
+                    tooltipBox.className = 'bg-slate-950/95 border border-amber-500/80 text-amber-300 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-xl whitespace-nowrap';
+                }
+                tooltipText.textContent = obj.userData.label;
+                tooltip.classList.remove('hidden');
+            } else {
+                currentAimedTarget = null;
+                crosshair.classList.remove('interactive', 'clue-target');
+                tooltip.classList.add('hidden');
+            }
+        }
+
+        let lastLoopTime = performance.now();
+
+        function renderLoop(now) {
+            requestAnimationFrame(renderLoop);
+            const dt = Math.min((now - lastLoopTime) / 1000, 0.1);
+            lastLoopTime = now;
+
+            updatePlayerStep(dt);
+            updateCenterRay();
+
+            if (roomPointLights[0]) {
+                roomPointLights[0].intensity = 1.5 + Math.sin(now * 0.006) * 0.08;
+            }
+
+            if (state.escaped && vaultDoorPivot && vaultDoorOpenAmt < 1) {
+                vaultDoorOpenAmt = Math.min(1, vaultDoorOpenAmt + dt * 0.7);
+                vaultDoorPivot.rotation.y = -vaultDoorOpenAmt * (Math.PI * 0.56);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function formatDuration(totalSec) {
+            const mins = Math.floor(totalSec / 60).toString().padStart(2, '0');
+            const secs = (totalSec % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        function startMissionTimer() {
+            clearInterval(state.timerId);
+            state.elapsedSec = 0;
+            document.getElementById('timer-display').textContent = '00:00';
+            state.timerId = setInterval(() => {
+                state.elapsedSec++;
+                document.getElementById('timer-display').textContent = formatDuration(state.elapsedSec);
+            }, 1000);
+        }
+
+        function resetFullEscapeRoom() {
+            closeAppModal();
+            victoryModal.classList.add('hidden');
+            victoryModal.classList.remove('flex');
+
+            // ניקוי סצנה קודמת ובנייה מחדש עם פרמטרים חדשים
+            interactables = [];
+            colliders = [];
+            roomPointLights = [];
+            while (scene.children.length > 0) {
+                scene.remove(scene.children[0]);
+            }
+
+            buildDeterministicPuzzles();
+            buildLighting();
+            buildArchitecture();
+            buildPuzzlesAndClues();
+
+            vaultDoorOpenAmt = 0;
+            if (keypadLedMesh) {
+                keypadLedMesh.material.color.setHex(0xef4444);
+            }
+
+            camera.position.set(0, 1.72, 4.2);
+            yaw = 0;
+            pitch = 0;
+            state.started = true;
+
+            startMissionTimer();
+            updatePointerLockStatusUI();
+            requestPointerLockForRoom();
+        }
+
+        window.__start = function () {
+            buildDeterministicPuzzles();
+            initThreeScene();
+            buildPuzzlesAndClues();
+            updatePointerLockStatusUI();
+            requestAnimationFrame(renderLoop);
+
+            document.getElementById('btn-start-mission').addEventListener('click', () => {
+                audio.ensureContext();
+                audio.mechClick();
+                introModal.classList.add('hidden');
+                state.started = true;
+                startMissionTimer();
+                updatePointerLockStatusUI();
+                requestPointerLockForRoom();
+            });
+
+            document.getElementById('btn-mute').addEventListener('click', (e) => {
+                const muted = audio.toggleMute();
+                e.currentTarget.textContent = muted ? '🔇' : '🔊';
+            });
+
+            document.getElementById('btn-top-restart').addEventListener('click', () => {
+                audio.mechClick();
+                resetFullEscapeRoom();
+            });
+
+            document.getElementById('btn-victory-restart').addEventListener('click', () => {
+                audio.mechClick();
+                resetFullEscapeRoom();
+            });
+        };
+    </script>
+
+<script>(function(){var s=function(){if(window.__started)return;window.__started=1;window.__start&&window.__start()};if(document.readyState!=="loading")setTimeout(s,0);else document.addEventListener("DOMContentLoaded",s);window.addEventListener("load",s)})()</script>
+
+<a id="club-back" href="../index.html#products-shelf" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#1d2433;border:2px solid #cfe0f0;border-radius:999px;padding:8px 18px;font:600 15px/1.2 Arial,sans-serif;text-decoration:none;direction:rtl;box-shadow:0 3px 0 #cfe0f0">→ חזרה לאתר החוג</a>
+<script>if (window.top !== window) document.getElementById("club-back").remove();</script>
+</body>
+</html>
