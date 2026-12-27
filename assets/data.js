@@ -86,6 +86,16 @@ window.SITE = {
   ],
   "tools": [
     {
+      "title": "19 עולמות למשחקים",
+      "text": "רעיונות למשחק: בוחרים עולם, מעתיקים את ההוראה לגמיני, ואפילו מערבבים שני עולמות.",
+      "href": "lessons/games-worlds.html",
+      "icon": "sparkle",
+      "color": "coral",
+      "tags": [
+        "חדש"
+      ]
+    },
+    {
       "title": "Suno",
       "text": "יוצרים שירים מהמילים שלנו. בוחרים סגנון מוזיקה והמחשב שר.",
       "href": "https://suno.com",
