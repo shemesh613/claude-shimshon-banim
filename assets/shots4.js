@@ -164,7 +164,7 @@
       { mark: "gMore", cap: "רוצים לשנות? כותבים באותה שיחה מה להוסיף" },
       { mark: "gOpen", cap: "לוחצים פתיחה, ומשחקים בגרסה החדשה", click: true }
     ],
-    S: [
+    SITE: [
       { mark: "wExport", cap: "פותחים את המשחק בגמיני ולוחצים על ייצוא", click: true },
       { mark: "wSites", cap: "בוחרים Google Sites, ונפתח אתר חדש עם המשחק", click: true },
       { mark: "wPublish", cap: "באתר לוחצים פרסום, בוחרים שם לכתובת ומפרסמים", click: true },
