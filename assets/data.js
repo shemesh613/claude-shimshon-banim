@@ -2,14 +2,22 @@
 window.SITE = {
   "lessons": [
     {
+      "title": "שיעור: בונים אתר למשחק שלנו",
+      "text": "מהמשחק או מהעולם התלת־ממדי בגמיני לוחצים ייצוא ← Google Sites, ומקבלים אתר אמיתי. אפשר גם להוסיף סרטון מיוטיוב.",
+      "href": "lessons/sites.html",
+      "icon": "star",
+      "color": "sky",
+      "tags": [
+        "חדש"
+      ]
+    },
+    {
       "title": "שיעור: יוצרים חדר בריחה בקוד",
       "text": "חדר בריחה תלת־ממדי עם חידות, על כל נושא: בית המקדש, כדורגל, יציאת מצרים, או מה שאוהבים.",
       "href": "lessons/escape.html",
       "icon": "star",
       "color": "sun",
-      "tags": [
-        "חדש"
-      ]
+      "tags": []
     },
     {
       "title": "שיעור: יוצרים משחק תלת־ממד בקוד",
@@ -355,6 +363,45 @@ window.SITE = {
       "title": "סטודיו הקריקטורות: עיוות פרצופים",
       "cover": "lessons/img/game-caricature-studio.jpg",
       "href": "games/caricature-studio.html"
+    }
+  ],
+  "sites": [
+    {
+      "title": "ניאון דרייב",
+      "cover": "lessons/img/site-1.jpg",
+      "href": "https://sites.google.com/view/1234567890-/full-page-embed"
+    },
+    {
+      "title": "Neon Racer 3D",
+      "cover": "lessons/img/site-2.jpg",
+      "href": "https://sites.google.com/view/car-racer/full-page-embed"
+    },
+    {
+      "title": "מימות 3D עם משימות",
+      "cover": "lessons/img/site-3.jpg",
+      "href": "https://sites.google.com/view/shimshonnnnnnnnnn/full-page-embed"
+    },
+    {
+      "title": "גבריאל והכבשים",
+      "cover": "lessons/img/site-4.jpg",
+      "href": "https://sites.google.com/view/yhonatan1/full-page-embed"
+    },
+    {
+      "title": "חדר בריחה: פרוטוקול ארכימדס",
+      "cover": "lessons/img/site-5.jpg",
+      "href": "https://sites.google.com/view/protocol-escape-room/full-page-embed"
+    },
+    {
+      "title": "אי הדינוזאורים × מרוץ על שני צדי הכביש",
+      "cover": "lessons/img/site-6.jpg",
+      "href": "https://sites.google.com/jerschools.org.il/neriya/full-page-embed",
+      "school": true
+    },
+    {
+      "title": "פארק החלומות",
+      "cover": "lessons/img/site-7.jpg",
+      "href": "https://sites.google.com/jerschools.org.il/gjtdjdt/full-page-embed",
+      "school": true
     }
   ]
 };

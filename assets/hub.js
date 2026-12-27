@@ -36,7 +36,8 @@
   fill("tools", SITE.tools, linkCard);
   fill("worlds", SITE.worlds || [], (it) => `<a class="card book world" href="${esc(it.href)}" aria-label="כניסה לעולם ${esc(it.title)}"><img src="${esc(it.cover)}" alt="${esc(it.title)}" loading="lazy"><span class="book-open">${esc(it.title)}</span><span class="world-go">▶ להיכנס לעולם</span></a>`);
   fill("games", SITE.games || [], (it) => `<a class="card book world" href="${esc(it.href)}" aria-label="כניסה למשחק ${esc(it.title)}"><img src="${esc(it.cover)}" alt="${esc(it.title)}" loading="lazy"><span class="book-open">${esc(it.title)}</span><span class="world-go">▶ לשחק</span></a>`);
-  const subTabs = [["subtab-worlds", "sub-worlds"], ["subtab-games", "sub-games"], ["subtab-songs", "sub-songs"]];
+  fill("sites", SITE.sites || [], (it) => `<a class="card book world" href="${esc(it.href)}" target="_blank" rel="noopener" aria-label="כניסה לאתר ${esc(it.title)}"><img src="${esc(it.cover)}" alt="${esc(it.title)}" loading="lazy"><span class="book-open">${it.school ? "🔒 " : ""}${esc(it.title)}</span><span class="world-go">🌐 לאתר</span></a>`);
+  const subTabs = [["subtab-worlds", "sub-worlds"], ["subtab-games", "sub-games"], ["subtab-sites", "sub-sites"], ["subtab-songs", "sub-songs"]];
   subTabs.forEach(([t, p]) => {
     const btn = document.getElementById(t);
     if (btn) btn.addEventListener("click", () => subTabs.forEach(([t2, p2]) => {
